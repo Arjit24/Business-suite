@@ -1,0 +1,29 @@
+# CLAUDE.md
+
+Guidance for Claude Code working in this repository.
+
+## What this is
+Business Suite: one installable, open-source Django application with switchable modules (CRM, Orders, Inventory, Projects, …) for small businesses. Users bring their own storage and compute. The full plan is in `docs/BUSINESS_SUITE_PLAN.md`; read it before starting any task.
+
+## Current phase
+**Phase 0: foundation.** Only build what Phase 0 lists. Don't start modules (CRM, Orders, …) beyond stubs.
+
+## Rules
+- **Generic core.** No country-, tax- or industry-specific logic in `core/`, `contacts/` or `modules/`. That belongs in `plugins/` later.
+- **Modules stay independent.** A module never imports another module's models. Use service functions or signals. Every module has a manifest (key, name, version, depends_on, menus, permissions).
+- **Secure by default.** Every view requires login unless it's on the explicit public allow-list. Never commit secrets; read them from the environment or the data folder. Use Argon2 for passwords. Write an audit log entry on create/update/delete.
+- **Works offline.** No CDN links. Vendor all static assets.
+- **Data models:** UUID primary keys, `created_at`/`updated_at` on every model. Migrations must run on both SQLite and Postgres.
+- **Small, reviewable steps.** One focused change per commit, with tests.
+
+## Stack
+Python 3.12, Django 5.2 LTS, server-rendered templates + HTMX, SQLite default / Postgres optional, pytest + pytest-django, ruff, pre-commit, GitHub Actions.
+
+## Commands (fill in as they're created)
+- Set up: `python3.12 -m venv .venv && source .venv/bin/activate && pip install -r requirements/dev.txt`
+- Run: `python manage.py migrate && python manage.py runserver`
+- Test: `pytest`
+- Lint: `ruff check . && ruff format --check .`
+
+## Related code
+`/Volumes/MyDrive/RetailManagement` (Orvin) is an older retail app that merges in during Phase 2. You may **read** it for reference (desktop launcher, tax engine, stock locations). **Never copy its settings files or anything with credentials**, and don't modify that repo.
