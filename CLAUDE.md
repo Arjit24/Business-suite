@@ -20,10 +20,13 @@ Business Suite: one installable, open-source Django application with switchable 
 Python 3.12, Django 5.2 LTS, server-rendered templates + HTMX, SQLite default / Postgres optional, pytest + pytest-django, ruff, pre-commit, GitHub Actions.
 
 ## Commands (fill in as they're created)
-- Set up: `python3.12 -m venv .venv && source .venv/bin/activate && pip install -r requirements/dev.txt`
-- Run: `python manage.py migrate && python manage.py runserver`
-- Test: `pytest`
+- Set up: `python3.12 -m venv .venv && source .venv/bin/activate && pip install -r requirements/dev.txt && pre-commit install`
+  (with a uv-managed Python, use `"$(uv python find 3.12)" -m venv .venv`; uv's `python3.12` shim gives a broken venv)
+- Run: `export SUITE_SECRET_KEY=dev-only SUITE_DEBUG=1 && python manage.py migrate && python manage.py runserver` (the env var is only needed until step 2)
+- Test: `pytest` (SQLite in memory; set `DATABASE_URL=postgres://…` to test on Postgres)
 - Lint: `ruff check . && ruff format --check .`
+- Migrations check: `python manage.py makemigrations --check --dry-run --settings=suite.settings.test`
+- Settings: `suite.settings.desktop` (default for manage.py), `server` (wsgi/asgi, needs `DATABASE_URL`), `test` (pytest)
 
 ## Related code
 `/Volumes/MyDrive/RetailManagement` (Orvin) is an older retail app that merges in during Phase 2. You may **read** it for reference (desktop launcher, tax engine, stock locations). **Never copy its settings files or anything with credentials**, and don't modify that repo.
