@@ -18,12 +18,24 @@ pre-commit install
 Run the app locally:
 
 ```bash
-export SUITE_SECRET_KEY=dev-only SUITE_DEBUG=1
+export SUITE_DEBUG=1
 python manage.py migrate
 python manage.py runserver
 ```
 
-Then open <http://127.0.0.1:8000/healthz>. A one-command `make dev` arrives in a later Phase 0 step, and `SUITE_SECRET_KEY` will be generated automatically.
+Then open <http://127.0.0.1:8000/healthz>. A one-command `make dev` arrives in a later Phase 0 step.
+
+### Where data lives
+
+The database and secret key live in a data folder outside the code, so updates never touch them:
+
+| OS | Default data folder |
+|---|---|
+| macOS | `~/Library/Application Support/BusinessSuite` |
+| Windows | `%LOCALAPPDATA%\BusinessSuite` |
+| Linux | `~/.local/share/BusinessSuite` |
+
+Set `SUITE_DATA_DIR` to use another folder, for example a Docker volume or a separate folder for development. The secret key is generated on first run and saved as `secret_key` in that folder, readable by your user only. Back up that folder, and keep it out of Dropbox, Google Drive and OneDrive while the app is running.
 
 Test and lint:
 
@@ -38,15 +50,16 @@ ruff check . && ruff format --check .
 
 | Module | Used by | Database |
 |---|---|---|
-| `suite.settings.desktop` | `manage.py` (default) | SQLite |
-| `suite.settings.server` | `wsgi.py` / `asgi.py` | `DATABASE_URL` (SQLite or Postgres) |
+| `suite.settings.desktop` | `manage.py` (default) | SQLite in the data folder |
+| `suite.settings.server` | `wsgi.py` / `asgi.py` | `DATABASE_URL` (Postgres or SQLite), else SQLite in the data folder |
 | `suite.settings.test` | `pytest` | in-memory SQLite, or `DATABASE_URL` |
 
 | Variable | Meaning |
 |---|---|
-| `SUITE_SECRET_KEY` | Django secret key (required for now) |
+| `SUITE_DATA_DIR` | Data folder (database, secret key); defaults to the OS user-data folder |
+| `SUITE_SECRET_KEY` | Django secret key; overrides `<data folder>/secret_key` |
 | `SUITE_DEBUG` | `1` turns on debug mode; off by default |
-| `DATABASE_URL` | Database connection string (server and test) |
+| `DATABASE_URL` | Database connection string (server and test), e.g. `postgres://user:pass@host:5432/suite` |
 | `SUITE_ALLOWED_HOSTS` | Comma-separated host names (server) |
 | `SUITE_CSRF_TRUSTED_ORIGINS` | Comma-separated origins (server) |
 | `SUITE_SECURE_COOKIES` | `0` allows cookies over plain HTTP (server); on by default |

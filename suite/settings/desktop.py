@@ -1,18 +1,22 @@
-"""Single-computer install: SQLite, local-only, served on 127.0.0.1."""
+"""Single-computer install: SQLite in the user-data folder, reachable from this computer only."""
+
+from suite.paths import data_dir
+from suite.secret_key import load_or_create_secret_key
 
 from .base import *  # noqa: F403
-from .base import BASE_DIR, env_bool, require_secret_key
+from .base import env_bool
 
-SECRET_KEY = require_secret_key()
+DATA_DIR = data_dir()
+
+SECRET_KEY = load_or_create_secret_key(DATA_DIR)
 DEBUG = env_bool("SUITE_DEBUG", default=False)
 
 # The desktop app is only ever reached from this computer.
 ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
 
-# Step 2 moves the database into the OS user-data folder.
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+        "NAME": DATA_DIR / "db.sqlite3",
     }
 }

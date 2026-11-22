@@ -7,8 +7,6 @@ then set SECRET_KEY, DEBUG, ALLOWED_HOSTS and DATABASES themselves.
 import os
 from pathlib import Path
 
-from django.core.exceptions import ImproperlyConfigured
-
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 
@@ -29,14 +27,6 @@ def env_list(name: str, default: list[str] | None = None) -> list[str]:
     if value is None:
         return list(default or [])
     return [item.strip() for item in value.split(",") if item.strip()]
-
-
-def require_secret_key() -> str:
-    # Step 2 replaces this with a key generated on first run in the data folder.
-    key = env_str("SUITE_SECRET_KEY")
-    if not key:
-        raise ImproperlyConfigured("Set the SUITE_SECRET_KEY environment variable.")
-    return key
 
 
 DEBUG = False

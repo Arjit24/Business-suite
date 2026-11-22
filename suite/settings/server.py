@@ -1,19 +1,31 @@
-"""Server, NAS or Docker install: database from DATABASE_URL (SQLite or Postgres)."""
+"""Server, NAS or Docker install.
+
+The database comes from DATABASE_URL (Postgres or SQLite). Without it, SQLite in
+the data folder is used, so a single container with one volume works out of the box.
+"""
 
 import dj_database_url
-from django.core.exceptions import ImproperlyConfigured
+
+from suite.paths import data_dir
+from suite.secret_key import load_or_create_secret_key
 
 from .base import *  # noqa: F403
-from .base import env_bool, env_list, env_str, require_secret_key
+from .base import env_bool, env_list, env_str
 
-SECRET_KEY = require_secret_key()
+DATA_DIR = data_dir()
+
+SECRET_KEY = load_or_create_secret_key(DATA_DIR)
 DEBUG = env_bool("SUITE_DEBUG", default=False)
 ALLOWED_HOSTS = env_list("SUITE_ALLOWED_HOSTS")
 CSRF_TRUSTED_ORIGINS = env_list("SUITE_CSRF_TRUSTED_ORIGINS")
 
-if not env_str("DATABASE_URL"):
-    raise ImproperlyConfigured("Set DATABASE_URL, e.g. postgres://user:pass@host:5432/suite.")
-DATABASES = {"default": dj_database_url.config(conn_max_age=60, conn_health_checks=True)}
+DATABASES = {
+    "default": dj_database_url.parse(
+        env_str("DATABASE_URL") or f"sqlite:///{DATA_DIR / 'db.sqlite3'}",
+        conn_max_age=60,
+        conn_health_checks=True,
+    )
+}
 
 # Cookies only over HTTPS unless explicitly turned off (e.g. a LAN test box).
 SESSION_COOKIE_SECURE = env_bool("SUITE_SECURE_COOKIES", default=True)
