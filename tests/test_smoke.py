@@ -23,7 +23,7 @@ def test_no_missing_migrations():
 def test_migrations_applied():
     tables = connection.introspection.table_names()
     assert "django_migrations" in tables
-    assert "auth_user" in tables
+    assert "core_user" in tables
 
 
 def test_healthz(client):

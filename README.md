@@ -20,10 +20,11 @@ Run the app locally:
 ```bash
 export SUITE_DEBUG=1
 python manage.py migrate
+python manage.py createsuperuser   # username only; email is optional
 python manage.py runserver
 ```
 
-Then open <http://127.0.0.1:8000/healthz>. A one-command `make dev` arrives in a later Phase 0 step.
+Then open <http://127.0.0.1:8000/healthz>, or <http://127.0.0.1:8000/admin/> to sign in. Usernames ignore case, and passwords are hashed with Argon2. A one-command `make dev` arrives in a later Phase 0 step.
 
 ### Where data lives
 
