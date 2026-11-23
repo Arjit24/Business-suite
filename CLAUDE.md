@@ -27,6 +27,7 @@ Python 3.12, Django 5.2 LTS, server-rendered templates + HTMX, SQLite default / 
 - Lint: `ruff check . && ruff format --check .`
 - Migrations check: `python manage.py makemigrations --check --dry-run --settings=suite.settings.test`
 - Models: inherit `core.models.BaseModel`; `tests/test_model_rules.py` enforces UUID keys and timestamps. Users are `core.User` (`AUTH_USER_MODEL`).
+- Roles: `core.roles` (`Role.OWNER/MANAGER/STAFF`, ranked). Protect views with `@role_required(Role.MANAGER)` or `RoleRequiredMixin`; assign with `assign_role(user, role)`.
 - Test settings use a fast MD5 hasher; wrap a test in `override_settings(PASSWORD_HASHERS=base.PASSWORD_HASHERS)` to exercise Argon2.
 - Settings: `suite.settings.desktop` (default for manage.py), `server` (wsgi/asgi; `DATABASE_URL`, else SQLite in the data folder), `test` (pytest)
 

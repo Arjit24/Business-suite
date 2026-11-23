@@ -1,6 +1,6 @@
 # Phase 0 task list: foundation
 
-Status: **approved 2026-11-22** with every recommendation below (D1–D6). D7 (GitHub repo) is still open. Steps 1–3 are done. Source: `docs/BUSINESS_SUITE_PLAN.md` §8 (Phase 0) and §6 (security must-haves).
+Status: **approved 2026-11-22** with every recommendation below (D1–D6). D7 (GitHub repo) is still open. Steps 1–4 are done. Source: `docs/BUSINESS_SUITE_PLAN.md` §8 (Phase 0) and §6 (security must-haves).
 
 **Phase 0 is done when:** a fresh clone runs with one command, you can create a business and an admin, add contacts, and switch a stub module on and off, every action shows up in the audit log, and the tests pass in CI on SQLite and Postgres.
 
@@ -38,7 +38,7 @@ Rules for every step:
 
 ### 4. Roles and permissions
 - Owner, Manager and Staff are Django groups, created by a data migration.
-- `core.roles`: `has_role(user, role)`, a `role_required` decorator and a mixin. Per-module permissions come from the manifests in step 8.
+- `core.roles`: `has_role(user, role)`, a `role_required` decorator and a mixin. Roles are ranked (Owner > Manager > Staff), each user has at most one, and superusers count as Owners. Per-module permissions come from the manifests in step 8.
 - **Tests:** the migration creates the groups, and the role checks allow or block the right users.
 
 ### 5. Login-required middleware, login and logout
