@@ -28,6 +28,8 @@ Python 3.12, Django 5.2 LTS, server-rendered templates + HTMX, SQLite default / 
 - Migrations check: `python manage.py makemigrations --check --dry-run --settings=suite.settings.test`
 - Models: inherit `core.models.BaseModel`; `tests/test_model_rules.py` enforces UUID keys and timestamps. Users are `core.User` (`AUTH_USER_MODEL`).
 - Roles: `core.roles` (`Role.OWNER/MANAGER/STAFF`, ranked). Protect views with `@role_required(Role.MANAGER)` or `RoleRequiredMixin`; assign with `assign_role(user, role)`.
+- Public views: mark with `@login_not_required` AND add the URL name to `PUBLIC_URL_NAMES` in base settings, or `manage.py check` fails (core.E002).
+- Tests that sign in: use `client.force_login(user)`, or pass a request to `authenticate()` (django-axes requires it).
 - Test settings use a fast MD5 hasher; wrap a test in `override_settings(PASSWORD_HASHERS=base.PASSWORD_HASHERS)` to exercise Argon2.
 - Settings: `suite.settings.desktop` (default for manage.py), `server` (wsgi/asgi; `DATABASE_URL`, else SQLite in the data folder), `test` (pytest)
 

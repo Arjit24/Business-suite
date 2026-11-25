@@ -6,7 +6,7 @@ from django.contrib.auth.hashers import make_password
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
-from django.test import override_settings
+from django.test import RequestFactory, override_settings
 
 from core.models import User
 from suite.settings import base
@@ -14,6 +14,11 @@ from suite.settings import base
 PASSWORD = "correct-horse-battery-staple"
 
 real_hashers = override_settings(PASSWORD_HASHERS=base.PASSWORD_HASHERS)
+
+
+def sign_in(username, password):
+    # django-axes needs the request to count failures, as in a real sign-in.
+    return authenticate(RequestFactory().post("/"), username=username, password=password)
 
 
 def test_custom_user_model_is_active():
@@ -40,7 +45,7 @@ def test_old_pbkdf2_hash_upgraded_on_login():
     user = User.objects.create_user("asha")
     user.password = make_password(PASSWORD, hasher="pbkdf2_sha256")
     user.save()
-    assert authenticate(username="asha", password=PASSWORD) == user
+    assert sign_in("asha", PASSWORD) == user
     user.refresh_from_db()
     assert user.password.startswith("argon2$")
 
@@ -79,9 +84,9 @@ def test_username_unique_ignoring_case_in_validation():
 @pytest.mark.django_db
 def test_sign_in_ignores_username_case():
     user = User.objects.create_user("Asha", password=PASSWORD)
-    assert authenticate(username="asha", password=PASSWORD) == user
-    assert authenticate(username="ASHA", password=PASSWORD) == user
-    assert authenticate(username="asha", password="wrong") is None
+    assert sign_in("asha", PASSWORD) == user
+    assert sign_in("ASHA", PASSWORD) == user
+    assert sign_in("asha", "wrong") is None
 
 
 @pytest.mark.django_db

@@ -39,4 +39,5 @@ def test_healthz(client):
 def test_admin_requires_login(client):
     response = client.get("/admin/")
     assert response.status_code == 302
-    assert "/admin/login/" in response["Location"]
+    # Admin pages send people to the admin's own sign-in page.
+    assert response["Location"] == "/admin/login/?next=/admin/"

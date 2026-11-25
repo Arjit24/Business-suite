@@ -5,6 +5,7 @@ from django.apps import apps
 from django.contrib.auth.models import AnonymousUser, Group
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
+from django.shortcuts import resolve_url
 from django.test import RequestFactory
 from django.views import View
 
@@ -152,7 +153,7 @@ def request_as(user):
 def test_signed_out_user_redirected_to_login(view, settings):
     response = view(request_as(AnonymousUser()))
     assert response.status_code == 302
-    assert response["Location"].startswith(settings.LOGIN_URL)
+    assert response["Location"].startswith(resolve_url(settings.LOGIN_URL))
     assert "next=/reports/%3Fmonth%3D11" in response["Location"]
 
 

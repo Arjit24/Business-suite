@@ -5,6 +5,7 @@ then set SECRET_KEY, DEBUG, ALLOWED_HOSTS and DATABASES themselves.
 """
 
 import os
+from datetime import timedelta
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -38,11 +39,45 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "axes",
     # Suite apps
     "core",
 ]
 
 AUTH_USER_MODEL = "core.User"
+
+# --- Sign-in --------------------------------------------------------------
+
+# Every view needs login (LoginRequiredMiddleware) unless it is marked
+# @login_not_required AND listed here. The core.E002 system check enforces both.
+PUBLIC_URL_NAMES = [
+    "login",
+    "healthz",
+    "admin:login",  # Django marks it public; it shows the same sign-in form
+]
+
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "home"
+LOGOUT_REDIRECT_URL = "login"
+
+AUTHENTICATION_BACKENDS = [
+    "axes.backends.AxesStandaloneBackend",  # blocks locked-out sign-ins first
+    "django.contrib.auth.backends.ModelBackend",
+]
+
+# Sign out after this long without activity. Each request restarts the clock.
+SESSION_COOKIE_AGE = int(os.environ.get("SUITE_SESSION_IDLE_MINUTES") or 120) * 60
+SESSION_SAVE_EVERY_REQUEST = True
+
+# Lockout (django-axes): 5 wrong passwords for one username from one address
+# locks that pair for 15 minutes. Counting per username+address (not address
+# alone) means one person's typos can't lock out a whole office behind one router.
+AXES_FAILURE_LIMIT = 5
+AXES_COOLOFF_TIME = timedelta(minutes=15)
+AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
+AXES_USERNAME_CALLABLE = "core.auth.lockout_username"
+AXES_RESET_ON_SUCCESS = True
+AXES_LOCKOUT_TEMPLATE = "registration/locked_out.html"
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -50,8 +85,11 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.auth.middleware.LoginRequiredMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    # Must stay last.
+    "axes.middleware.AxesMiddleware",
 ]
 
 ROOT_URLCONF = "suite.urls"

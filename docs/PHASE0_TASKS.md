@@ -1,6 +1,6 @@
 # Phase 0 task list: foundation
 
-Status: **approved 2026-11-22** with every recommendation below (D1–D6). D7 (GitHub repo) is still open. Steps 1–4 are done. Source: `docs/BUSINESS_SUITE_PLAN.md` §8 (Phase 0) and §6 (security must-haves).
+Status: **approved 2026-11-22** with every recommendation below (D1–D6). D7 (GitHub repo) is still open. Steps 1–5 are done. Source: `docs/BUSINESS_SUITE_PLAN.md` §8 (Phase 0) and §6 (security must-haves).
 
 **Phase 0 is done when:** a fresh clone runs with one command, you can create a business and an admin, add contacts, and switch a stub module on and off, every action shows up in the audit log, and the tests pass in CI on SQLite and Postgres.
 
@@ -42,10 +42,10 @@ Rules for every step:
 - **Tests:** the migration creates the groups, and the role checks allow or block the right users.
 
 ### 5. Login-required middleware, login and logout
-- Middleware that redirects anonymous users to the login page unless the URL name is on `PUBLIC_URLS`. The list starts with: login, logout, the setup wizard and `healthz`. Static files are also served without login.
+- Django 5.2's built-in `LoginRequiredMiddleware`: views opt out with `@login_not_required`, and a system check (`core.E002`) fails unless every opted-out URL is also on `settings.PUBLIC_URL_NAMES` (now `login`, `healthz`, `admin:login`; the setup wizard joins in step 11). Logout requires login and POST. Static files are served without login.
 - Login and logout views with plain templates (styled in step 10). Session timeout after inactivity, which can be configured.
 - **Tests:** every URL pattern not on the allow-list redirects anonymous users (one test walks the URL resolver), allow-listed URLs load, and sessions expire.
-- *Depends on decision D4:* lockout after repeated failed logins (`django-axes`).
+- Lockout (D4): `django-axes`, 5 failures per username + address, 15-minute cool-off, usernames counted case-insensitively. Unlock with `python manage.py axes_reset`.
 
 ### 6. Audit log
 - `core.AuditEntry`: who, when, action (create/update/delete/login/logout/login_failed), object type, object id, an object label, the changed fields as JSON, and the IP address.

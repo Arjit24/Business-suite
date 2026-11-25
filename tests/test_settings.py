@@ -13,6 +13,7 @@ CLEAN_ENV = {
     "DATABASE_URL": None,
     "SUITE_ALLOWED_HOSTS": None,
     "SUITE_SECURE_COOKIES": None,
+    "SUITE_SESSION_IDLE_MINUTES": None,
 }
 
 
@@ -27,6 +28,8 @@ def load_settings(monkeypatch, tmp_path):
                 monkeypatch.delenv(key, raising=False)
             else:
                 monkeypatch.setenv(key, value)
+        # Re-import base too, so settings read from the environment there are fresh.
+        monkeypatch.delitem(sys.modules, "suite.settings.base", raising=False)
         monkeypatch.delitem(sys.modules, f"suite.settings.{name}", raising=False)
         return importlib.import_module(f"suite.settings.{name}")
 
@@ -97,3 +100,13 @@ def test_server_secure_cookies_opt_out(load_settings):
     s = load_settings("server", SUITE_SECURE_COOKIES="0")
     assert s.SESSION_COOKIE_SECURE is False
     assert s.CSRF_COOKIE_SECURE is False
+
+
+def test_session_idle_timeout_defaults_to_two_hours(load_settings):
+    s = load_settings("desktop")
+    assert s.SESSION_COOKIE_AGE == 2 * 60 * 60
+    assert s.SESSION_SAVE_EVERY_REQUEST is True
+
+
+def test_session_idle_timeout_configurable(load_settings):
+    assert load_settings("server", SUITE_SESSION_IDLE_MINUTES="30").SESSION_COOKIE_AGE == 30 * 60

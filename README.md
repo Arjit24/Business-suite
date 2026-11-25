@@ -24,7 +24,7 @@ python manage.py createsuperuser   # username only; email is optional
 python manage.py runserver
 ```
 
-Then open <http://127.0.0.1:8000/healthz>, or <http://127.0.0.1:8000/admin/> to sign in. Usernames ignore case, and passwords are hashed with Argon2. A one-command `make dev` arrives in a later Phase 0 step.
+Then open <http://127.0.0.1:8000/> and sign in. Usernames ignore case, and passwords are hashed with Argon2. Every page needs sign-in except the sign-in page and `/healthz`. Five wrong passwords lock that username for 15 minutes from that address; `python manage.py axes_reset` unlocks everyone. A one-command `make dev` arrives in a later Phase 0 step.
 
 ### Where data lives
 
@@ -60,6 +60,7 @@ ruff check . && ruff format --check .
 | `SUITE_DATA_DIR` | Data folder (database, secret key); defaults to the OS user-data folder |
 | `SUITE_SECRET_KEY` | Django secret key; overrides `<data folder>/secret_key` |
 | `SUITE_DEBUG` | `1` turns on debug mode; off by default |
+| `SUITE_SESSION_IDLE_MINUTES` | Sign out after this many idle minutes; default 120 |
 | `DATABASE_URL` | Database connection string (server and test), e.g. `postgres://user:pass@host:5432/suite` |
 | `SUITE_ALLOWED_HOSTS` | Comma-separated host names (server) |
 | `SUITE_CSRF_TRUSTED_ORIGINS` | Comma-separated origins (server) |
