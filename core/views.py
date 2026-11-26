@@ -1,11 +1,17 @@
 from django.contrib import messages
+from django.contrib.auth import login
 from django.contrib.auth import views as auth_views
+from django.contrib.auth.decorators import login_not_required
+from django.db import transaction
+from django.http import Http404
 from django.shortcuts import redirect, render
+from django.views.decorators.http import require_http_methods
 
-from core.forms import BusinessProfileForm
-from core.models import BusinessProfile
-from core.modules import enabled_manifests, get_manifest
-from core.roles import Role, role_required
+from core import setup
+from core.forms import BusinessProfileForm, SetupForm
+from core.models import BusinessProfile, User
+from core.modules import enable, enabled_manifests, get_manifest
+from core.roles import Role, assign_role, role_required
 
 
 def home(request):
@@ -34,3 +40,64 @@ def business_profile(request):
 def module_placeholder(request, key):
     """Stand-in start page for a module that has no real pages yet."""
     return render(request, "core/module_placeholder.html", {"module": get_manifest(key)})
+
+
+# Switched on by the wizard: nearly every module builds on shared contacts.
+SETUP_MODULES = ("contacts",)
+
+
+@login_not_required
+@require_http_methods(["GET", "POST"])
+def setup_wizard(request):
+    """First run: name the business and create the Owner. 404 once done."""
+    if setup.is_complete():
+        raise Http404
+    with_account = not setup.owner_exists()
+    profile = BusinessProfile.objects.first()
+    initial = {"timezone": "UTC"}
+    if profile:
+        initial.update(
+            business_name=profile.name, currency=profile.currency, timezone=profile.timezone
+        )
+    form = SetupForm(request.POST or None, initial=initial, with_account=with_account)
+    if request.method == "POST" and form.is_valid():
+        done, owner = _complete_setup(form.cleaned_data, with_account)
+        if not done:
+            raise Http404  # someone else finished setup a moment ago
+        setup.forget()
+        if with_account:
+            login(request, owner, backend="django.contrib.auth.backends.ModelBackend")
+            messages.success(
+                request, f"Welcome, {owner}. {form.cleaned_data['business_name']} is ready."
+            )
+            return redirect("home")
+        messages.success(request, "Setup is complete. Sign in to continue.")
+        return redirect("login")
+    return render(request, "core/setup.html", {"form": form, "with_account": with_account})
+
+
+@transaction.atomic
+def _complete_setup(data, with_account):
+    """Save the profile (and Owner). Returns (done, owner); done is False if
+    another request completed setup first."""
+    profile = BusinessProfile.get()
+    profile = BusinessProfile.objects.select_for_update().get(pk=profile.pk)  # one wizard at a time
+    if with_account and setup.owner_exists():
+        return False, None
+    profile.name = data["business_name"]
+    profile.currency = data["currency"]
+    profile.timezone = data["timezone"]
+    profile.full_clean()
+    profile.save()
+    owner = None
+    if with_account:
+        owner = User.objects.create_user(
+            data["username"],
+            email=data.get("email", ""),
+            password=data["password1"],
+            first_name=data.get("first_name", ""),
+        )
+        assign_role(owner, Role.OWNER)
+    for key in SETUP_MODULES:
+        enable(key)
+    return True, owner

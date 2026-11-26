@@ -14,3 +14,7 @@ DATABASES = {"default": dj_database_url.parse(env_str("DATABASE_URL") or "sqlite
 
 # Fast hashing keeps the test suite quick; real settings use the secure hashers.
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
+# Most tests start from an empty database; the setup redirect would send every
+# request to /setup/. core/tests/test_setup.py and the acceptance test turn it on.
+SUITE_REQUIRE_SETUP = False

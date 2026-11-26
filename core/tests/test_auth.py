@@ -42,7 +42,7 @@ def test_check_flags_public_view_not_on_allow_list():
     with override_settings(PUBLIC_URL_NAMES=["login"]):
         errors = check_login_required()
     assert {e.id for e in errors} == {"core.E002"}
-    assert {e.msg.split("'")[1] for e in errors} == {"healthz", "admin:login"}
+    assert {e.msg.split("'")[1] for e in errors} == {"healthz", "admin:login", "setup"}
 
 
 def test_check_flags_missing_login_middleware():

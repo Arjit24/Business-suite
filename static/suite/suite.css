@@ -32,3 +32,4 @@ button.link {
 .actions { display: flex; gap: var(--pico-spacing); align-items: center; flex-wrap: wrap; }
 .muted { color: var(--pico-muted-color); }
 .narrow { max-width: 28rem; margin-inline: auto; }
+.narrow.wide { max-width: 36rem; }

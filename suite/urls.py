@@ -10,6 +10,7 @@ urlpatterns = [
     path("", core_views.home, name="home"),
     path("accounts/login/", core_views.LoginView.as_view(), name="login"),
     path("accounts/logout/", LogoutView.as_view(), name="logout"),
+    path("setup/", core_views.setup_wizard, name="setup"),
     path("settings/business/", core_views.business_profile, name="business_profile"),
     path("healthz", views.healthz, name="healthz"),
     path("admin/", admin.site.urls),

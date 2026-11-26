@@ -58,9 +58,13 @@ AUTH_USER_MODEL = "core.User"
 # @login_not_required AND listed here. The core.E002 system check enforces both.
 PUBLIC_URL_NAMES = [
     "login",
+    "setup",  # first run only; answers 404 once setup is complete (core.setup)
     "healthz",
     "admin:login",  # Django marks it public; it shows the same sign-in form
 ]
+
+# Until a business and an Owner exist, every page redirects to the setup wizard.
+SUITE_REQUIRE_SETUP = True
 
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "home"
@@ -91,6 +95,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "core.setup.SetupRequiredMiddleware",  # new install: everything goes to /setup/
     "django.contrib.auth.middleware.LoginRequiredMiddleware",
     "core.modules.ModuleGuardMiddleware",  # 404 for modules that are switched off
     "core.audit.AuditContextMiddleware",
