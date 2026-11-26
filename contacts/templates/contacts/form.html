@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if contact %}Edit {{ contact.name }}{% else %}Add contact{% endif %} · Business Suite</title>
+</head>
+<body>
+  <main>
+    <p><a href="{% url 'home' %}">Home</a> / <a href="{% url 'contacts:index' %}">Contacts</a></p>
+    {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+    <h1>{% if contact %}Edit {{ contact.name }}{% else %}Add contact{% endif %}</h1>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {{ form.as_div }}
+      <button type="submit">Save</button>
+      <a href="{% if contact %}{{ contact.get_absolute_url }}{% else %}{% url 'contacts:index' %}{% endif %}">Cancel</a>
+    </form>
+  </main>
+</body>
+</html>

@@ -30,6 +30,6 @@ ignore = ["SIM300"]
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "suite.settings.test"
-testpaths = ["tests", "core"]
+testpaths = ["tests", "core", "contacts"]
 python_files = ["test_*.py"]
 addopts = "--strict-markers --strict-config -ra"

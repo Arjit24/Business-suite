@@ -1,4 +1,5 @@
-from core.modules import MenuItem, ModuleManifest
+from core.modules import MenuItem, ModuleManifest, ModulePermission
+from core.roles import Role
 
 manifest = ModuleManifest(
     key="contacts",
@@ -7,7 +8,8 @@ manifest = ModuleManifest(
     description="People and companies you work with: customers, vendors and leads.",
     menus=(MenuItem("Contacts", "contacts:index", "view_contacts"),),
     permissions=(
-        ("view_contacts", "Can view contacts"),
-        ("manage_contacts", "Can add, change and delete contacts"),
+        ModulePermission("view_contacts", "Can view contacts", Role.STAFF),
+        ModulePermission("manage_contacts", "Can add and change contacts", Role.STAFF),
+        ModulePermission("delete_contacts", "Can delete contacts", Role.MANAGER),
     ),
 )

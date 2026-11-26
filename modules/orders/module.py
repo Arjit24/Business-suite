@@ -1,4 +1,5 @@
-from core.modules import MenuItem, ModuleManifest
+from core.modules import MenuItem, ModuleManifest, ModulePermission
+from core.roles import Role
 
 manifest = ModuleManifest(
     key="orders",
@@ -8,7 +9,7 @@ manifest = ModuleManifest(
     depends_on=("contacts",),
     menus=(MenuItem("Orders", "orders:index", "view_orders"),),
     permissions=(
-        ("view_orders", "Can view orders"),
-        ("manage_orders", "Can create and change orders"),
+        ModulePermission("view_orders", "Can view orders", Role.STAFF),
+        ModulePermission("manage_orders", "Can create and change orders", Role.MANAGER),
     ),
 )

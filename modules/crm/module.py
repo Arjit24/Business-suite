@@ -1,4 +1,5 @@
-from core.modules import MenuItem, ModuleManifest
+from core.modules import MenuItem, ModuleManifest, ModulePermission
+from core.roles import Role
 
 manifest = ModuleManifest(
     key="crm",
@@ -8,7 +9,7 @@ manifest = ModuleManifest(
     depends_on=("contacts",),
     menus=(MenuItem("CRM", "crm:index", "view_crm"),),
     permissions=(
-        ("view_crm", "Can view CRM"),
-        ("manage_crm", "Can manage leads and deals"),
+        ModulePermission("view_crm", "Can view CRM", Role.STAFF),
+        ModulePermission("manage_crm", "Can manage leads and deals", Role.MANAGER),
     ),
 )

@@ -10,7 +10,8 @@ it is *on* for this business is stored in `core.ModuleState` (off by default).
   A module's URLs are found by namespace: `module_urlpatterns()` mounts each
   module's `urls.py` at `/<key>/` under the namespace `<key>`.
 - Manifest permissions become Django permissions (`"<app_label>.<codename>"`)
-  after every `migrate`, attached to a per-module content type.
+  after every `migrate`, attached to a per-module content type. A new
+  permission is granted to the role groups from its `default_role` up.
 - The system check `core.E010`–`E014` flags bad manifests.
 """
 
@@ -19,15 +20,26 @@ import importlib.util
 import re
 from dataclasses import dataclass, field
 from functools import cache
+from typing import NamedTuple
 
 from django.apps import AppConfig, apps
 from django.db import transaction
 from django.http import Http404
 from django.urls import include, path
 
+from core.roles import Role
+
 KEY_PATTERN = re.compile(r"[a-z][a-z0-9_]*")
 # The key is also the URL prefix, so it can't clash with the suite's own paths.
 RESERVED_KEYS = frozenset({"accounts", "admin", "core", "healthz", "media", "settings", "static"})
+
+
+class ModulePermission(NamedTuple):
+    codename: str  # "view_orders" → checked as "<app_label>.view_orders"
+    name: str  # "Can view orders"
+    # Roles from this one up get the permission when it is first created.
+    # Owners can change who has it afterwards; later migrates don't undo that.
+    default_role: Role = Role.OWNER
 
 
 @dataclass(frozen=True)
@@ -45,7 +57,7 @@ class ModuleManifest:
     description: str = ""
     depends_on: tuple[str, ...] = ()
     menus: tuple[MenuItem, ...] = ()
-    permissions: tuple[tuple[str, str], ...] = ()  # (codename, "Human readable name")
+    permissions: tuple[ModulePermission, ...] = ()
     dashboard_widget: str = ""  # template name, rendered on the dashboard (step 10)
 
 
@@ -199,18 +211,23 @@ def sync_permissions(**kwargs) -> None:
     Modules may have no models, so permissions hang off a per-module content
     type (app_label=<module app>, model="module").
     """
-    from django.contrib.auth.models import Permission
+    from django.contrib.auth.models import Group, Permission
     from django.contrib.contenttypes.models import ContentType
 
+    groups = {g.name: g for g in Group.objects.filter(name__in=[r.group_name for r in Role])}
     for item in _registry().values():
         content_type, _ = ContentType.objects.get_or_create(
             app_label=item.app_config.label, model=PERMISSION_CONTENT_MODEL
         )
-        for codename, name in item.manifest.permissions:
+        for codename, name, default_role in item.manifest.permissions:
             perm, created = Permission.objects.get_or_create(
                 content_type=content_type, codename=codename, defaults={"name": name}
             )
-            if not created and perm.name != name:
+            if created:
+                for role in Role:
+                    if role >= default_role and role.group_name in groups:
+                        groups[role.group_name].permissions.add(perm)
+            elif perm.name != name:
                 perm.name = name
                 perm.save(update_fields=["name"])
 

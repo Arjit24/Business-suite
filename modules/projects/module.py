@@ -1,4 +1,5 @@
-from core.modules import MenuItem, ModuleManifest
+from core.modules import MenuItem, ModuleManifest, ModulePermission
+from core.roles import Role
 
 manifest = ModuleManifest(
     key="projects",
@@ -7,7 +8,7 @@ manifest = ModuleManifest(
     description="Projects, tasks and time tracking.",
     menus=(MenuItem("Projects", "projects:index", "view_projects"),),
     permissions=(
-        ("view_projects", "Can view projects"),
-        ("manage_projects", "Can manage projects and tasks"),
+        ModulePermission("view_projects", "Can view projects", Role.STAFF),
+        ModulePermission("manage_projects", "Can manage projects and tasks", Role.MANAGER),
     ),
 )

@@ -1,4 +1,5 @@
-from core.modules import MenuItem, ModuleManifest
+from core.modules import MenuItem, ModuleManifest, ModulePermission
+from core.roles import Role
 
 manifest = ModuleManifest(
     key="inventory",
@@ -7,7 +8,7 @@ manifest = ModuleManifest(
     description="Products, stock levels and locations.",
     menus=(MenuItem("Inventory", "inventory:index", "view_inventory"),),
     permissions=(
-        ("view_inventory", "Can view inventory"),
-        ("manage_inventory", "Can change stock and products"),
+        ModulePermission("view_inventory", "Can view inventory", Role.STAFF),
+        ModulePermission("manage_inventory", "Can change stock and products", Role.MANAGER),
     ),
 )

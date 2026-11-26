@@ -7,6 +7,7 @@ from django.core.management import call_command
 from core import modules
 from core.models import AuditEntry, ModuleState, User
 from core.modules import Discovered, ModuleError, ModuleManifest, disable, enable, is_enabled
+from core.roles import Role, assign_role
 
 pytestmark = pytest.mark.django_db
 
@@ -123,7 +124,7 @@ def test_module_urls_still_need_login(client):
 def test_manifest_permissions_created():
     for manifest in modules.manifests():
         label = modules.app_label_for(manifest.key)
-        for codename, name in manifest.permissions:
+        for codename, name, _role in manifest.permissions:
             perm = Permission.objects.get(content_type__app_label=label, codename=codename)
             assert perm.name == name
 
@@ -185,3 +186,30 @@ def test_check_finds_bad_key(key):
 def test_check_finds_missing_manifest():
     found = [Discovered(SimpleNamespace(name="modules.broken"), None)]
     assert codes(found) == ["core.E010"]
+
+
+@pytest.mark.parametrize(
+    ("role", "allowed"),
+    [
+        (None, set()),
+        (Role.STAFF, {"orders.view_orders"}),
+        (Role.MANAGER, {"orders.view_orders", "orders.manage_orders"}),
+        (Role.OWNER, {"orders.view_orders", "orders.manage_orders"}),
+    ],
+)
+def test_default_roles_get_permissions(role, allowed):
+    user = User.objects.create_user("ravi")
+    assign_role(user, role)
+    user = User.objects.get(pk=user.pk)
+    assert {
+        p for p in ("orders.view_orders", "orders.manage_orders") if user.has_perm(p)
+    } == allowed
+
+
+def test_later_migrate_keeps_owner_changes():
+    from django.contrib.auth.models import Group
+
+    staff = Group.objects.get(name="Staff")
+    staff.permissions.remove(Permission.objects.get(codename="view_orders"))
+    modules.sync_permissions()
+    assert not staff.permissions.filter(codename="view_orders").exists()
