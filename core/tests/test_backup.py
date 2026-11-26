@@ -259,3 +259,16 @@ def test_restore_page_reports_bad_file(client, business, owner):
         "/settings/backup/", {"action": "restore", "file": upload, "confirm": "yes"}, follow=True
     )
     assert b"isn&#x27;t a zip file" in response.content
+
+
+def test_backup_command(business):
+    from django.core.management import call_command
+
+    out = io.StringIO()
+    call_command("backup", stdout=out)
+    assert "Saved" in out.getvalue()
+    out = io.StringIO()
+    call_command("backup", "--if-due", stdout=out)
+    assert out.getvalue() == ""  # one already saved today
+    call_command("backup", "--before-update", stdout=out)  # nothing pending: nothing saved
+    assert len(backup.list_backups()) == 1

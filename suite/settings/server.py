@@ -32,3 +32,11 @@ DATABASES = {
 # Cookies only over HTTPS unless explicitly turned off (e.g. a LAN test box).
 SESSION_COOKIE_SECURE = env_bool("SUITE_SECURE_COOKIES", default=True)
 CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
+
+# Behind a reverse proxy that handles HTTPS (Caddy, Traefik, nginx): trust the
+# scheme and client address it passes on, so secure cookies and the sign-in
+# lockout work per visitor rather than per proxy.
+if env_bool("SUITE_BEHIND_PROXY", default=False):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    AXES_IPWARE_PROXY_COUNT = 1
+    AXES_IPWARE_META_PRECEDENCE_ORDER = ["HTTP_X_FORWARDED_FOR", "REMOTE_ADDR"]

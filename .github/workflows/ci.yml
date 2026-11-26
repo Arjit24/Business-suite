@@ -70,3 +70,19 @@ jobs:
           cache: pip
           cache-dependency-path: requirements/*.txt
       - run: make test PYTHON=python
+
+  docker:
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build the server image
+        run: docker build -f docker/Dockerfile -t business-suite:ci .
+      - name: Start it and check it serves pages
+        run: |
+          docker run -d --name suite -p 8000:8000 -e SUITE_ALLOWED_HOSTS=localhost,127.0.0.1 \
+            -e SUITE_SECURE_COOKIES=0 business-suite:ci
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:8000/healthz && break; sleep 1; done
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/setup/)" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/static/suite/suite.css)" = 200
+          docker logs suite

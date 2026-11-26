@@ -1,0 +1,45 @@
+# Business Suite with Postgres. From the project root:
+#
+#   docker compose -f docker/compose.yml up -d --build
+#
+# Then open http://localhost:8000/ (or SUITE_PORT) and follow the setup wizard. Before using
+# it for real, change POSTGRES_PASSWORD (in both places) and put the app
+# behind HTTPS (see docker/README.md).
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    ports:
+      - "${SUITE_PORT:-8000}:8000"
+    environment:
+      DATABASE_URL: postgres://suite:change-me@db:5432/suite
+      SUITE_ALLOWED_HOSTS: localhost,127.0.0.1
+      SUITE_CSRF_TRUSTED_ORIGINS: http://localhost:${SUITE_PORT:-8000}
+      # Plain HTTP on this machine only. Remove both lines once behind HTTPS.
+      SUITE_SECURE_COOKIES: "0"
+    volumes:
+      - suite-data:/data
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: suite
+      POSTGRES_USER: suite
+      POSTGRES_PASSWORD: change-me
+    volumes:
+      - suite-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U suite -d suite"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  suite-data:
+  suite-db:
