@@ -20,11 +20,10 @@ Business Suite: one installable, open-source Django application with switchable 
 Python 3.12, Django 5.2 LTS, server-rendered templates + HTMX, SQLite default / Postgres optional, pytest + pytest-django, ruff, pre-commit, GitHub Actions.
 
 ## Commands (fill in as they're created)
-- Set up: `python3.12 -m venv .venv && source .venv/bin/activate && pip install -r requirements/dev.txt && pre-commit install`
-  (with a uv-managed Python, use `"$(uv python find 3.12)" -m venv .venv`; uv's `python3.12` shim gives a broken venv)
-- Run: `export SUITE_DEBUG=1 && python manage.py migrate && python manage.py runserver` (data in the OS user-data folder; set `SUITE_DATA_DIR` to use another)
-- Test: `pytest` (SQLite in memory; set `DATABASE_URL=postgres://…` to test on Postgres)
-- Lint: `ruff check . && ruff format --check .`
+- Set up and run: `make dev` (creates `.venv`, installs, migrates, runs on :8000; `PORT=…`, `PYTHON=…` to override). Data goes to the OS user-data folder; set `SUITE_DATA_DIR` to use another. Windows: the manual commands in the README.
+  (manual venv with a uv-managed Python: `"$(uv python find 3.12)" -m venv .venv`; uv's `python3.12` shim gives a broken venv)
+- Test: `make test` (migration check + pytest; SQLite in memory; set `DATABASE_URL=postgres://…` to test on Postgres)
+- Lint: `make lint` (`make format` to fix)
 - Migrations check: `python manage.py makemigrations --check --dry-run --settings=suite.settings.test`
 - Models: inherit `core.models.BaseModel`; `tests/test_model_rules.py` enforces UUID keys and timestamps. Users are `core.User` (`AUTH_USER_MODEL`).
 - Roles: `core.roles` (`Role.OWNER/MANAGER/STAFF`, ranked). Protect views with `@role_required(Role.MANAGER)` or `RoleRequiredMixin`; assign with `assign_role(user, role)`.

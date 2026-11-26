@@ -6,25 +6,31 @@ Open-source tools to run a small business (CRM, orders, inventory, projects and 
 
 ## Development
 
-Requires Python 3.12. Postgres is optional.
+Requires Python 3.12 (from python.org, your package manager, or `uv python install 3.12`). Postgres is optional.
+
+On macOS and Linux, one command sets everything up and starts the app:
 
 ```bash
-python3.12 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements/dev.txt
-pre-commit install
+make dev
 ```
 
-Run the app locally:
+It creates `.venv`, installs `requirements/dev.txt`, installs the pre-commit hooks, runs migrations and starts the server at <http://127.0.0.1:8000/>. Use `make dev PORT=8001` if port 8000 is taken, and `make dev PYTHON=/path/to/python3.12` to pick the interpreter. On first run every page goes to the setup wizard, which asks for the business name, currency, timezone and your Owner account, then signs you in.
 
-```bash
-export SUITE_DEBUG=1
+`make help` lists the other commands: `make test`, `make lint`, `make format` and `make check`.
+
+**Windows** (until the Phase 1 desktop build), in PowerShell:
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements/dev.txt
+pre-commit install
+$env:SUITE_DEBUG = "1"
 python manage.py migrate
-python manage.py createsuperuser   # username only; email is optional
 python manage.py runserver
 ```
 
-Then open <http://127.0.0.1:8000/> and sign in. Usernames ignore case, and passwords are hashed with Argon2. Every page needs sign-in except the sign-in page and `/healthz`. Five wrong passwords lock that username for 15 minutes from that address; `python manage.py axes_reset` unlocks everyone. A one-command `make dev` arrives in a later Phase 0 step.
+Usernames ignore case, and passwords are hashed with Argon2. Every page needs sign-in except the sign-in page, `/healthz` and (before setup only) `/setup/`. Five wrong passwords lock that username for 15 minutes from that address; `python manage.py axes_reset` unlocks everyone.
 
 ### Where data lives
 
@@ -41,11 +47,11 @@ Set `SUITE_DATA_DIR` to use another folder, for example a Docker volume or a sep
 Test and lint:
 
 ```bash
-pytest
-ruff check . && ruff format --check .
+make test
+make lint
 ```
 
-`pytest` uses an in-memory SQLite database. To run the same tests on Postgres, set `DATABASE_URL`, for example `DATABASE_URL=postgres://postgres:postgres@localhost:5432/suite pytest`. CI runs lint, `pip-audit`, and the tests on both SQLite and Postgres 16.
+(Windows: `pytest`, then `ruff check . && ruff format --check .`.) Tests use an in-memory SQLite database. To run the same tests on Postgres, set `DATABASE_URL`, for example `DATABASE_URL=postgres://postgres:postgres@localhost:5432/suite make test`. CI runs `make lint`, `pip-audit`, and `make test` on both SQLite and Postgres 16.
 
 ## Settings
 
