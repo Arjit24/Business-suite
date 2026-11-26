@@ -11,6 +11,6 @@
   </div>
   {% for module in widgets %}{% include module.dashboard_widget %}{% endfor %}
 {% else %}
-  <p>No modules are switched on for you yet.{% if is_owner %} Switch them on in the module settings.{% endif %}</p>
+  <p>No modules are switched on for you yet.{% if is_owner %} <a href="{% url 'module_settings' %}">Switch them on in Modules.</a>{% endif %}</p>
 {% endif %}
 {% endblock %}

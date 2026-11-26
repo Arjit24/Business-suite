@@ -21,4 +21,5 @@ def suite(request):
         "business_name": SimpleLazyObject(business_name),
         "module_menu": SimpleLazyObject(menu),
         "is_owner": has_role(user, Role.OWNER) if user else False,
+        "is_manager": has_role(user, Role.MANAGER) if user else False,
     }

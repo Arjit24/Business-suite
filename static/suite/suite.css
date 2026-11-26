@@ -33,3 +33,13 @@ button.link {
 .muted { color: var(--pico-muted-color); }
 .narrow { max-width: 28rem; margin-inline: auto; }
 .narrow.wide { max-width: 36rem; }
+
+.module-row { display: flex; justify-content: space-between; gap: var(--pico-spacing); align-items: start; }
+.module-row h2 { margin-bottom: 0.25rem; font-size: 1.25rem; }
+.module-row form { min-width: 9rem; text-align: right; }
+.module-row p { margin-bottom: 0.25rem; }
+
+.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0 var(--pico-spacing); align-items: end; }
+.filters .actions { margin-bottom: var(--pico-spacing); }
+.changes { margin: 0.25rem 0 0; padding-left: 1rem; font-size: 0.875em; }
+.changes li { list-style: disc; }

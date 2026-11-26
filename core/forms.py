@@ -111,3 +111,46 @@ class SetupForm(forms.Form):
             except forms.ValidationError as error:
                 self.add_error("password1", error)
         return data
+
+
+class AuditFilterForm(forms.Form):
+    """Filters for the audit log page. Choices come from the entries themselves."""
+
+    user = forms.ChoiceField(required=False, label="Who")
+    object_type = forms.ChoiceField(required=False, label="What")
+    date_from = forms.DateField(
+        required=False, label="From", widget=forms.DateInput(attrs={"type": "date"})
+    )
+    date_to = forms.DateField(
+        required=False, label="To", widget=forms.DateInput(attrs={"type": "date"})
+    )
+
+    def __init__(self, *args, **kwargs):
+        from core.models import AuditEntry
+
+        super().__init__(*args, **kwargs)
+        entries = AuditEntry.objects.order_by()
+        users = entries.exclude(actor_label="").values_list("actor_label", flat=True).distinct()
+        types = entries.exclude(object_type="").values_list("object_type", flat=True).distinct()
+        self.fields["user"].choices = [
+            ("", "Anyone"),
+            ("-", "System"),
+            *((u, u) for u in sorted(users)),
+        ]
+        self.fields["object_type"].choices = [("", "Anything"), *((t, t) for t in sorted(types))]
+
+    def filter(self, entries):
+        if not self.is_valid():
+            return entries
+        data = self.cleaned_data
+        if data["user"] == "-":
+            entries = entries.filter(actor_label="")
+        elif data["user"]:
+            entries = entries.filter(actor_label=data["user"])
+        if data["object_type"]:
+            entries = entries.filter(object_type=data["object_type"])
+        if data["date_from"]:
+            entries = entries.filter(created_at__date__gte=data["date_from"])
+        if data["date_to"]:
+            entries = entries.filter(created_at__date__lte=data["date_to"])
+        return entries

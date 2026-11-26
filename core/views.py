@@ -2,15 +2,16 @@ from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required
+from django.core.paginator import Paginator
 from django.db import transaction
 from django.http import Http404
 from django.shortcuts import redirect, render
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_safe
 
-from core import setup
-from core.forms import BusinessProfileForm, SetupForm
-from core.models import BusinessProfile, User
-from core.modules import enable, enabled_manifests, get_manifest
+from core import modules, setup
+from core.forms import AuditFilterForm, BusinessProfileForm, SetupForm
+from core.models import AuditEntry, BusinessProfile, User
+from core.modules import ModuleError, enable, enabled_manifests, get_manifest
 from core.roles import Role, assign_role, role_required
 
 
@@ -101,3 +102,52 @@ def _complete_setup(data, with_account):
     for key in SETUP_MODULES:
         enable(key)
     return True, owner
+
+
+@role_required(Role.OWNER)
+@require_http_methods(["GET", "POST"])
+def module_settings(request):
+    """Owners switch modules on and off. Dependency problems show as errors."""
+    if request.method == "POST":
+        key, action = request.POST.get("key", ""), request.POST.get("action")
+        try:
+            name = get_manifest(key).name
+            if action == "enable":
+                modules.enable(key)
+                messages.success(request, f"{name} is on.")
+            elif action == "disable":
+                modules.disable(key)
+                messages.success(request, f"{name} is off.")
+        except ModuleError as error:
+            messages.error(request, str(error))
+        return redirect("module_settings")
+    on = modules.enabled_keys()
+    rows = [
+        {
+            "manifest": m,
+            "enabled": m.key in on,
+            "depends_on": [get_manifest(d).name for d in m.depends_on],
+            "needed_by": [d.name for d in modules.manifests() if m.key in d.depends_on],
+        }
+        for m in modules.manifests()
+    ]
+    return render(request, "core/module_settings.html", {"rows": rows})
+
+
+AUDIT_PAGE_SIZE = 50
+
+
+@role_required(Role.MANAGER)
+@require_safe
+def audit_log(request):
+    """Read-only list of audit entries with filters. Owners and Managers."""
+    form = AuditFilterForm(request.GET or None)
+    entries = form.filter(AuditEntry.objects.all())
+    page = Paginator(entries, AUDIT_PAGE_SIZE).get_page(request.GET.get("page"))
+    query = request.GET.copy()
+    query.pop("page", None)
+    return render(
+        request,
+        "core/audit_log.html",
+        {"form": form, "page": page, "query": query.urlencode()},
+    )

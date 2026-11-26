@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+<h1>Audit log</h1>
+<p class="muted">Everything that was created, changed or deleted, and every sign-in. Entries can't be edited or removed.</p>
+<form method="get" class="filters">
+  {% for field in form %}
+    <label>{{ field.label }}{{ field }}</label>
+  {% endfor %}
+  <div class="actions">
+    <button type="submit">Filter</button>
+    {% if query %}<a href="{% url 'audit_log' %}">Clear</a>{% endif %}
+  </div>
+</form>
+{% if page.object_list %}
+<div class="table-wrap">
+<table class="striped">
+  <thead><tr><th>When</th><th>Who</th><th>What happened</th><th>Record</th><th>Changes</th><th>Address</th></tr></thead>
+  <tbody>
+  {% for e in page.object_list %}
+    <tr>
+      <td><time datetime="{{ e.created_at|date:'c' }}">{{ e.created_at|date:"Y-m-d H:i:s" }}</time></td>
+      <td>{{ e.actor_label|default:"system" }}</td>
+      <td>{{ e.get_action_display }}</td>
+      <td>{{ e.object_label }}<br><small class="muted">{{ e.object_type }}</small></td>
+      <td>
+        {% if e.changes %}
+        <details>
+          <summary>{{ e.changes|length }} field{{ e.changes|length|pluralize }}</summary>
+          <ul class="changes">
+          {% for field, values in e.changes.items %}
+            <li><strong>{{ field }}</strong>: {{ values.0|default_if_none:"—" }} → {{ values.1|default_if_none:"—" }}</li>
+          {% endfor %}
+          </ul>
+        </details>
+        {% endif %}
+      </td>
+      <td>{{ e.ip_address|default:"" }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if page.has_other_pages %}
+<nav aria-label="Pages" class="actions">
+  {% if page.has_previous %}<a href="?{{ query }}{% if query %}&{% endif %}page={{ page.previous_page_number }}">Newer</a>{% endif %}
+  <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a href="?{{ query }}{% if query %}&{% endif %}page={{ page.next_page_number }}">Older</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+<p>No entries match.</p>
+{% endif %}
+{% endblock %}

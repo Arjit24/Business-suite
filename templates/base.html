@@ -29,8 +29,11 @@
             <ul dir="rtl">
               {% if is_owner %}
                 <li><a href="{% url 'business_profile' %}">Business profile</a></li>
+                <li><a href="{% url 'module_settings' %}">Modules</a></li>
               {% endif %}
-              {% block user_menu_extra %}{% endblock %}
+              {% if is_manager %}
+                <li><a href="{% url 'audit_log' %}">Audit log</a></li>
+              {% endif %}
               <li>
                 <form method="post" action="{% url 'logout' %}" class="inline">
                   {% csrf_token %}
