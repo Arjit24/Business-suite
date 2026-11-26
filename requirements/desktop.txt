@@ -1,0 +1,5 @@
+# The desktop app: native window, local web server, packager (desktop/).
+-r base.txt
+pywebview==6.2.1
+waitress==3.0.2
+pyinstaller==6.22.3

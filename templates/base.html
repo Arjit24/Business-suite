@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>{% block title %}{{ business_name }}{% endblock %} · Business Suite</title>
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="{% static 'suite/icon-32.png' %}" sizes="32x32">
+  <link rel="apple-touch-icon" href="{% static 'suite/icon-180.png' %}">
   <link rel="stylesheet" href="{% static 'vendor/pico/pico.min.css' %}">
   <link rel="stylesheet" href="{% static 'suite/suite.css' %}?v={{ asset_version }}">
   <script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>

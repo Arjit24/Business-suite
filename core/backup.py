@@ -167,6 +167,48 @@ def save_backup(prefix: str) -> Path:
     return path
 
 
+def snapshot_before_update(prefix="before-update-") -> Path | None:
+    """Before migrations run: a backup made from the SQLite file alone. The code
+    may already be newer than the tables, so records aren't read through
+    models. Returns None when there is no SQLite database yet."""
+    db_path = _sqlite_path()
+    if not is_sqlite() or not os.path.isfile(db_path) or os.path.getsize(db_path) == 0:
+        return None
+    path = backup_dir() / f"{prefix}{_stamp()}.zip"
+    with tempfile.TemporaryDirectory() as work:
+        copy = os.path.join(work, SQLITE)
+        source, dest = sqlite3.connect(db_path), sqlite3.connect(copy)
+        try:
+            source.backup(dest)
+            try:
+                migrations = sorted(
+                    list(row) for row in dest.execute("SELECT app, name FROM django_migrations")
+                )
+            except sqlite3.DatabaseError:
+                migrations = []
+        finally:
+            dest.close()
+            source.close()
+        manifest = {
+            "format": FORMAT_VERSION,
+            "app": "Business Suite",
+            "version": _app_version(),
+            "created": datetime.now().astimezone().isoformat(timespec="seconds"),
+            "database": "sqlite",
+            "migrations": migrations,
+            "note": "Made before an update; restore it on a desktop install.",
+        }
+        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr(MANIFEST, json.dumps(manifest, indent=2))
+            archive.write(copy, SQLITE)
+            media_root = Path(settings.MEDIA_ROOT)
+            if media_root.is_dir():
+                for file in sorted(media_root.rglob("*")):
+                    if file.is_file():
+                        archive.write(file, MEDIA + file.relative_to(media_root).as_posix())
+    return path
+
+
 def list_backups() -> list[dict]:
     """Backups in the backup folder, newest first."""
     found = []
@@ -214,7 +256,7 @@ def _open(fileobj) -> tuple[zipfile.ZipFile, dict]:
     except (zipfile.BadZipFile, OSError):
         raise BackupError("That file isn't a backup: it isn't a zip file.") from None
     names = set(archive.namelist())
-    if MANIFEST not in names or DATA not in names:
+    if MANIFEST not in names or not names & {DATA, SQLITE}:
         raise BackupError("That file isn't a Business Suite backup.")
     if sum(member.file_size for member in archive.infolist()) > MAX_UNPACKED_BYTES:
         raise BackupError("That backup is too large to restore here.")
@@ -343,6 +385,8 @@ def restore(fileobj, *, user=None) -> Path:
     archive, manifest = _open(fileobj)
     with archive, tempfile.TemporaryDirectory() as work:
         if SQLITE not in archive.namelist() or not is_sqlite():
+            if DATA not in archive.namelist():
+                raise BackupError("This backup can only be restored in the desktop app.")
             # Check before making the safety copy, so a refused file changes nothing.
             _check_same_version(manifest)
         safety = save_backup(BEFORE_RESTORE_PREFIX)

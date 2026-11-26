@@ -36,7 +36,7 @@ jobs:
           cache-dependency-path: requirements/*.txt
       - run: python -m pip install --upgrade pip
       - run: pip install pip-audit==2.10.1
-      - run: pip-audit -r requirements/base.txt
+      - run: pip-audit -r requirements/desktop.txt
 
   test:
     name: test (${{ matrix.db }})
