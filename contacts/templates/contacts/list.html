@@ -3,7 +3,7 @@
 {% block content %}
 <h1>Contacts</h1>
 {% if perms.contacts.manage_contacts %}
-  <p class="actions"><a role="button" href="{% url 'contacts:create' %}">Add a person</a> <a role="button" class="secondary" href="{% url 'contacts:create' %}?kind=company">Add a company</a></p>
+  <p class="actions"><a role="button" href="{% url 'contacts:create' %}">Add a person</a> <a role="button" class="secondary" href="{% url 'contacts:create' %}?kind=company">Add a company</a> <a href="{% url 'contacts:import' %}">Import</a></p>
 {% endif %}
 {# A plain GET form; with HTMX the results update as you type. #}
 <form method="get" role="search"

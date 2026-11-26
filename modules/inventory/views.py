@@ -6,11 +6,13 @@ from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
 from core.exports import csv_response
-from modules.inventory import services
+from core.imports import import_page
+from modules.inventory import imports, services
 from modules.inventory.forms import LocationForm, ProductForm, StockChangeForm, TransferForm
 from modules.inventory.models import Product, StockLocation, StockMovement
 
@@ -269,3 +271,33 @@ def export_products(request):
         for item in products
     )
     return csv_response(f"products-{timezone.localdate().isoformat()}.csv", columns, rows)
+
+
+@permission_required(MANAGE, raise_exception=True)
+@require_http_methods(["GET", "POST"])
+def import_products(request):
+    return import_page(
+        request,
+        title="Import products",
+        intro="Add new products and update existing ones (matched by SKU). Empty cells keep "
+        "what's already there.",
+        columns=imports.PRODUCT_COLUMNS,
+        save_row=imports.save_product,
+        what="inventory.product",
+        back_url=reverse("inventory:index"),
+    )
+
+
+@permission_required(MANAGE, raise_exception=True)
+@require_http_methods(["GET", "POST"])
+def import_stock(request):
+    return import_page(
+        request,
+        title="Import stock counts",
+        intro="Set how much of each product is at a location: opening stock, or a full count. "
+        "Each change is recorded in the stock history.",
+        columns=imports.STOCK_COLUMNS,
+        save_row=imports.save_stock,
+        what="inventory.stocklevel",
+        back_url=reverse("inventory:index"),
+    )
