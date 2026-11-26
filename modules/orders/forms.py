@@ -97,6 +97,10 @@ class LineForm(forms.Form):
     def __init__(self, *args, product_choices=(), **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["product"].choices = [("", "—")] + list(product_choices)
+        self.fields["product"].widget.attrs["class"] = "line-product"
+        self.fields["description"].widget.attrs["class"] = "line-description"
+        for name in ("quantity", "unit_price", "discount_percent"):
+            self.fields[name].widget.attrs["class"] = "line-number"
 
     @property
     def is_blank(self):

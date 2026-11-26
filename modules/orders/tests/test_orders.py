@@ -118,6 +118,15 @@ def test_document_needs_lines_and_descriptions(customer):
         services.create_document(Kind.INVOICE, contact=customer, lines=[line(description="")])
 
 
+def test_line_quantity_defaults_to_one_and_is_checked(customer):
+    document = services.create_document(
+        Kind.INVOICE, contact=customer, lines=[{"description": "Freight", "unit_price": "35"}]
+    )
+    assert document.lines.get().quantity == 1 and document.total == D("35.00")
+    with pytest.raises(services.OrderError, match="Line 1: Ensure this value is greater"):
+        services.create_document(Kind.INVOICE, contact=customer, lines=[line(quantity="-2")])
+
+
 def test_product_fills_line(customer, supplier, tea):
     sale = services.create_document(
         Kind.INVOICE,

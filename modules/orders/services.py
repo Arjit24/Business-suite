@@ -205,7 +205,8 @@ def _clean_line(line: dict, kind) -> dict:
     cleaned["sku"] = cleaned["sku"] or ""
     cleaned["unit"] = cleaned["unit"] or ""
     cleaned["description"] = (cleaned["description"] or "").strip()
-    cleaned["quantity"] = Decimal(str(cleaned["quantity"] or 0))
+    quantity = cleaned["quantity"]
+    cleaned["quantity"] = Decimal("1") if quantity in (None, "") else Decimal(str(quantity))
     cleaned["unit_price"] = Decimal(str(cleaned["unit_price"] or 0))
     cleaned["discount_percent"] = Decimal(str(cleaned["discount_percent"] or 0))
     if not cleaned["description"]:
@@ -218,7 +219,10 @@ def _replace_lines(document, lines):
     for position, line in enumerate(lines):
         row = DocumentLine(document=document, position=position, **_clean_line(line, document.kind))
         row.amount = row.compute_amount()
-        row.full_clean(exclude=["document"])
+        try:
+            row.full_clean(exclude=["document"])
+        except ValidationError as error:
+            raise OrderError(f"Line {position + 1}: {' '.join(error.messages)}") from error
         row.save()
 
 

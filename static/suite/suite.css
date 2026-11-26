@@ -68,3 +68,14 @@ label.checkbox { display: flex; gap: 0.5rem; align-items: center; margin-bottom:
 .activities li { list-style: none; padding: 0.5rem 0; border-bottom: 1px solid var(--pico-muted-border-color); }
 .activities li.done { color: var(--pico-muted-color); }
 .inline-actions { display: inline-flex; gap: 0.75rem; margin-left: 0.5rem; font-size: 0.875em; }
+
+/* Buttons in a row of actions keep their natural width. */
+.actions button, .actions [role="button"] { width: auto; margin-bottom: 0; }
+.actions form.inline { display: inline; }
+
+/* Document line editor */
+table.lines input, table.lines select { margin-bottom: 0; }
+table.lines .line-description { min-width: 16rem; }
+table.lines .line-product { min-width: 13rem; }
+table.lines .line-number { min-width: 6rem; }
+.totals { max-width: 24rem; margin-left: auto; }
