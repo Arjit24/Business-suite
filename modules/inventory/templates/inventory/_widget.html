@@ -1,0 +1,6 @@
+{% load inventory_tags %}{% if perms.inventory.view_inventory %}{% low_stock_count as low %}
+<article class="widget">
+  <header><strong>Inventory</strong></header>
+  {% if low %}<p><a href="{% url 'inventory:index' %}?low=1"><mark>{{ low }} product{{ low|pluralize }} low on stock</mark></a></p>{% else %}<p class="muted">Nothing is low on stock.</p>{% endif %}
+</article>
+{% endif %}

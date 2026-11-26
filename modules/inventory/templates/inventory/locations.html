@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Locations{% endblock %}
+{% block content %}
+{% include "inventory/_nav.html" with section="locations" %}
+<div class="page-head">
+  <h1>Locations</h1>
+  {% if perms.inventory.manage_inventory %}<a role="button" href="{% url 'inventory:location_create' %}">Add location</a>{% endif %}
+</div>
+<p class="muted">Places you keep stock. Sales and purchase receipts use the default location.</p>
+<table class="striped">
+  <thead><tr><th>Name</th><th>Status</th>{% if perms.inventory.manage_inventory %}<th></th>{% endif %}</tr></thead>
+  <tbody>
+  {% for l in locations %}
+    <tr>
+      <td>{{ l.name }}</td>
+      <td>{% if l.is_default %}<strong>Default</strong>{% elif not l.is_active %}<span class="muted">Inactive</span>{% else %}Active{% endif %}</td>
+      {% if perms.inventory.manage_inventory %}
+      <td class="actions">
+        <a href="{% url 'inventory:location_edit' l.pk %}">Edit</a>
+        {% if not l.is_default %}
+          <form method="post" action="{% url 'inventory:location_default' l.pk %}" class="inline">{% csrf_token %}<button type="submit" class="link">Make default</button></form>
+          <form method="post" action="{% url 'inventory:location_delete' l.pk %}" class="inline">{% csrf_token %}<button type="submit" class="link">Delete</button></form>
+        {% endif %}
+      </td>
+      {% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

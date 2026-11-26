@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Stock history{% endblock %}
+{% block content %}
+{% include "inventory/_nav.html" with section="movements" %}
+<h1>Stock history</h1>
+<form method="get" class="filters">
+  <label>SKU or reference<input type="search" name="q" value="{{ q }}"></label>
+  <label>Location<select name="location"><option value="">All</option>{% for l in locations %}<option value="{{ l.pk }}"{% if l == location %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+  <label>What<select name="kind"><option value="">All</option>{% for value, label in kinds %}<option value="{{ value }}"{% if value == kind %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <div class="actions"><button type="submit">Filter</button></div>
+</form>
+{% include "inventory/_movements.html" with movements=page.object_list show_product=True %}
+{% include "core/_pager.html" %}
+{% endblock %}

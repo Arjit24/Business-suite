@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}{{ product.name }}{% endblock %}
+{% block content %}
+{% include "inventory/_nav.html" with section="products" %}
+<div class="page-head">
+  <hgroup><h1>{{ product.name }}</h1><p>{{ product.sku }}{% if product.alt_code %} · {{ product.alt_code }}{% endif %}{% if not product.is_active %} · inactive{% endif %}</p></hgroup>
+  {% if perms.inventory.manage_inventory %}
+  <div class="actions">
+    {% if product.track_stock %}
+      <a role="button" href="{% url 'inventory:stock_change' product.pk %}">Change stock</a>
+      <a role="button" class="secondary" href="{% url 'inventory:stock_transfer' product.pk %}">Move stock</a>
+    {% endif %}
+    <a role="button" class="secondary outline" href="{% url 'inventory:product_edit' product.pk %}">Edit</a>
+  </div>
+  {% endif %}
+</div>
+<div class="grid">
+  <div>
+    <dl>
+      {% if product.category %}<dt>Category</dt><dd>{{ product.category }}</dd>{% endif %}
+      <dt>Sale price</dt><dd>{{ product.sale_price }} per {{ product.unit }}</dd>
+      <dt>Cost price</dt><dd>{{ product.cost_price }}</dd>
+      {% if product.track_stock %}
+        <dt>On hand</dt><dd><strong>{{ product.on_hand|floatformat:"-3" }} {{ product.unit }}</strong>{% if product.reorder_level and product.on_hand <= product.reorder_level %} <mark>low: reorder at {{ product.reorder_level|floatformat:"-3" }}</mark>{% endif %}</dd>
+        {% if product.min_order_qty %}<dt>Minimum order</dt><dd>{{ product.min_order_qty|floatformat:"-3" }}</dd>{% endif %}
+      {% else %}
+        <dt>Stock</dt><dd>Not tracked</dd>
+      {% endif %}
+      {% if product.description %}<dt>Description</dt><dd>{{ product.description|linebreaksbr }}</dd>{% endif %}
+    </dl>
+  </div>
+  {% if product.image %}<div><img src="{{ product.image.url }}" alt="{{ product.name }}" class="product-image"></div>{% endif %}
+</div>
+{% if product.track_stock %}
+<h2>Stock by location</h2>
+{% if levels %}
+<table><thead><tr><th>Location</th><th class="num">Quantity</th></tr></thead><tbody>
+{% for level in levels %}<tr><td>{{ level.location }}</td><td class="num">{{ level.quantity|floatformat:"-3" }}</td></tr>{% endfor %}
+</tbody></table>
+{% else %}<p class="muted">None in stock.</p>{% endif %}
+<h2>Recent changes</h2>
+{% include "inventory/_movements.html" with movements=movements show_product=False %}
+{% if movements %}<p><a href="{% url 'inventory:movements' %}?q={{ product.sku|urlencode }}">All changes to {{ product.sku }}</a></p>{% endif %}
+{% endif %}
+{% if perms.inventory.manage_inventory and not has_history %}
+<p><a href="{% url 'inventory:product_delete' product.pk %}" class="secondary">Delete this product</a></p>
+{% endif %}
+{% endblock %}

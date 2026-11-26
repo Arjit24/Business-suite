@@ -15,6 +15,7 @@ from .base import env_bool, env_list, env_str
 DATA_DIR = data_dir()
 
 SECRET_KEY = load_or_create_secret_key(DATA_DIR)
+MEDIA_ROOT = DATA_DIR / "media"
 DEBUG = env_bool("SUITE_DEBUG", default=False)
 ALLOWED_HOSTS = env_list("SUITE_ALLOWED_HOSTS")
 CSRF_TRUSTED_ORIGINS = env_list("SUITE_CSRF_TRUSTED_ORIGINS")

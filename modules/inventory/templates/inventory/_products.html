@@ -1,0 +1,20 @@
+{% if page.object_list %}
+<div class="table-wrap"><table class="striped">
+  <thead><tr><th>SKU</th><th>Name</th><th>Category</th><th class="num">On hand</th><th>Unit</th><th class="num">Price</th></tr></thead>
+  <tbody>
+  {% for p in page.object_list %}
+    <tr>
+      <td><a href="{{ p.get_absolute_url }}">{{ p.sku }}</a></td>
+      <td>{{ p.name }}{% if not p.is_active %} <small class="muted">(inactive)</small>{% endif %}</td>
+      <td>{{ p.category }}</td>
+      <td class="num">{% if p.track_stock %}{{ p.on_hand|floatformat:"-3" }}{% if p.reorder_level and p.on_hand <= p.reorder_level %} <mark>low</mark>{% endif %}{% else %}<span class="muted">not tracked</span>{% endif %}</td>
+      <td>{{ p.unit }}</td>
+      <td class="num">{{ p.sale_price }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% include "core/_pager.html" %}
+{% else %}
+<p>No products found.{% if perms.inventory.manage_inventory %} <a href="{% url 'inventory:product_create' %}">Add one.</a>{% endif %}</p>
+{% endif %}

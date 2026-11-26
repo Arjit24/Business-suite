@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Inventory{% endblock %}
+{% block content %}
+{% include "inventory/_nav.html" with section="products" %}
+<div class="page-head">
+  <h1>Products</h1>
+  <div class="actions">
+    {% if perms.inventory.manage_inventory %}<a role="button" href="{% url 'inventory:product_create' %}">Add product</a>{% endif %}
+    <a href="{% url 'inventory:export' %}">Download CSV</a>
+  </div>
+</div>
+<form method="get" class="filters" hx-get="{% url 'inventory:index' %}" hx-target="#results" hx-trigger="input changed delay:300ms from:input[name=q], change" hx-push-url="true">
+  <label>Search<input type="search" name="q" value="{{ q }}" placeholder="SKU, code or name" autofocus></label>
+  <label>Category
+    <select name="category"><option value="">All</option>{% for c in categories %}<option{% if c == category %} selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+  </label>
+  <label>Show
+    <select name="show">
+      <option value="active"{% if show == "active" %} selected{% endif %}>Active</option>
+      <option value="inactive"{% if show == "inactive" %} selected{% endif %}>Inactive</option>
+      <option value="all"{% if show == "all" %} selected{% endif %}>All</option>
+    </select>
+  </label>
+  <label class="checkbox"><input type="checkbox" name="low" value="1"{% if low %} checked{% endif %}> Low on stock</label>
+  <noscript><button type="submit">Filter</button></noscript>
+</form>
+<div id="results">{% include "inventory/_products.html" %}</div>
+{% endblock %}

@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth import views as auth_views
@@ -7,6 +8,7 @@ from django.db import IntegrityError, transaction
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods, require_safe
+from django.views.static import serve
 
 from core import modules, setup
 from core.forms import AuditFilterForm, BusinessProfileForm, SetupForm
@@ -156,3 +158,11 @@ def audit_log(request):
         "core/audit_log.html",
         {"form": form, "page": page, "query": query.urlencode()},
     )
+
+
+@require_safe
+def media(request, path):
+    """Uploaded files (product images), for signed-in users only."""
+    response = serve(request, path, document_root=settings.MEDIA_ROOT)
+    response["Cache-Control"] = "private, max-age=3600"
+    return response
