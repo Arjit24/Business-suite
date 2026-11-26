@@ -224,18 +224,24 @@ Modules talk to each other through **service functions and Django signals**, not
 **Status (2026-11-26): done.** Every item above is built and `tests/test_acceptance.py` checks the "done when" line end to end. CI (lint, pip-audit, tests on SQLite and Postgres 16) is green on PR #1 in `Arjit24/Business-suite` (a working name).
 
 ### Phase 1: installable + safe (2–3 weeks)
+**Status (2026-11-26): built**, apart from rclone backup targets and code signing. Desktop launcher and PyInstaller builds for macOS and Windows in CI, Docker image and compose file, backup and restore (also before updates and daily), export everything, and the data-location choice on first start. Details in `docs/PHASE2_TASKS.md`.
+
 - Desktop launcher (pywebview + waitress), PyInstaller builds for macOS and Windows in CI
 - Docker image + compose
 - Backup/restore (local first, then rclone targets), backup before update, export everything
 - Data-location step in the setup wizard
 
 ### Phase 2: Orders + Inventory (4–6 weeks)
+**Status (2026-11-26): built**, from Orvin's models and logic (mapping in `docs/PHASE2_TASKS.md`).
+
 - Built generically, **merging Orvin's models and logic** (see section 11)
 - Products, stock locations, movements; quotes → orders → invoices → payments; purchase orders
 - PDF documents, numbering rules, generic tax lines
 - CSV/Excel import for products, contacts, opening stock
 
 ### Phase 3: CRM (3–4 weeks)
+**Status (2026-11-26): built.**
+
 - Leads, pipeline (kanban), activities, reminders; won deal → quote
 
 ### Phase 4: Projects (3–4 weeks)

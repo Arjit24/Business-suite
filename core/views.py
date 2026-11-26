@@ -79,7 +79,15 @@ def setup_wizard(request):
             return redirect("home")
         messages.success(request, "Setup is complete. Sign in to continue.")
         return redirect("login")
-    return render(request, "core/setup.html", {"form": form, "with_account": with_account})
+    return render(
+        request,
+        "core/setup.html",
+        {
+            "form": form,
+            "with_account": with_account,
+            "data_dir": getattr(settings, "DATA_DIR", None),
+        },
+    )
 
 
 @transaction.atomic

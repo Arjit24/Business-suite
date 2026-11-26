@@ -1,6 +1,6 @@
 # Phases 1–3: Orders, Inventory, CRM and the desktop download
 
-Status: **in progress** (started 2026-11-26). The owner asked for Orders and Inventory built from Orvin, then CRM, then the downloadable app, one after the other. This file records how Orvin maps onto the suite and the order of the work.
+Status: **built** (2026-11-26). All nine steps below are done, with tests; the desktop builds for macOS and Windows run in CI. The owner asked for Orders and Inventory built from Orvin, then CRM, then the downloadable app, one after the other. This file records how Orvin maps onto the suite and the order of the work.
 
 ## What comes from Orvin, and how it changes
 
@@ -39,3 +39,12 @@ Orvin (`/Volumes/MyDrive/RetailManagement`) is read for ideas and logic. Nothing
 7. Backup and restore, export everything
 8. Desktop app: launcher, one copy at a time, data-folder choice on first start, PyInstaller builds for macOS and Windows in CI
 9. Docker image and compose file
+
+## Left for later
+
+- **Signing.** The apps aren't signed yet, so macOS and Windows warn on first open (the README explains how to open them). Signing needs an Apple Developer account and a Windows signing certificate (plan §4).
+- **Linux desktop app** (AppImage/Flatpak). Linux servers use Docker.
+- **Backups to the cloud** (rclone, S3). Backups are local files for now; copy them off the computer.
+- **Fonts beyond Western European** in PDFs need an embedded font (a plugin).
+- **Email reminders** for CRM follow-ups need email settings; follow-ups show on the dashboard and the Follow-ups page.
+- **Product pictures** are kept in the data folder; they aren't shown on PDFs.

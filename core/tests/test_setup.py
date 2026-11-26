@@ -179,3 +179,11 @@ def test_second_wizard_loses_cleanly(client):
     again = {**data, "username": "mallory"}
     assert _complete_setup(again, with_account=True) == (False, None)
     assert not User.objects.filter(username="mallory").exists()
+
+
+def test_setup_shows_where_data_is_kept(client, settings, tmp_path):
+    settings.DATA_DIR = tmp_path
+    with override_settings(SUITE_REQUIRE_SETUP=True):
+        setup.forget()
+        response = client.get("/setup/")
+    assert str(tmp_path).encode() in response.content

@@ -4,6 +4,7 @@
 <article class="narrow wide">
   <h1>Set up Business Suite</h1>
   <p class="muted">This runs once. You can change everything later.</p>
+  {% if data_dir %}<p class="muted"><small>Your data is kept in <code>{{ data_dir }}</code>. Back it up from <em>Backup and export</em> once you're in.</small></p>{% endif %}
   <form method="post" novalidate>
     {% csrf_token %}
     {{ form.non_field_errors }}
