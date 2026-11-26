@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Backup and export{% endblock %}
+{% block content %}
+<h1>Backup and export</h1>
+
+<section>
+  <h2>Download a backup</h2>
+  <p>A single file with all your data and pictures. Keep it somewhere safe, away from this computer. You can restore it here, or on a new install.</p>
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="backup"><button type="submit">Download backup</button></form>
+</section>
+
+<section>
+  <h2>Saved backups</h2>
+  <p class="muted">The app also saves a backup by itself once a day while it runs, keeps the last {{ keep }}, and saves one before every update and every restore. They are in <code>{{ folder }}</code>.</p>
+  {% if backups %}
+  <table class="striped"><thead><tr><th>File</th><th>Saved</th><th class="num">Size</th></tr></thead><tbody>
+  {% for b in backups %}
+    <tr><td><a href="{% url 'backup_file' b.name %}">{{ b.name }}</a></td><td>{{ b.created|date:"Y-m-d H:i" }}</td><td class="num">{{ b.size|filesizeformat }}</td></tr>
+  {% endfor %}
+  </tbody></table>
+  {% else %}<p class="muted">None yet.</p>{% endif %}
+</section>
+
+<section>
+  <h2>Restore a backup</h2>
+  <p><strong>Everything in the app is replaced by what's in the backup.</strong> Your current data is saved in the backup folder first, so you can go back. Everyone is signed out.</p>
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}<input type="hidden" name="action" value="restore">
+    <label>Backup file (.zip)<input type="file" name="file" accept=".zip,application/zip" required></label>
+    <label class="checkbox"><input type="checkbox" name="confirm" value="yes" required> I understand that everything will be replaced</label>
+    <button type="submit" class="contrast">Restore</button>
+  </form>
+</section>
+
+<section>
+  <h2>Export everything</h2>
+  <p>All your records as spreadsheet files (CSV), one per kind of record, in a .zip. Use it to look at your data in Excel or move it to another program. Passwords are left out.</p>
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="export"><button type="submit" class="secondary">Export as CSV</button></form>
+</section>
+{% endblock %}

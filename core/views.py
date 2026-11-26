@@ -1,16 +1,19 @@
+import tempfile
+
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import login
+from django.contrib.auth import login, logout
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
-from django.http import Http404
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_safe
 from django.views.static import serve
 
-from core import modules, setup
+from core import audit, backup, modules, setup
 from core.forms import AuditFilterForm, BusinessProfileForm, SetupForm
 from core.models import AuditEntry, BusinessProfile, User
 from core.modules import ModuleError, enable, enabled_manifests, get_manifest
@@ -166,3 +169,82 @@ def media(request, path):
     response = serve(request, path, document_root=settings.MEDIA_ROOT)
     response["Cache-Control"] = "private, max-age=3600"
     return response
+
+
+# --- backup -----------------------------------------------------------------
+
+
+def _backup_name(prefix="business-suite-backup"):
+    return f"{prefix}-{timezone.localtime():%Y%m%d-%H%M}"
+
+
+@role_required(Role.OWNER)
+@require_http_methods(["GET", "POST"])
+def backup_page(request):
+    """Owners download a backup, restore one, or export everything as CSV."""
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "backup":
+            handle = tempfile.TemporaryFile()  # noqa: SIM115 (the response closes it)
+            manifest = backup.write_backup(handle, business_name=BusinessProfile.get().name)
+            handle.seek(0)
+            audit.record(
+                AuditEntry.Action.BACKUP,
+                object_type="backup",
+                object_label=f"Downloaded backup {manifest['created']}",
+            )
+            return FileResponse(handle, as_attachment=True, filename=f"{_backup_name()}.zip")
+        if action == "export":
+            data = backup.export_bytes()
+            audit.record(
+                AuditEntry.Action.EXPORT,
+                object_type="export",
+                object_label="Exported everything as CSV",
+            )
+            response = HttpResponse(data, content_type="application/zip")
+            name = _backup_name("business-suite-export")
+            response["Content-Disposition"] = f'attachment; filename="{name}.zip"'
+            return response
+        if action == "restore":
+            return _restore(request)
+        return redirect("backup")
+    return render(
+        request,
+        "core/backup.html",
+        {
+            "backups": backup.list_backups(),
+            "folder": backup.backup_dir(),
+            "keep": settings.SUITE_BACKUP_KEEP,
+        },
+    )
+
+
+def _restore(request):
+    upload = request.FILES.get("file")
+    if upload is None:
+        messages.error(request, "Choose a backup file to restore.")
+        return redirect("backup")
+    if request.POST.get("confirm") != "yes":
+        messages.error(request, "Tick the box to confirm that everything will be replaced.")
+        return redirect("backup")
+    try:
+        safety = backup.restore(upload, user=request.user)
+    except backup.BackupError as error:
+        messages.error(request, str(error))
+        return redirect("backup")
+    # Sign-ins came back with the old data; start a fresh session.
+    logout(request)
+    messages.success(
+        request,
+        f"Backup restored. Your data from before is saved as {safety.name}. Sign in again.",
+    )
+    return redirect("login")
+
+
+@role_required(Role.OWNER)
+@require_safe
+def backup_file(request, name):
+    path = backup.find_backup(name)
+    if path is None:
+        raise Http404
+    return FileResponse(open(path, "rb"), as_attachment=True, filename=path.name)  # noqa: SIM115

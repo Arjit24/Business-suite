@@ -158,6 +158,10 @@ WHITENOISE_USE_FINDERS = True
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
+# Backups (core.backup). Desktop and server settings put them in the data folder.
+SUITE_BACKUP_DIR = BASE_DIR / "backups"
+SUITE_BACKUP_KEEP = 7  # automatic backups kept
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 X_FRAME_OPTIONS = "DENY"

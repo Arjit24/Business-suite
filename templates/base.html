@@ -30,6 +30,7 @@
               {% if is_owner %}
                 <li><a href="{% url 'business_profile' %}">Business profile</a></li>
                 <li><a href="{% url 'module_settings' %}">Modules</a></li>
+                <li><a href="{% url 'backup' %}">Backup and export</a></li>
               {% endif %}
               {% if is_manager %}
                 <li><a href="{% url 'audit_log' %}">Audit log</a></li>

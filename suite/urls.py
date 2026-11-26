@@ -14,6 +14,8 @@ urlpatterns = [
     path("settings/business/", core_views.business_profile, name="business_profile"),
     path("settings/modules/", core_views.module_settings, name="module_settings"),
     path("settings/audit/", core_views.audit_log, name="audit_log"),
+    path("settings/backup/", core_views.backup_page, name="backup"),
+    path("settings/backup/files/<str:name>", core_views.backup_file, name="backup_file"),
     path("media/<path:path>", core_views.media, name="media"),
     path("healthz", views.healthz, name="healthz"),
     path("admin/", admin.site.urls),
