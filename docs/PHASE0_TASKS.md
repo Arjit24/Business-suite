@@ -1,6 +1,6 @@
 # Phase 0 task list: foundation
 
-Status: **approved 2026-11-22** with every recommendation below (D1–D6). D7 settled 2026-11-26: private repo `Arjit24/Business-suite` (working name; to be renamed). **All 15 steps are built** and pass locally on SQLite and Postgres 16; the last box to tick is a green CI run on PR #1. Source: `docs/BUSINESS_SUITE_PLAN.md` §8 (Phase 0) and §6 (security must-haves).
+Status: **approved 2026-11-22** with every recommendation below (D1–D6). D7 settled 2026-11-26: private repo `Arjit24/Business-suite` (working name; to be renamed). **All 15 steps are built** and pass locally on SQLite and Postgres 16; CI is green on PR #1, so Phase 0 is done. Source: `docs/BUSINESS_SUITE_PLAN.md` §8 (Phase 0) and §6 (security must-haves).
 
 **Phase 0 is done when:** a fresh clone runs with one command, you can create a business and an admin, add contacts, and switch a stub module on and off, every action shows up in the audit log, and the tests pass in CI on SQLite and Postgres.
 
