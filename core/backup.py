@@ -358,6 +358,15 @@ def _empty_backed_up_tables() -> None:
     )
     # Cascade also clears the admin history, which points at users.
     statements = connection.ops.sql_flush(no_style(), tables, allow_cascade=True)
+    if connection.vendor == "postgresql":
+        # Postgres won't truncate a table with foreign-key checks still pending
+        # in this transaction: run them now, and defer them again for the load.
+        with connection.cursor() as cursor:
+            cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        connection.ops.execute_sql_flush(statements)
+        with connection.cursor() as cursor:
+            cursor.execute("SET CONSTRAINTS ALL DEFERRED")
+        return
     connection.ops.execute_sql_flush(statements)
 
 
