@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Business profile · Business Suite</title>
+</head>
+<body>
+  <main>
+    <p><a href="{% url 'home' %}">Home</a></p>
+    <h1>Business profile</h1>
+    {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {{ form.as_div }}
+      <button type="submit">Save</button>
+    </form>
+  </main>
+</body>
+</html>

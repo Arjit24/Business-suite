@@ -1,6 +1,6 @@
 # Phase 0 task list: foundation
 
-Status: **approved 2026-11-22** with every recommendation below (D1–D6). D7 (GitHub repo) is still open. Steps 1–6 are done. Source: `docs/BUSINESS_SUITE_PLAN.md` §8 (Phase 0) and §6 (security must-haves).
+Status: **approved 2026-11-22** with every recommendation below (D1–D6). D7 (GitHub repo) is still open. Steps 1–7 are done. Source: `docs/BUSINESS_SUITE_PLAN.md` §8 (Phase 0) and §6 (security must-haves).
 
 **Phase 0 is done when:** a fresh clone runs with one command, you can create a business and an admin, add contacts, and switch a stub module on and off, every action shows up in the audit log, and the tests pass in CI on SQLite and Postgres.
 

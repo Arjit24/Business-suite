@@ -29,6 +29,7 @@ Python 3.12, Django 5.2 LTS, server-rendered templates + HTMX, SQLite default / 
 - Models: inherit `core.models.BaseModel`; `tests/test_model_rules.py` enforces UUID keys and timestamps. Users are `core.User` (`AUTH_USER_MODEL`).
 - Roles: `core.roles` (`Role.OWNER/MANAGER/STAFF`, ranked). Protect views with `@role_required(Role.MANAGER)` or `RoleRequiredMixin`; assign with `assign_role(user, role)`.
 - Audit log: put `core.models.Audited` first in a model's bases (`class Contact(Audited, BaseModel)`) and creates/updates/deletes are logged automatically; set `audit_exclude` / `audit_redact` for noisy or secret fields. For anything signals can't see (many-to-many edits, imports), call `core.audit.record(...)`. Entries are append-only.
+- Business profile: `core.models.BusinessProfile.get()` returns the single row (created on first use); Owners edit it at `/settings/business/`. Reuse `core.models.AddressFields` (abstract) for any postal address, and `core.validators` for currency, country, timezone and locale codes.
 - Public views: mark with `@login_not_required` AND add the URL name to `PUBLIC_URL_NAMES` in base settings, or `manage.py check` fails (core.E002).
 - Tests that sign in: use `client.force_login(user)`, or pass a request to `authenticate()` (django-axes requires it).
 - Test settings use a fast MD5 hasher; wrap a test in `override_settings(PASSWORD_HASHERS=base.PASSWORD_HASHERS)` to exercise Argon2.

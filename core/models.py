@@ -4,6 +4,13 @@ from django.contrib.auth.models import AbstractUser, UserManager
 from django.db import models
 from django.db.models.functions import Lower
 
+from core.validators import (
+    validate_country_code,
+    validate_currency_code,
+    validate_locale,
+    validate_timezone,
+)
+
 
 class BaseModel(models.Model):
     """Every suite model inherits this: UUID primary key plus timestamps.
@@ -127,3 +134,77 @@ class AuditEntry(BaseModel):
 
     def delete(self, *args, **kwargs):
         raise AppendOnlyError("Audit entries can't be deleted.")
+
+
+class AddressFields(models.Model):
+    """A generic postal address, reusable by any model (business, contacts, …).
+
+    Deliberately loose: postal formats differ by country, so nothing here is
+    required and nothing beyond the country code is validated.
+    """
+
+    address_line1 = models.CharField("address line 1", max_length=200, blank=True)
+    address_line2 = models.CharField("address line 2", max_length=200, blank=True)
+    city = models.CharField(max_length=100, blank=True)
+    region = models.CharField(
+        "state / province / region", max_length=100, blank=True, help_text="If it applies."
+    )
+    postal_code = models.CharField(max_length=20, blank=True)
+    country = models.CharField(
+        max_length=2,
+        blank=True,
+        validators=[validate_country_code],
+        help_text="Two-letter ISO 3166 code, like DE or BR.",
+    )
+
+    class Meta:
+        abstract = True
+
+
+class BusinessProfile(Audited, AddressFields, BaseModel):
+    """The business this install belongs to. There is exactly one row.
+
+    Use `BusinessProfile.get()`; it creates the row on first use. A unique,
+    always-true `singleton` column makes a second row impossible at the
+    database level, on SQLite and Postgres alike.
+    """
+
+    singleton = models.BooleanField(default=True, editable=False, unique=True)
+
+    name = models.CharField("business name", max_length=200)
+    legal_name = models.CharField(
+        max_length=200, blank=True, help_text="If it differs from the business name."
+    )
+    email = models.EmailField(blank=True)
+    phone = models.CharField(max_length=50, blank=True)
+    currency = models.CharField(
+        max_length=3,
+        blank=True,
+        validators=[validate_currency_code],
+        help_text="Three-letter ISO 4217 code, like EUR or JPY.",
+    )
+    timezone = models.CharField(max_length=64, default="UTC", validators=[validate_timezone])
+    locale = models.CharField(
+        max_length=35,
+        default="en",
+        validators=[validate_locale],
+        help_text="Language and region for dates and numbers, like en-GB or pt-BR.",
+    )
+
+    audit_exclude = frozenset({"singleton"})
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(singleton=True), name="core_businessprofile_single_row"
+            ),
+        ]
+
+    def __str__(self):
+        return self.name or "Business profile"
+
+    @classmethod
+    def get(cls) -> "BusinessProfile":
+        """The one profile, created empty if it doesn't exist yet."""
+        profile, _ = cls.objects.get_or_create(singleton=True)
+        return profile
