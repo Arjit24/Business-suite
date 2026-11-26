@@ -1,13 +1,13 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
 from django.core.paginator import Paginator
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
 from core.exports import csv_response
-from modules.orders import services
+from modules.orders import pdf, services
 from modules.orders.forms import (
     DocumentForm,
     LineFormSet,
@@ -430,3 +430,13 @@ def numbering(request):
         messages.success(request, "Numbering saved.")
         return redirect("orders:numbering")
     return render(request, "orders/numbering.html", {"formset": formset})
+
+
+@permission_required(VIEW, raise_exception=True)
+@require_safe
+def document_pdf(request, pk):
+    document = get_object_or_404(Document, pk=pk)
+    response = HttpResponse(pdf.render(document), content_type="application/pdf")
+    disposition = "attachment" if request.GET.get("download") else "inline"
+    response["Content-Disposition"] = f'{disposition}; filename="{document.number}.pdf"'
+    return response

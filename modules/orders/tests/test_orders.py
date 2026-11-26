@@ -472,3 +472,24 @@ def test_dashboard_widget(client, customer):
     services.issue(invoice)
     signed_in(client, Role.STAFF)
     assert b"1 unpaid invoice, 100.00 owed" in client.get("/").content
+
+
+def test_pdf(client, customer, vat):
+    profile = BusinessProfile.get()
+    profile.address_line1, profile.city = "12 Market St", "Pune"
+    profile.save()
+    invoice = services.create_document(
+        Kind.INVOICE,
+        contact=customer,
+        terms="Pay within 30 days <b>please</b>",
+        lines=[
+            line("Tea & biscuits <script>", quantity="1.5", unit_price="9.99", discount_percent="5")
+        ],
+    )
+    signed_in(client, Role.STAFF)
+    response = client.get(f"/orders/{invoice.pk}/pdf/")
+    assert response["Content-Type"] == "application/pdf"
+    assert response["Content-Disposition"] == 'inline; filename="INV-0001.pdf"'
+    assert response.content.startswith(b"%PDF")
+    download = client.get(f"/orders/{invoice.pk}/pdf/", {"download": "1"})
+    assert download["Content-Disposition"].startswith("attachment")

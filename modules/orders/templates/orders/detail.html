@@ -9,7 +9,8 @@
     <p>{{ document.status_label }}{% if document.is_overdue %} · <mark>overdue</mark>{% endif %}</p>
   </hgroup>
   <div class="actions">
-    {% url 'orders:pdf' document.pk as pdf_url %}{% if pdf_url %}<a role="button" class="secondary outline" href="{{ pdf_url }}">PDF</a>{% endif %}
+    <a role="button" class="secondary outline" href="{% url 'orders:pdf' document.pk %}" target="_blank" rel="noopener">PDF</a>
+    <a href="{% url 'orders:pdf' document.pk %}?download=1">Download</a>
     {% if perms.orders.manage_orders and can_edit %}<a role="button" class="secondary" href="{% url 'orders:edit' document.pk %}">Edit</a>{% endif %}
   </div>
 </div>
