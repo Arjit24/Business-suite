@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Delete {{ deal.title }}{% endblock %}
+{% block content %}
+<article class="narrow">
+  <h1>Delete {{ deal.title }}?</h1>
+  <p>Its activities are deleted too. This can't be undone. The contact stays.</p>
+  <form method="post">{% csrf_token %}<div class="actions"><button type="submit" class="contrast">Delete</button><a href="{{ deal.get_absolute_url }}">Cancel</a></div></form>
+</article>
+{% endblock %}

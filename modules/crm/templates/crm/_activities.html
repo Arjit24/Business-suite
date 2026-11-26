@@ -1,0 +1,22 @@
+{% if activities %}
+<ul class="activities">
+{% for a in activities %}
+  <li class="{% if a.is_done %}done{% elif a.is_overdue %}overdue{% endif %}">
+    <strong>{{ a.get_kind_display }}</strong>: {{ a.subject }}
+    {% if a.due_at and not a.is_done %} · <span>{% if a.is_overdue %}<mark>overdue</mark> {% endif %}{{ a.due_at|date:"Y-m-d H:i" }}</span>{% endif %}
+    {% if a.assigned_to %} · {{ a.assigned_to.get_username }}{% endif %}
+    {% if show_deal and a.deal %} · <a href="{{ a.deal.get_absolute_url }}">{{ a.deal }}</a>{% elif show_deal and a.contact %} · {{ a.contact.name }}{% endif %}
+    {% if a.is_done and a.kind != "note" %} · <small class="muted">done {{ a.done_at|date:"Y-m-d" }}</small>{% endif %}
+    {% if a.notes %}<br><small>{{ a.notes|linebreaksbr }}</small>{% endif %}
+    {% if perms.crm.manage_crm %}
+    <span class="actions inline-actions">
+      {% if a.kind != "note" %}
+      <form method="post" action="{% url 'crm:activity_done' a.pk %}" class="inline">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">{% if a.is_done %}<input type="hidden" name="undo" value="1"><button type="submit" class="link">Reopen</button>{% else %}<button type="submit" class="link">Done</button>{% endif %}</form>
+      {% endif %}
+      <a href="{% url 'crm:activity_edit' a.pk %}?next={{ request.get_full_path|urlencode }}">Edit</a>
+    </span>
+    {% endif %}
+  </li>
+{% endfor %}
+</ul>
+{% else %}<p class="muted">Nothing yet.</p>{% endif %}

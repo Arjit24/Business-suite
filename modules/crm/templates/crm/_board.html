@@ -1,0 +1,23 @@
+<p class="muted">{{ summary.count }} open deal{{ summary.count|pluralize }} worth {{ summary.total }}; weighted by chance of winning, {{ summary.weighted }}. Closed deals show for 30 days.</p>
+<div class="board">
+{% for column in columns %}
+  <section class="board-column{% if column.stage.is_closed %} closed{% endif %}" aria-label="{{ column.stage.name }}">
+    <header><strong>{{ column.stage.name }}</strong> <small class="muted">{{ column.deals|length }} · {{ column.total }}</small></header>
+    {% for deal in column.deals %}
+      <article class="deal-card">
+        <a href="{{ deal.get_absolute_url }}"><strong>{{ deal.title }}</strong></a><br>
+        <small>{{ deal.contact.name }} · {{ deal.value }}{% if deal.owner %} · {{ deal.owner.get_username }}{% endif %}</small>
+        {% if perms.crm.manage_crm %}
+        <form method="post" action="{% url 'crm:deal_move' deal.pk %}" hx-post="{% url 'crm:deal_move' deal.pk %}" hx-target="#board" hx-trigger="change">
+          {% csrf_token %}<input type="hidden" name="next" value="{% url 'crm:board' %}">
+          <select name="stage" aria-label="Move {{ deal.title }} to">
+            {% for s in stages %}<option value="{{ s.pk }}"{% if s.pk == deal.stage_id %} selected{% endif %}>{{ s.name }}</option>{% endfor %}
+          </select>
+          <noscript><button type="submit" class="secondary outline">Move</button></noscript>
+        </form>
+        {% endif %}
+      </article>
+    {% empty %}<p class="muted"><small>No deals</small></p>{% endfor %}
+  </section>
+{% endfor %}
+</div>

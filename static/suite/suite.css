@@ -55,3 +55,16 @@ button.link {
 .product-image { max-width: 100%; max-height: 16rem; border-radius: var(--pico-border-radius); }
 .widget { margin-top: var(--pico-spacing); }
 label.checkbox { display: flex; gap: 0.5rem; align-items: center; margin-bottom: var(--pico-spacing); }
+
+/* CRM board */
+.board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(14rem, 1fr); gap: var(--pico-spacing); overflow-x: auto; padding-bottom: var(--pico-spacing); }
+.board-column { background: var(--pico-card-sectioning-background-color); border-radius: var(--pico-border-radius); padding: calc(var(--pico-spacing) * 0.75); }
+.board-column.closed { opacity: 0.85; }
+.board-column header { margin-bottom: 0.5rem; }
+.deal-card { margin: 0 0 0.75rem; padding: 0.75rem; }
+.deal-card form { margin: 0.5rem 0 0; }
+.deal-card select { margin: 0; padding-block: 0.25rem; font-size: 0.875em; }
+.activities { padding-left: 0; }
+.activities li { list-style: none; padding: 0.5rem 0; border-bottom: 1px solid var(--pico-muted-border-color); }
+.activities li.done { color: var(--pico-muted-color); }
+.inline-actions { display: inline-flex; gap: 0.75rem; margin-left: 0.5rem; font-size: 0.875em; }

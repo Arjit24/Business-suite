@@ -1,0 +1,7 @@
+{% load crm_tags %}{% if perms.crm.view_crm %}{% crm_summary as crm %}
+<article class="widget">
+  <header><strong>CRM</strong></header>
+  <p><a href="{% url 'crm:board' %}">{{ crm.count }} open deal{{ crm.count|pluralize }}, {{ crm.total }}</a></p>
+  {% if crm.due %}<p><a href="{% url 'crm:follow_ups' %}">{{ crm.due }} follow-up{{ crm.due|pluralize }} due{% if crm.overdue %}, <mark>{{ crm.overdue }} overdue</mark>{% endif %}</a></p>{% endif %}
+</article>
+{% endif %}

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Follow-ups{% endblock %}
+{% block content %}
+{% include "crm/_nav.html" %}
+<div class="page-head"><h1>Follow-ups</h1>{% if perms.crm.manage_crm %}<a role="button" href="{% url 'crm:activity_create' %}">Plan a follow-up</a>{% endif %}</div>
+<p class="actions">
+  {% if everyone %}<a href="?{% if done %}done=1{% endif %}">Mine</a> · <strong>Everyone's</strong>{% else %}<strong>Mine</strong> · <a href="?who=all{% if done %}&amp;done=1{% endif %}">Everyone's</a>{% endif %}
+  · {% if done %}<a href="?{% if everyone %}who=all{% endif %}">Hide done</a>{% else %}<a href="?done=1{% if everyone %}&amp;who=all{% endif %}">Show done</a>{% endif %}
+</p>
+{% include "crm/_activities.html" with activities=page.object_list show_deal=True %}
+{% include "core/_pager.html" %}
+{% endblock %}

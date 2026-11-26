@@ -1,0 +1,9 @@
+<nav class="subnav" aria-label="CRM">
+  <ul>
+    <li><a href="{% url 'crm:board' %}"{% if section == "board" %} aria-current="page"{% endif %}>Pipeline</a></li>
+    <li><a href="{% url 'crm:deals' %}"{% if section == "deals" %} aria-current="page"{% endif %}>Deals</a></li>
+    <li><a href="{% url 'crm:leads' %}"{% if section == "leads" %} aria-current="page"{% endif %}>Leads</a></li>
+    <li><a href="{% url 'crm:follow_ups' %}"{% if section == "follow_ups" %} aria-current="page"{% endif %}>Follow-ups</a></li>
+    {% if perms.crm.manage_pipeline %}<li><a href="{% url 'crm:stages' %}"{% if section == "stages" %} aria-current="page"{% endif %}>Stages</a></li>{% endif %}
+  </ul>
+</nav>

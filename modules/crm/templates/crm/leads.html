@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Leads{% endblock %}
+{% block content %}
+{% include "crm/_nav.html" %}
+<div class="page-head"><h1>Leads</h1>{% if perms.crm.manage_crm %}<a role="button" href="{% url 'crm:lead_create' %}">Add lead</a>{% endif %}</div>
+<p class="muted">Contacts marked as leads. Winning a deal makes the contact a customer.</p>
+<form method="get" class="filters"><label>Search<input type="search" name="q" value="{{ q }}"></label><div class="actions"><button type="submit">Search</button></div></form>
+{% if page.object_list %}
+<table class="striped"><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th></th></tr></thead><tbody>
+{% for c in page.object_list %}
+  <tr><td>{% if perms.contacts.view_contacts %}<a href="{{ c.get_absolute_url }}">{{ c.name }}</a>{% else %}{{ c.name }}{% endif %}</td><td>{{ c.email }}</td><td>{{ c.phone }}</td>
+  <td>{% if perms.crm.manage_crm %}<a href="{% url 'crm:deal_create' %}?contact={{ c.pk }}">New deal</a> · <a href="{% url 'crm:activity_create' %}?contact={{ c.pk }}">Follow up</a>{% endif %}</td></tr>
+{% endfor %}
+</tbody></table>
+{% include "core/_pager.html" %}
+{% else %}<p>No leads.</p>{% endif %}
+{% endblock %}

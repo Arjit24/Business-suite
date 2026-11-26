@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Pipeline{% endblock %}
+{% block content %}
+{% include "crm/_nav.html" %}
+<div class="page-head">
+  <h1>Pipeline</h1>
+  {% if perms.crm.manage_crm %}<div class="actions"><a role="button" href="{% url 'crm:deal_create' %}">New deal</a><a href="{% url 'crm:lead_create' %}">Add lead</a></div>{% endif %}
+</div>
+<div id="board">{% include "crm/_board.html" %}</div>
+{% endblock %}

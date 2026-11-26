@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{% if deal %}Edit {{ deal.title }}{% else %}New deal{% endif %}{% endblock %}
+{% block content %}
+{% include "crm/_nav.html" %}
+<h1>{% if deal %}Edit {{ deal.title }}{% else %}New deal{% endif %}</h1>
+<form method="post" novalidate>
+  {% csrf_token %}
+  {{ form.as_div }}
+  <div class="actions"><button type="submit">Save</button><a href="{% if deal %}{{ deal.get_absolute_url }}{% else %}{% url 'crm:board' %}{% endif %}">Cancel</a></div>
+</form>
+{% endblock %}

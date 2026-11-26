@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}{{ deal.title }}{% endblock %}
+{% block content %}
+{% include "crm/_nav.html" %}
+<div class="page-head">
+  <hgroup><h1>{{ deal.title }}</h1><p>{{ deal.stage }}{% if deal.closed_on %} · closed {{ deal.closed_on|date:"Y-m-d" }}{% endif %}</p></hgroup>
+  {% if perms.crm.manage_crm %}<div class="actions"><a role="button" class="secondary outline" href="{% url 'crm:deal_edit' deal.pk %}">Edit</a></div>{% endif %}
+</div>
+<div class="grid">
+  <dl>
+    <dt>Contact</dt><dd>{% if perms.contacts.view_contacts %}<a href="{{ deal.contact.get_absolute_url }}">{{ deal.contact.name }}</a>{% else %}{{ deal.contact.name }}{% endif %}</dd>
+    <dt>Value</dt><dd>{{ deal.value }} {{ deal.currency }} <small class="muted">({{ deal.stage.probability }}% chance: {{ deal.weighted_value }})</small></dd>
+    {% if deal.expected_close %}<dt>Expected to close</dt><dd>{{ deal.expected_close|date:"Y-m-d" }}</dd>{% endif %}
+    <dt>Owner</dt><dd>{{ deal.owner.get_username|default:"Nobody" }}</dd>
+    {% if deal.lost_reason %}<dt>Why it was lost</dt><dd>{{ deal.lost_reason }}</dd>{% endif %}
+  </dl>
+  <div>
+    {% if perms.crm.manage_crm %}
+    <form method="post" action="{% url 'crm:deal_move' deal.pk %}">
+      {% csrf_token %}
+      <label>Stage<select name="stage">{% for s in stages %}<option value="{{ s.pk }}"{% if s.pk == deal.stage_id %} selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></label>
+      <button type="submit" class="secondary">Move</button>
+    </form>
+    {% endif %}
+    {% if quote %}
+      <p>Quote: <a href="{{ quote.url }}">{{ quote.label }}</a> ({{ quote.status }}, {{ quote.total }} {{ quote.currency }})</p>
+    {% elif orders_on and perms.crm.manage_crm and perms.orders.manage_orders %}
+      <form method="post" action="{% url 'crm:deal_quote' deal.pk %}">{% csrf_token %}<button type="submit">Make a quote</button></form>
+    {% endif %}
+  </div>
+</div>
+{% if deal.notes %}<p>{{ deal.notes|linebreaksbr }}</p>{% endif %}
+<h2>Activity</h2>
+{% include "crm/_activities.html" with activities=activities show_deal=False %}
+{% if perms.crm.manage_crm %}
+<details>
+  <summary role="button" class="secondary outline">Log a call, meeting or note, or plan a follow-up</summary>
+  <form method="post" action="{% url 'crm:activity_create' %}" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ deal.get_absolute_url }}">
+    <input type="hidden" name="deal" value="{{ deal.pk }}">
+    <div class="grid">{{ activity_form.kind.as_field_group }}{{ activity_form.due_at.as_field_group }}{{ activity_form.assigned_to.as_field_group }}</div>
+    {{ activity_form.subject.as_field_group }}
+    {{ activity_form.notes.as_field_group }}
+    <button type="submit">Save</button>
+  </form>
+</details>
+{% endif %}
+{% if perms.crm.manage_pipeline %}<p><a href="{% url 'crm:deal_delete' deal.pk %}">Delete this deal</a></p>{% endif %}
+{% endblock %}
