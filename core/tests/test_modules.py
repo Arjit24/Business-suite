@@ -213,3 +213,12 @@ def test_later_migrate_keeps_owner_changes():
     staff.permissions.remove(Permission.objects.get(codename="view_orders"))
     modules.sync_permissions()
     assert not staff.permissions.filter(codename="view_orders").exists()
+
+
+def test_check_finds_menu_with_undeclared_permission():
+    from core.modules import MenuItem
+
+    manifest = ModuleManifest(
+        key="a", name="A", version="1", menus=(MenuItem("A", "a:index", "view_a"),)
+    )
+    assert codes([Discovered(SimpleNamespace(name="modules.a"), manifest)]) == ["core.E015"]

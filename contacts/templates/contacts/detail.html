@@ -1,40 +1,31 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ contact.name }} · Business Suite</title>
-</head>
-<body>
-  <main>
-    <p><a href="{% url 'home' %}">Home</a> / <a href="{% url 'contacts:index' %}">Contacts</a></p>
-    {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
-    <h1>{{ contact.name }}</h1>
-    <p>{{ contact.get_kind_display }}{% if contact.roles %} · {{ contact.roles|join:", " }}{% endif %}</p>
-    <dl>
-      {% if contact.company %}<dt>Company</dt><dd><a href="{{ contact.company.get_absolute_url }}">{{ contact.company }}</a></dd>{% endif %}
-      {% if contact.email %}<dt>Email</dt><dd><a href="mailto:{{ contact.email }}">{{ contact.email }}</a></dd>{% endif %}
-      {% if contact.phone %}<dt>Phone</dt><dd>{{ contact.phone }}</dd>{% endif %}
-      {% if contact.address_line1 or contact.city or contact.country %}
-      <dt>Address</dt>
-      <dd>
-        {% if contact.address_line1 %}{{ contact.address_line1 }}<br>{% endif %}
-        {% if contact.address_line2 %}{{ contact.address_line2 }}<br>{% endif %}
-        {{ contact.postal_code }} {{ contact.city }}{% if contact.region %}, {{ contact.region }}{% endif %}{% if contact.country %}<br>{{ contact.country }}{% endif %}
-      </dd>
-      {% endif %}
-      {% if contact.notes %}<dt>Notes</dt><dd>{{ contact.notes|linebreaksbr }}</dd>{% endif %}
-    </dl>
-    {% if contact.kind == "company" %}
-      <h2>People</h2>
-      {% if people %}
-        <ul>{% for p in people %}<li><a href="{{ p.get_absolute_url }}">{{ p.name }}</a></li>{% endfor %}</ul>
-      {% else %}<p>Nobody linked yet.</p>{% endif %}
-    {% endif %}
-    <p>
-      {% if perms.contacts.manage_contacts %}<a href="{% url 'contacts:edit' contact.pk %}">Edit</a>{% endif %}
-      {% if perms.contacts.delete_contacts %} · <a href="{% url 'contacts:delete' contact.pk %}">Delete</a>{% endif %}
-    </p>
-  </main>
-</body>
-</html>
+{% extends "base.html" %}
+{% block title %}{{ contact.name }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="{% url 'contacts:index' %}">Contacts</a></li><li>{{ contact.name }}</li></ul></nav>
+<h1>{{ contact.name }}</h1>
+<p>{{ contact.get_kind_display }}{% if contact.roles %} · {{ contact.roles|join:", " }}{% endif %}</p>
+<dl>
+  {% if contact.company %}<dt>Company</dt><dd><a href="{{ contact.company.get_absolute_url }}">{{ contact.company }}</a></dd>{% endif %}
+  {% if contact.email %}<dt>Email</dt><dd><a href="mailto:{{ contact.email }}">{{ contact.email }}</a></dd>{% endif %}
+  {% if contact.phone %}<dt>Phone</dt><dd>{{ contact.phone }}</dd>{% endif %}
+  {% if contact.address_line1 or contact.city or contact.country %}
+  <dt>Address</dt>
+  <dd>
+    {% if contact.address_line1 %}{{ contact.address_line1 }}<br>{% endif %}
+    {% if contact.address_line2 %}{{ contact.address_line2 }}<br>{% endif %}
+    {{ contact.postal_code }} {{ contact.city }}{% if contact.region %}, {{ contact.region }}{% endif %}{% if contact.country %}<br>{{ contact.country }}{% endif %}
+  </dd>
+  {% endif %}
+  {% if contact.notes %}<dt>Notes</dt><dd>{{ contact.notes|linebreaksbr }}</dd>{% endif %}
+</dl>
+{% if contact.kind == "company" %}
+  <h2>People</h2>
+  {% if people %}
+    <ul>{% for p in people %}<li><a href="{{ p.get_absolute_url }}">{{ p.name }}</a></li>{% endfor %}</ul>
+  {% else %}<p>Nobody linked yet.</p>{% endif %}
+{% endif %}
+<p class="actions">
+  {% if perms.contacts.manage_contacts %}<a role="button" href="{% url 'contacts:edit' contact.pk %}">Edit</a>{% endif %}
+  {% if perms.contacts.delete_contacts %}<a role="button" class="secondary outline" href="{% url 'contacts:delete' contact.pk %}">Delete</a>{% endif %}
+</p>
+{% endblock %}

@@ -4,13 +4,14 @@ from django.shortcuts import redirect, render
 
 from core.forms import BusinessProfileForm
 from core.models import BusinessProfile
-from core.modules import get_manifest
+from core.modules import enabled_manifests, get_manifest
 from core.roles import Role, role_required
 
 
 def home(request):
-    # Placeholder start page; step 10 adds the real layout and dashboard.
-    return render(request, "core/home.html")
+    """Start page: the modules this user can open, plus their dashboard widgets."""
+    widgets = [m for m in enabled_manifests() if m.dashboard_widget]
+    return render(request, "core/home.html", {"widgets": widgets})
 
 
 class LoginView(auth_views.LoginView):

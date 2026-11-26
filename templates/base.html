@@ -1,0 +1,58 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}{{ business_name }}{% endblock %} · Business Suite</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{% static 'vendor/pico/pico.min.css' %}">
+  <link rel="stylesheet" href="{% static 'suite/suite.css' %}">
+  <script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>
+</head>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  <header class="container">
+    <nav>
+      <ul>
+        <li><a href="{% url 'home' %}" class="brand"><strong>{{ business_name }}</strong></a></li>
+      </ul>
+      {% if user.is_authenticated %}
+      <ul class="module-menu">
+        {% for item in module_menu %}
+          <li><a href="{{ item.url }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}</a></li>
+        {% endfor %}
+      </ul>
+      <ul>
+        <li>
+          <details class="dropdown">
+            <summary>{{ user.get_username }}</summary>
+            <ul dir="rtl">
+              {% if is_owner %}
+                <li><a href="{% url 'business_profile' %}">Business profile</a></li>
+              {% endif %}
+              {% block user_menu_extra %}{% endblock %}
+              <li>
+                <form method="post" action="{% url 'logout' %}" class="inline">
+                  {% csrf_token %}
+                  <button type="submit" class="link">Sign out</button>
+                </form>
+              </li>
+            </ul>
+          </details>
+        </li>
+      </ul>
+      {% endif %}
+    </nav>
+  </header>
+  <main class="container">
+    {% if messages %}
+      <div class="flash-list">
+        {% for message in messages %}
+          <article role="status" class="flash flash-{{ message.tags }}">{{ message }}</article>
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

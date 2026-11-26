@@ -1,34 +1,24 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Contacts · Business Suite</title>
-</head>
-<body>
-  <main>
-    <p><a href="{% url 'home' %}">Home</a> / <a href="{% url 'contacts:index' %}">Contacts</a></p>
-    {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
-    <h1>Contacts</h1>
-    {% if perms.contacts.manage_contacts %}
-      <p><a href="{% url 'contacts:create' %}">Add a person</a> · <a href="{% url 'contacts:create' %}?kind=company">Add a company</a></p>
-    {% endif %}
-    {# Works as a plain GET form; with HTMX (step 10) results update as you type. #}
-    <form method="get" role="search"
-          hx-get="{% url 'contacts:index' %}" hx-target="#results" hx-push-url="true"
-          hx-trigger="input changed delay:300ms from:[name=q], change">
-      <input type="search" name="q" value="{{ q }}" placeholder="Search name, email or phone" aria-label="Search contacts">
-      <select name="kind" aria-label="Type">
-        <option value="">People and companies</option>
-        {% for value, label in kinds %}<option value="{{ value }}"{% if value == kind %} selected{% endif %}>{{ label }}</option>{% endfor %}
-      </select>
-      <select name="role" aria-label="Role">
-        <option value="">Any role</option>
-        {% for value in roles %}<option value="{{ value }}"{% if value == role %} selected{% endif %}>{{ value|capfirst }}</option>{% endfor %}
-      </select>
-      <button type="submit">Search</button>
-    </form>
-    <div id="results">{% include "contacts/_results.html" %}</div>
-  </main>
-</body>
-</html>
+{% extends "base.html" %}
+{% block title %}Contacts{% endblock %}
+{% block content %}
+<h1>Contacts</h1>
+{% if perms.contacts.manage_contacts %}
+  <p class="actions"><a role="button" href="{% url 'contacts:create' %}">Add a person</a> <a role="button" class="secondary" href="{% url 'contacts:create' %}?kind=company">Add a company</a></p>
+{% endif %}
+{# A plain GET form; with HTMX the results update as you type. #}
+<form method="get" role="search"
+      hx-get="{% url 'contacts:index' %}" hx-target="#results" hx-push-url="true"
+      hx-trigger="input changed delay:300ms from:[name=q], change">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search name, email or phone" aria-label="Search contacts">
+  <select name="kind" aria-label="Type">
+    <option value="">People and companies</option>
+    {% for value, label in kinds %}<option value="{{ value }}"{% if value == kind %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <select name="role" aria-label="Role">
+    <option value="">Any role</option>
+    {% for value in roles %}<option value="{{ value }}"{% if value == role %} selected{% endif %}>{{ value|capfirst }}</option>{% endfor %}
+  </select>
+  <button type="submit">Search</button>
+</form>
+<div id="results">{% include "contacts/_results.html" %}</div>
+{% endblock %}

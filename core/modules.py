@@ -12,7 +12,7 @@ it is *on* for this business is stored in `core.ModuleState` (off by default).
 - Manifest permissions become Django permissions (`"<app_label>.<codename>"`)
   after every `migrate`, attached to a per-module content type. A new
   permission is granted to the role groups from its `default_role` up.
-- The system check `core.E010`–`E014` flags bad manifests.
+- The system check `core.E010`–`E015` flags bad manifests.
 """
 
 import importlib
@@ -273,6 +273,18 @@ def manifest_errors(found: list[Discovered]):
             if dep not in seen:
                 errors.append(("core.E013", f"Module '{m.key}' depends on unknown module '{dep}'."))
 
+    for m in valid:
+        codenames = {p.codename for p in m.permissions}
+        for item in m.menus:
+            if item.permission and item.permission not in codenames:
+                errors.append(
+                    (
+                        "core.E015",
+                        f"Module '{m.key}' menu '{item.label}' uses permission "
+                        f"'{item.permission}', which the manifest doesn't declare.",
+                    )
+                )
+
     for cycle in _cycles(seen):
         errors.append(
             ("core.E014", f"Modules depend on each other in a loop: {' → '.join(cycle)}.")
@@ -299,3 +311,25 @@ def _cycles(by_key: dict[str, ModuleManifest]) -> list[list[str]]:
     for key in sorted(by_key):
         visit(key, [])
     return cycles
+
+
+# --- navigation -------------------------------------------------------------
+
+
+def menu_for(user) -> list[dict]:
+    """Menu entries of enabled modules that `user` may see: [{"label", "url"}]."""
+    from django.urls import NoReverseMatch, reverse
+
+    if user is None or not user.is_authenticated:
+        return []
+    items = []
+    for manifest in enabled_manifests():
+        label = app_label_for(manifest.key)
+        for item in manifest.menus:
+            if item.permission and not user.has_perm(f"{label}.{item.permission}"):
+                continue
+            try:
+                items.append({"label": item.label, "url": reverse(item.url_name)})
+            except NoReverseMatch:
+                continue  # the check (core.E015) reports it
+    return items

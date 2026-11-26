@@ -1,0 +1,34 @@
+/* Business Suite: small additions on top of Pico CSS (static/vendor/pico). */
+
+.brand { text-decoration: none; }
+
+.module-menu a[aria-current="page"] { font-weight: 600; text-decoration: underline; }
+
+form.inline { margin: 0; }
+button.link {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  color: var(--pico-primary);
+  width: auto;
+  font: inherit;
+  cursor: pointer;
+}
+
+.flash-list { margin-bottom: var(--pico-spacing); }
+.flash { padding: calc(var(--pico-spacing) * 0.75); margin-bottom: calc(var(--pico-spacing) * 0.5); }
+.flash-success { border-left: 4px solid var(--pico-ins-color); }
+.flash-error { border-left: 4px solid var(--pico-del-color); }
+.flash-warning, .flash-info { border-left: 4px solid var(--pico-primary); }
+
+.errorlist { color: var(--pico-del-color); list-style: none; padding: 0; margin: 0 0 0.5rem; }
+.errorlist li { list-style: none; }
+
+.helptext { display: block; font-size: 0.85em; color: var(--pico-muted-color); margin-top: -0.5rem; margin-bottom: 0.75rem; }
+
+.table-wrap { overflow-x: auto; }
+
+.actions { display: flex; gap: var(--pico-spacing); align-items: center; flex-wrap: wrap; }
+.muted { color: var(--pico-muted-color); }
+.narrow { max-width: 28rem; margin-inline: auto; }
