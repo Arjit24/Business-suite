@@ -1,6 +1,6 @@
 # Phase 0 task list: foundation
 
-Status: **approved 2026-11-22** with every recommendation below (D1–D6). D7 (GitHub repo) is still open. **All 15 steps are built** and pass locally on SQLite and Postgres 16; the last box to tick is a green CI run, which needs the repository (D7). Source: `docs/BUSINESS_SUITE_PLAN.md` §8 (Phase 0) and §6 (security must-haves).
+Status: **approved 2026-11-22** with every recommendation below (D1–D6). D7 settled 2026-11-26: private repo `Arjit24/Business-suite` (working name; to be renamed). **All 15 steps are built** and pass locally on SQLite and Postgres 16; the last box to tick is a green CI run on PR #1. Source: `docs/BUSINESS_SUITE_PLAN.md` §8 (Phase 0) and §6 (security must-haves).
 
 **Phase 0 is done when:** a fresh clone runs with one command, you can create a business and an admin, add contacts, and switch a stub module on and off, every action shows up in the audit log, and the tests pass in CI on SQLite and Postgres.
 
@@ -111,7 +111,7 @@ Rules for every step:
 | D4 | **Lockout after failed logins in Phase 0?** | **Yes**, via `django-axes`, inside step 5 | It's on the plan's "before any pilot user" list and costs little to add now. |
 | D5 | **Contributor sign-off** | **DCO** (`Signed-off-by` on each commit) | It's light for contributors. If Orvin might become a paid product built on the suite (plan §11.1), you would also need a CLA or to keep copyright of the code. Decide that before outside contributions arrive. |
 | D6 | **Dependency scanning in CI now** | **Yes**, add `pip-audit` to CI in step 1 | It's one job, and catching vulnerable packages early is cheaper. |
-| D7 | **GitHub repository** | Create it before step 1 is pushed | CI can only run once the code is on GitHub. Tell me the repo name, or say you'll keep it local for now. |
+| D7 | **GitHub repository** | Create it before step 1 is pushed | **Decided:** private repo `Arjit24/Business-suite` for now; a better name comes later. |
 
 ## Choices I'm making unless you object
 - Postgres config comes from `DATABASE_URL` (`dj-database-url`). CI tests Postgres 16.
