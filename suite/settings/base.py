@@ -42,6 +42,12 @@ INSTALLED_APPS = [
     "axes",
     # Suite apps
     "core",
+    "contacts",
+    # Switchable modules: always installed, switched on per business (core.modules)
+    "modules.crm",
+    "modules.orders",
+    "modules.inventory",
+    "modules.projects",
 ]
 
 AUTH_USER_MODEL = "core.User"
@@ -86,6 +92,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.auth.middleware.LoginRequiredMiddleware",
+    "core.modules.ModuleGuardMiddleware",  # 404 for modules that are switched off
     "core.audit.AuditContextMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",

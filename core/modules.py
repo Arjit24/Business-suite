@@ -1,0 +1,284 @@
+"""Module registry: find module manifests, switch modules on and off.
+
+Each switchable module is a Django app with a `module.py` that defines
+`manifest = ModuleManifest(...)`. Every module app is always installed; whether
+it is *on* for this business is stored in `core.ModuleState` (off by default).
+
+- `enable(key)` refuses while a dependency is off; `disable(key)` refuses while
+  a module that depends on it is on. Both are audited (ModuleState is Audited).
+- `ModuleGuardMiddleware` answers 404 for every URL of a module that is off.
+  A module's URLs are found by namespace: `module_urlpatterns()` mounts each
+  module's `urls.py` at `/<key>/` under the namespace `<key>`.
+- Manifest permissions become Django permissions (`"<app_label>.<codename>"`)
+  after every `migrate`, attached to a per-module content type.
+- The system check `core.E010`–`E014` flags bad manifests.
+"""
+
+import importlib
+import importlib.util
+import re
+from dataclasses import dataclass, field
+from functools import cache
+
+from django.apps import AppConfig, apps
+from django.db import transaction
+from django.http import Http404
+from django.urls import include, path
+
+KEY_PATTERN = re.compile(r"[a-z][a-z0-9_]*")
+# The key is also the URL prefix, so it can't clash with the suite's own paths.
+RESERVED_KEYS = frozenset({"accounts", "admin", "core", "healthz", "media", "settings", "static"})
+
+
+@dataclass(frozen=True)
+class MenuItem:
+    label: str
+    url_name: str  # namespaced, e.g. "crm:index"
+    permission: str = ""  # codename from the manifest's permissions, if any
+
+
+@dataclass(frozen=True)
+class ModuleManifest:
+    key: str  # stable id, also the URL prefix and namespace: "crm"
+    name: str  # shown to people: "CRM"
+    version: str
+    description: str = ""
+    depends_on: tuple[str, ...] = ()
+    menus: tuple[MenuItem, ...] = ()
+    permissions: tuple[tuple[str, str], ...] = ()  # (codename, "Human readable name")
+    dashboard_widget: str = ""  # template name, rendered on the dashboard (step 10)
+
+
+@dataclass(frozen=True)
+class Discovered:
+    app_config: AppConfig
+    manifest: object  # a ModuleManifest when the module.py is correct
+    problems: tuple[str, ...] = field(default=())
+
+
+class ModuleError(ValueError):
+    """A module can't be switched on or off; the message says why."""
+
+
+# --- discovery --------------------------------------------------------------
+
+
+def discover() -> list[Discovered]:
+    """Every installed app that has a module.py, in INSTALLED_APPS order."""
+    found = []
+    for config in apps.get_app_configs():
+        name = f"{config.name}.module"
+        if importlib.util.find_spec(name) is None:
+            continue
+        manifest = getattr(importlib.import_module(name), "manifest", None)
+        found.append(Discovered(config, manifest))
+    return found
+
+
+@cache
+def _registry() -> dict[str, Discovered]:
+    registry = {}
+    for item in discover():
+        if isinstance(item.manifest, ModuleManifest):
+            registry.setdefault(item.manifest.key, item)
+    return registry
+
+
+def manifests() -> list[ModuleManifest]:
+    return [item.manifest for item in _registry().values()]
+
+
+def get_manifest(key: str) -> ModuleManifest:
+    try:
+        return _registry()[key].manifest
+    except KeyError:
+        raise ModuleError(f"There is no module called '{key}'.") from None
+
+
+def app_label_for(key: str) -> str:
+    get_manifest(key)
+    return _registry()[key].app_config.label
+
+
+# --- on / off ---------------------------------------------------------------
+
+
+def enabled_keys() -> set[str]:
+    from core.models import ModuleState
+
+    known = _registry().keys()
+    on = ModuleState.objects.filter(enabled=True).values_list("key", flat=True)
+    return {key for key in on if key in known}
+
+
+def is_enabled(key: str) -> bool:
+    return key in enabled_keys()
+
+
+def enabled_manifests() -> list[ModuleManifest]:
+    on = enabled_keys()
+    return [m for m in manifests() if m.key in on]
+
+
+def _names(keys) -> str:
+    return ", ".join(get_manifest(k).name for k in sorted(keys))
+
+
+@transaction.atomic
+def enable(key: str) -> None:
+    """Switch a module on. Its dependencies must already be on."""
+    manifest = get_manifest(key)
+    on = enabled_keys()
+    missing = [dep for dep in manifest.depends_on if dep not in on]
+    if missing:
+        raise ModuleError(f"Turn on {_names(missing)} before {manifest.name}.")
+    _set(key, True)
+
+
+@transaction.atomic
+def disable(key: str) -> None:
+    """Switch a module off. Nothing that depends on it may be on."""
+    manifest = get_manifest(key)
+    on = enabled_keys()
+    dependents = [m.key for m in manifests() if key in m.depends_on and m.key in on]
+    if dependents:
+        raise ModuleError(f"Turn off {_names(dependents)} before {manifest.name}.")
+    _set(key, False)
+
+
+def _set(key: str, enabled: bool) -> None:
+    from core.models import ModuleState
+
+    state = ModuleState.objects.select_for_update().filter(key=key).first()
+    if state is None:
+        if enabled:  # a missing row already means off
+            ModuleState.objects.create(key=key, enabled=True)  # Audited: one create entry
+    elif state.enabled != enabled:
+        state.enabled = enabled
+        state.save()  # Audited: logs {"enabled": [old, new]}
+
+
+# --- URLs and the guard -----------------------------------------------------
+
+
+def module_urlpatterns():
+    """Mount each module's urls.py at /<key>/ with namespace <key>."""
+    patterns = []
+    for key, item in _registry().items():
+        urls = f"{item.app_config.name}.urls"
+        if importlib.util.find_spec(urls) is not None:
+            patterns.append(path(f"{key}/", include((urls, key), namespace=key)))
+    return patterns
+
+
+class ModuleGuardMiddleware:
+    """404 for any URL that belongs to a module that is switched off."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        return self.get_response(request)
+
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        match = request.resolver_match
+        key = match.namespaces[0] if match and match.namespaces else None
+        if key in _registry() and not is_enabled(key):
+            raise Http404("This module is switched off.")
+        return None
+
+
+# --- permissions ------------------------------------------------------------
+
+PERMISSION_CONTENT_MODEL = "module"
+
+
+def sync_permissions(**kwargs) -> None:
+    """Create the Django permissions each manifest declares (idempotent).
+
+    Modules may have no models, so permissions hang off a per-module content
+    type (app_label=<module app>, model="module").
+    """
+    from django.contrib.auth.models import Permission
+    from django.contrib.contenttypes.models import ContentType
+
+    for item in _registry().values():
+        content_type, _ = ContentType.objects.get_or_create(
+            app_label=item.app_config.label, model=PERMISSION_CONTENT_MODEL
+        )
+        for codename, name in item.manifest.permissions:
+            perm, created = Permission.objects.get_or_create(
+                content_type=content_type, codename=codename, defaults={"name": name}
+            )
+            if not created and perm.name != name:
+                perm.name = name
+                perm.save(update_fields=["name"])
+
+
+def on_post_migrate(sender, **kwargs):
+    # post_migrate fires once per app; run once, when core's turn comes.
+    if sender.name == "core":
+        sync_permissions()
+
+
+# --- manifest problems (system check) ---------------------------------------
+
+
+def manifest_errors(found: list[Discovered]):
+    """(id, message) pairs for every problem in the discovered manifests."""
+    errors = []
+    valid = []
+    for item in found:
+        where = f"{item.app_config.name}.module"
+        if not isinstance(item.manifest, ModuleManifest):
+            errors.append(("core.E010", f"{where} must define `manifest = ModuleManifest(...)`."))
+            continue
+        if not KEY_PATTERN.fullmatch(item.manifest.key):
+            errors.append(
+                (
+                    "core.E011",
+                    f"{where}: key '{item.manifest.key}' must be lowercase letters, "
+                    "digits and underscores, starting with a letter.",
+                )
+            )
+        elif item.manifest.key in RESERVED_KEYS:
+            errors.append(("core.E011", f"{where}: key '{item.manifest.key}' is reserved."))
+        valid.append(item.manifest)
+
+    seen = {}
+    for m in valid:
+        if m.key in seen:
+            errors.append(("core.E012", f"Two modules use the key '{m.key}'."))
+        seen.setdefault(m.key, m)
+
+    for m in valid:
+        for dep in m.depends_on:
+            if dep not in seen:
+                errors.append(("core.E013", f"Module '{m.key}' depends on unknown module '{dep}'."))
+
+    for cycle in _cycles(seen):
+        errors.append(
+            ("core.E014", f"Modules depend on each other in a loop: {' → '.join(cycle)}.")
+        )
+    return errors
+
+
+def _cycles(by_key: dict[str, ModuleManifest]) -> list[list[str]]:
+    """Each dependency loop once, e.g. [["a", "b", "a"]]."""
+    cycles, done = [], set()
+
+    def visit(key, trail):
+        if key in trail:
+            loop = trail[trail.index(key) :] + [key]
+            if frozenset(loop) not in done:
+                done.add(frozenset(loop))
+                cycles.append(loop)
+            return
+        if key not in by_key:
+            return
+        for dep in by_key[key].depends_on:
+            visit(dep, trail + [key])
+
+    for key in sorted(by_key):
+        visit(key, [])
+    return cycles

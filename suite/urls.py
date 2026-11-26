@@ -3,6 +3,7 @@ from django.contrib.auth.views import LogoutView
 from django.urls import path
 
 from core import views as core_views
+from core.modules import module_urlpatterns
 from suite import views
 
 urlpatterns = [
@@ -12,4 +13,5 @@ urlpatterns = [
     path("settings/business/", core_views.business_profile, name="business_profile"),
     path("healthz", views.healthz, name="healthz"),
     path("admin/", admin.site.urls),
+    *module_urlpatterns(),  # /<module key>/…, e.g. /crm/
 ]

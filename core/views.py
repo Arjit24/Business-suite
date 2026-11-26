@@ -4,6 +4,7 @@ from django.shortcuts import redirect, render
 
 from core.forms import BusinessProfileForm
 from core.models import BusinessProfile
+from core.modules import get_manifest
 from core.roles import Role, role_required
 
 
@@ -27,3 +28,8 @@ def business_profile(request):
         messages.success(request, "Business profile saved.")
         return redirect("business_profile")
     return render(request, "core/business_profile.html", {"form": form})
+
+
+def module_placeholder(request, key):
+    """Stand-in start page for a module that has no real pages yet."""
+    return render(request, "core/module_placeholder.html", {"module": get_manifest(key)})

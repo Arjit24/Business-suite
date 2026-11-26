@@ -23,3 +23,10 @@ def check_login_required(app_configs=None, **kwargs):
             )
         )
     return errors
+
+
+@register()
+def check_module_manifests(app_configs=None, **kwargs):
+    from core.modules import discover, manifest_errors
+
+    return [Error(message, id=code) for code, message in manifest_errors(discover())]

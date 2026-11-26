@@ -208,3 +208,20 @@ class BusinessProfile(Audited, AddressFields, BaseModel):
         """The one profile, created empty if it doesn't exist yet."""
         profile, _ = cls.objects.get_or_create(singleton=True)
         return profile
+
+
+class ModuleState(Audited, BaseModel):
+    """Whether a module is switched on for this business. Missing row = off.
+
+    Change it through `core.modules.enable()` / `disable()`, which check
+    dependencies; saving it directly skips those checks.
+    """
+
+    key = models.CharField(max_length=50, unique=True)
+    enabled = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["key"]
+
+    def __str__(self):
+        return self.key
