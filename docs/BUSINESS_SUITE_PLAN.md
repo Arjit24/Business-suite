@@ -221,6 +221,8 @@ Modules talk to each other through **service functions and Django signals**, not
 
 **Done when:** a fresh clone runs with one command, you can create a business and admin, add contacts, toggle a stub module, and every action shows up in the audit log, with tests passing in CI.
 
+**Status (2026-11-26): built.** Every item above is done and `tests/test_acceptance.py` checks the "done when" line end to end. The tests pass locally on SQLite and Postgres 16. Still open: the first CI run, which needs the GitHub repository (decision D7). Tick this off once that run is green.
+
 ### Phase 1: installable + safe (2–3 weeks)
 - Desktop launcher (pywebview + waitress), PyInstaller builds for macOS and Windows in CI
 - Docker image + compose

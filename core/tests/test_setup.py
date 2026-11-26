@@ -157,3 +157,25 @@ def test_existing_profile_is_prefilled(client):
         "EUR",
         "Europe/Paris",
     )
+
+
+def test_profile_created_once_with_real_values(client):
+    client.post("/setup/", FORM)
+    entries = AuditEntry.objects.filter(object_type="core.businessprofile")
+    [entry] = entries
+    assert entry.action == "create"
+    assert entry.changes["name"] == [None, "Asha Tea House"]
+
+
+def test_second_wizard_loses_cleanly(client):
+    from core.views import _complete_setup
+
+    data = {
+        **FORM,
+        "currency": "INR",
+        "password1": PASSWORD,
+    }
+    assert _complete_setup(data, with_account=True)[0] is True
+    again = {**data, "username": "mallory"}
+    assert _complete_setup(again, with_account=True) == (False, None)
+    assert not User.objects.filter(username="mallory").exists()

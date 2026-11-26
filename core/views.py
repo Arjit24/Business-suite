@@ -3,7 +3,7 @@ from django.contrib.auth import login
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required
 from django.core.paginator import Paginator
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods, require_safe
@@ -81,15 +81,20 @@ def setup_wizard(request):
 def _complete_setup(data, with_account):
     """Save the profile (and Owner). Returns (done, owner); done is False if
     another request completed setup first."""
-    profile = BusinessProfile.get()
-    profile = BusinessProfile.objects.select_for_update().get(pk=profile.pk)  # one wizard at a time
+    # Lock the profile row so two wizards can't both finish. With no row yet,
+    # the single-row constraint stops a second insert instead.
+    profile = BusinessProfile.objects.select_for_update().first() or BusinessProfile()
     if with_account and setup.owner_exists():
         return False, None
     profile.name = data["business_name"]
     profile.currency = data["currency"]
     profile.timezone = data["timezone"]
-    profile.full_clean()
-    profile.save()
+    profile.full_clean(validate_unique=False)
+    try:
+        with transaction.atomic():
+            profile.save()  # one audited create (or update) with the real values
+    except IntegrityError:
+        return False, None
     owner = None
     if with_account:
         owner = User.objects.create_user(
