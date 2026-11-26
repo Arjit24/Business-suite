@@ -1,6 +1,6 @@
 # Phase 0 task list: foundation
 
-Status: **approved 2026-11-22** with every recommendation below (D1–D6). D7 (GitHub repo) is still open. Steps 1–5 are done. Source: `docs/BUSINESS_SUITE_PLAN.md` §8 (Phase 0) and §6 (security must-haves).
+Status: **approved 2026-11-22** with every recommendation below (D1–D6). D7 (GitHub repo) is still open. Steps 1–6 are done. Source: `docs/BUSINESS_SUITE_PLAN.md` §8 (Phase 0) and §6 (security must-haves).
 
 **Phase 0 is done when:** a fresh clone runs with one command, you can create a business and an admin, add contacts, and switch a stub module on and off, every action shows up in the audit log, and the tests pass in CI on SQLite and Postgres.
 
@@ -48,7 +48,7 @@ Rules for every step:
 - Lockout (D4): `django-axes`, 5 failures per username + address, 15-minute cool-off, usernames counted case-insensitively. Unlock with `python manage.py axes_reset`.
 
 ### 6. Audit log
-- `core.AuditEntry`: who, when, action (create/update/delete/login/logout/login_failed), object type, object id, an object label, the changed fields as JSON, and the IP address.
+- `core.AuditEntry`: who (user ID + username snapshot, not a foreign key, so deleting a user never rewrites history), when, action (create/update/delete/login/logout/login_failed), object type, object id, an object label, the changed fields as JSON, and the IP address. Passwords are logged only as `***`; role changes are logged by `assign_role`.
 - Append-only: saving an existing entry or deleting one raises an error, and the admin view is read-only.
 - How entries get written: models opt in with an `Audited` mixin. `post_save`/`post_delete` signals record the changes, and middleware sets the current user in a `contextvar`. Login signals record auth events.
 - **Tests:** create, update and delete each produce one entry with the right changes; editing or deleting an entry fails; the actor is recorded inside a request and is `None` outside one (for example in management commands).

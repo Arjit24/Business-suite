@@ -59,11 +59,21 @@ def assign_role(user, role: Role | None) -> None:
     """Give the user exactly this role (or none), replacing any other role."""
     from django.contrib.auth.models import Group
 
+    from core.audit import record
+    from core.models import AuditEntry
+
+    # Read the group directly: get_role() reports superusers as Owner regardless.
+    names = user.groups.filter(name__in=ROLE_GROUP_NAMES).values_list("name", flat=True)
+    previous = max((Role.from_group_name(n) for n in names), default=None)
     user.groups.remove(*Group.objects.filter(name__in=ROLE_GROUP_NAMES))
     if role is not None:
         user.groups.add(Group.objects.get(name=role.group_name))
     if hasattr(user, _CACHE_ATTR):
         delattr(user, _CACHE_ATTR)
+    # Group membership is many-to-many, so model signals don't see it: log it here.
+    if previous != role:
+        names = [r.group_name if r else None for r in (previous, role)]
+        record(AuditEntry.Action.UPDATE, user, changes={"role": names})
 
 
 def _check(request, role: Role):

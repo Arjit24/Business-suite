@@ -6,4 +6,4 @@ class CoreConfig(AppConfig):
     verbose_name = "Core"
 
     def ready(self):
-        from core import checks  # noqa: F401  (registers system checks)
+        from core import audit, checks  # noqa: F401  (registers signals and checks)

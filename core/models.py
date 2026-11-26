@@ -20,19 +20,36 @@ class BaseModel(models.Model):
         abstract = True
 
 
+class Audited:
+    """Mixin: creates, updates and deletes of this model write an AuditEntry.
+
+    Put it first: `class Contact(Audited, BaseModel)`. Signals in core.audit do
+    the work. Set `audit_exclude` for fields not worth logging and
+    `audit_redact` for fields whose value must never be stored (only the fact
+    that they changed is recorded).
+    """
+
+    audit_exclude: frozenset[str] = frozenset()
+    audit_redact: frozenset[str] = frozenset()
+
+
 class SuiteUserManager(UserManager):
     def get_by_natural_key(self, username):
         # Sign-in ignores case: "Asha" and "asha" are the same account.
         return self.get(**{f"{self.model.USERNAME_FIELD}__iexact": username})
 
 
-class User(AbstractUser, BaseModel):
+class User(Audited, AbstractUser, BaseModel):
     """A person who signs in. Username login; email is optional.
 
     Counter staff may not have their own email address, so it isn't required.
     """
 
     REQUIRED_FIELDS = []
+
+    # Sign-ins have their own audit entries, so last_login updates aren't logged.
+    audit_exclude = frozenset({"last_login"})
+    audit_redact = frozenset({"password"})
 
     objects = SuiteUserManager()
 
@@ -48,3 +65,65 @@ class User(AbstractUser, BaseModel):
 
     def __str__(self):
         return self.get_full_name() or self.username
+
+
+class AppendOnlyError(Exception):
+    """Raised on any attempt to change or delete an audit entry."""
+
+
+class AuditEntryQuerySet(models.QuerySet):
+    def update(self, **kwargs):
+        raise AppendOnlyError("Audit entries can't be changed.")
+
+    def delete(self):
+        raise AppendOnlyError("Audit entries can't be deleted.")
+
+
+class AuditEntry(BaseModel):
+    """One thing that happened: who did what to which record, and when.
+
+    Append-only: entries can be added but never changed or deleted through
+    the ORM or the admin. The actor is stored as an ID plus username snapshot
+    (not a foreign key) so deleting a user never rewrites history.
+    """
+
+    class Action(models.TextChoices):
+        CREATE = "create", "Created"
+        UPDATE = "update", "Changed"
+        DELETE = "delete", "Deleted"
+        LOGIN = "login", "Signed in"
+        LOGOUT = "logout", "Signed out"
+        LOGIN_FAILED = "login_failed", "Sign-in failed"
+
+    actor_id = models.UUIDField(null=True, blank=True, db_index=True)
+    actor_label = models.CharField(max_length=150, blank=True)
+    action = models.CharField(max_length=20, choices=Action.choices)
+    object_type = models.CharField(max_length=100, blank=True)  # e.g. "core.user"
+    object_id = models.CharField(max_length=64, blank=True)
+    object_label = models.CharField(max_length=255, blank=True)
+    changes = models.JSONField(default=dict, blank=True)  # {"field": [old, new]}
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+
+    objects = AuditEntryQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["object_type", "object_id"]),
+            models.Index(fields=["-created_at"]),
+        ]
+        verbose_name = "audit entry"
+        verbose_name_plural = "audit entries"
+
+    def __str__(self):
+        who = self.actor_label or "system"
+        what = self.object_label or self.object_type
+        return f"{who} {self.get_action_display().lower()} {what}".strip()
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise AppendOnlyError("Audit entries can't be changed.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise AppendOnlyError("Audit entries can't be deleted.")
