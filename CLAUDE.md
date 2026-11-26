@@ -6,7 +6,7 @@ Guidance for Claude Code working in this repository.
 Business Suite: one installable, open-source Django application with switchable modules (CRM, Orders, Inventory, Projects, …) for small businesses. Users bring their own storage and compute. The full plan is in `docs/BUSINESS_SUITE_PLAN.md`; read it before starting any task.
 
 ## Current phase
-**Phase 0: foundation.** Only build what Phase 0 lists. Don't start modules (CRM, Orders, …) beyond stubs.
+**Phases 1–3** (Phase 0 is done): Orders and Inventory from Orvin, CRM, and the desktop download. The steps and the Orvin mapping are in `docs/PHASE2_TASKS.md`. Projects stays a stub.
 
 ## Rules
 - **Generic core.** No country-, tax- or industry-specific logic in `core/`, `contacts/` or `modules/`. That belongs in `plugins/` later.
