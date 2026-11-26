@@ -1,0 +1,6 @@
+<nav class="subnav" aria-label="Orders">
+  <ul>
+    {% for slug, label in tabs %}<li><a href="{% url 'orders:list' slug %}"{% if slug == kind_slug %} aria-current="page"{% endif %}>{{ label }}s</a></li>{% endfor %}
+    {% if perms.orders.manage_order_settings %}<li><a href="{% url 'orders:tax_rates' %}"{% if section == "settings" %} aria-current="page"{% endif %}>Taxes and numbering</a></li>{% endif %}
+  </ul>
+</nav>

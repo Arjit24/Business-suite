@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Numbering{% endblock %}
+{% block content %}
+<h1>Numbering</h1>
+<p class="muted">Each kind of document is numbered in its own series. Numbers already used are skipped.</p>
+<form method="post" novalidate>
+  {% csrf_token %}
+  {{ formset.management_form }}
+  <table><thead><tr><th>Document</th><th>Prefix</th><th>Next number</th><th>Digits</th><th>Next one</th></tr></thead><tbody>
+  {% for f in formset %}
+    <tr>
+      <td>{{ f.id }}{{ f.instance.get_kind_display }}</td>
+      <td>{{ f.prefix }}{{ f.prefix.errors }}</td>
+      <td>{{ f.next_number }}{{ f.next_number.errors }}</td>
+      <td>{{ f.padding }}{{ f.padding.errors }}</td>
+      <td class="muted">{{ f.instance }}</td>
+    </tr>
+  {% endfor %}
+  </tbody></table>
+  <div class="actions"><button type="submit">Save</button><a href="{% url 'orders:tax_rates' %}">Back</a></div>
+</form>
+{% endblock %}

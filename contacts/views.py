@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
 from django.core.paginator import Paginator
+from django.db.models import ProtectedError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
@@ -74,7 +75,14 @@ def delete(request, pk):
     contact = get_object_or_404(Contact, pk=pk)
     if request.method == "POST":
         name = str(contact)
-        services.delete_contact(contact)
+        try:
+            services.delete_contact(contact)
+        except ProtectedError:
+            messages.error(
+                request,
+                f"{name} is used elsewhere (on documents or deals), so it can't be deleted.",
+            )
+            return redirect(contact)
         messages.success(request, f"Deleted {name}.")
         return redirect("contacts:index")
     return render(

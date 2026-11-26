@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}{% if document %}Edit {{ document }}{% else %}New {{ kind_label|lower }}{% endif %}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="{% url 'orders:list' kind_slug %}">{{ kind_label }}s</a></li><li>{% if document %}Edit {{ document.number }}{% else %}New {{ kind_label|lower }}{% endif %}</li></ul></nav>
+<h1>{% if document %}Edit {{ document }}{% else %}New {{ kind_label|lower }}{% endif %}</h1>
+<form method="post" novalidate>
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  <div class="grid">
+    <div>{{ form.contact.as_field_group }}</div>
+    <div>{{ form.issue_date.as_field_group }}</div>
+    <div>{{ form.due_date.as_field_group }}</div>
+  </div>
+  {{ form.reference.as_field_group }}
+
+  <h2>Lines</h2>
+  {{ formset.management_form }}
+  {{ formset.non_form_errors }}
+  {% if not has_products %}<p class="muted">Turn on Inventory to pick products here; until then, describe each line.</p>{% endif %}
+  <div class="table-wrap"><table class="lines">
+    <thead><tr>{% if has_products %}<th>Product</th>{% endif %}<th>Description</th><th>Qty</th><th>Price</th><th>Discount %</th><th>Remove</th></tr></thead>
+    <tbody>
+    {% for line in formset %}
+      <tr>
+        {% if has_products %}<td>{{ line.product }}{{ line.product.errors }}</td>{% endif %}
+        <td>{{ line.description }}{{ line.description.errors }}</td>
+        <td>{{ line.quantity }}{{ line.quantity.errors }}</td>
+        <td>{{ line.unit_price }}{{ line.unit_price.errors }}</td>
+        <td>{{ line.discount_percent }}{{ line.discount_percent.errors }}</td>
+        <td>{{ line.DELETE }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <p class="muted">Leave the price empty to use the product's price. Empty lines are ignored.</p>
+  <div class="actions">
+    <button type="submit" name="add_lines" value="1" class="secondary outline">Add lines</button>
+    <button type="submit" name="recalculate" value="1" class="secondary">Recalculate</button>
+  </div>
+
+  {% if preview %}
+  <table class="totals"><tbody>
+    <tr><th>Subtotal</th><td class="num">{{ preview.0 }}</td></tr>
+    {% for rate, amount in preview.1 %}<tr><th>{{ rate.name }}</th><td class="num">{{ amount }}</td></tr>{% endfor %}
+    <tr><th>Total</th><td class="num"><strong>{{ preview.2 }}</strong></td></tr>
+  </tbody></table>
+  {% endif %}
+
+  {% if form.taxes.field.choices %}{{ form.taxes.as_field_group }}{% else %}<p class="muted">No tax rates yet.{% if perms.orders.manage_order_settings %} <a href="{% url 'orders:tax_rates' %}">Add them in Taxes and numbering.</a>{% endif %}</p>{% endif %}
+  {{ form.terms.as_field_group }}
+  {{ form.notes.as_field_group }}
+  <div class="actions">
+    <button type="submit" name="save" value="1">Save</button>
+    <a href="{% if document %}{{ document.get_absolute_url }}{% else %}{% url 'orders:list' kind_slug %}{% endif %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,8 @@
+{% load orders_tags %}{% if perms.orders.view_orders %}{% unpaid_invoices as unpaid %}
+<article class="widget">
+  <header><strong>Orders</strong></header>
+  {% if unpaid.count %}
+    <p><a href="{% url 'orders:list' 'invoices' %}?status=unpaid">{{ unpaid.count }} unpaid invoice{{ unpaid.count|pluralize }}, {{ unpaid.owed }} owed</a>{% if unpaid.overdue %} · <a href="{% url 'orders:list' 'invoices' %}?status=overdue"><mark>{{ unpaid.overdue }} overdue</mark></a>{% endif %}</p>
+  {% else %}<p class="muted">No unpaid invoices.</p>{% endif %}
+</article>
+{% endif %}

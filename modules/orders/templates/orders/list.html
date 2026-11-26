@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}{{ kind_label }}s{% endblock %}
+{% block content %}
+{% include "orders/_nav.html" %}
+<div class="page-head">
+  <h1>{{ kind_label }}s</h1>
+  <div class="actions">
+    {% if perms.orders.manage_orders %}<a role="button" href="{% url 'orders:create' kind_slug %}">New {{ kind_label|lower }}</a>{% endif %}
+    <a href="{% url 'orders:export' kind_slug %}">Download CSV</a>
+  </div>
+</div>
+{% if summary and summary.count %}
+<p>{{ summary.count }} unpaid, {{ summary.owed }} owed{% if summary.overdue %}, <mark>{{ summary.overdue }} overdue</mark>{% endif %}.</p>
+{% endif %}
+<form method="get" class="filters">
+  <label>Search<input type="search" name="q" value="{{ q }}" placeholder="Number, name or reference"></label>
+  <label>Status
+    <select name="status"><option value="">All</option>{% for value, label in statuses %}<option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  </label>
+  <div class="actions"><button type="submit">Filter</button></div>
+</form>
+{% if page.object_list %}
+<div class="table-wrap"><table class="striped">
+  <thead><tr><th>Number</th><th>Date</th><th>{% if kind == "purchase_order" or kind == "bill" %}Supplier{% else %}Customer{% endif %}</th><th>Status</th><th class="num">Total</th>{% if kind == "invoice" or kind == "bill" %}<th class="num">Owed</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for d in page.object_list %}
+    <tr>
+      <td><a href="{{ d.get_absolute_url }}">{{ d.number }}</a></td>
+      <td>{{ d.issue_date|date:"Y-m-d" }}</td>
+      <td>{{ d.contact_name }}</td>
+      <td>{{ d.status_label }}{% if d.is_overdue %} <mark>overdue</mark>{% endif %}</td>
+      <td class="num">{{ d.total }} {{ d.currency }}</td>
+      {% if kind == "invoice" or kind == "bill" %}<td class="num">{% if d.status == "issued" %}{{ d.balance }}{% endif %}</td>{% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% include "core/_pager.html" %}
+{% else %}
+<p>Nothing here yet.</p>
+{% endif %}
+{% endblock %}

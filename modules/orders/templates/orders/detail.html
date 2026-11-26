@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% load orders_tags %}
+{% block title %}{{ document }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="{% url 'orders:list' kind_slug %}">{{ document.get_kind_display }}s</a></li><li>{{ document.number }}</li></ul></nav>
+<div class="page-head">
+  <hgroup>
+    <h1>{{ document }}</h1>
+    <p>{{ document.status_label }}{% if document.is_overdue %} · <mark>overdue</mark>{% endif %}</p>
+  </hgroup>
+  <div class="actions">
+    {% url 'orders:pdf' document.pk as pdf_url %}{% if pdf_url %}<a role="button" class="secondary outline" href="{{ pdf_url }}">PDF</a>{% endif %}
+    {% if perms.orders.manage_orders and can_edit %}<a role="button" class="secondary" href="{% url 'orders:edit' document.pk %}">Edit</a>{% endif %}
+  </div>
+</div>
+<div class="grid">
+  <div>
+    <strong>{% if document.is_sale %}Customer{% else %}Supplier{% endif %}</strong><br>
+    {{ document.contact_name }}{% if document.contact_address %}<br>{{ document.contact_address|linebreaksbr }}{% endif %}
+  </div>
+  <dl>
+    <dt>Date</dt><dd>{{ document.issue_date|date:"Y-m-d" }}</dd>
+    {% if document.due_date %}<dt>{{ document.date_label }}</dt><dd>{{ document.due_date|date:"Y-m-d" }}</dd>{% endif %}
+    {% if document.reference %}<dt>Reference</dt><dd>{{ document.reference }}</dd>{% endif %}
+    {% if document.source %}<dt>Made from</dt><dd><a href="{{ document.source.get_absolute_url }}">{{ document.source }}</a></dd>{% endif %}
+    {% for d in derived %}<dt>Led to</dt><dd><a href="{{ d.get_absolute_url }}">{{ d }}</a> ({{ d.status_label }})</dd>{% endfor %}
+  </dl>
+</div>
+{% include "orders/_lines.html" %}
+{% if document.terms %}<p><strong>Terms</strong><br>{{ document.terms|linebreaksbr }}</p>{% endif %}
+{% if document.notes %}<p><strong>Notes</strong><br>{{ document.notes|linebreaksbr }}</p>{% endif %}
+{% if stock_note %}<p class="muted">{{ stock_note }}</p>{% endif %}
+
+{% if perms.orders.manage_orders %}
+<div class="actions doc-actions">
+  {% for a in actions %}
+    <form method="post" action="{% url 'orders:action' document.pk a.name %}" class="inline">{% csrf_token %}
+      <button type="submit"{% if a.name == "void" or a.name == "cancel" or a.name == "decline" %} class="secondary outline"{% endif %}>{{ a.label }}</button>
+    </form>
+  {% endfor %}
+  {% for a, slug in conversions %}
+    <form method="post" action="{% url 'orders:convert' document.pk slug %}" class="inline">{% csrf_token %}<button type="submit" class="secondary">{{ a.label }}</button></form>
+  {% endfor %}
+  {% if can_receive %}<a role="button" href="{% url 'orders:receive' document.pk %}">Receive goods</a>{% endif %}
+  {% if can_delete %}<a href="{% url 'orders:delete' document.pk %}">Delete</a>{% endif %}
+</div>
+{% endif %}
+
+{% if document.is_payable and document.status != "draft" %}
+<h2>Payments</h2>
+{% if payments %}
+<table class="striped"><thead><tr><th>Date</th><th>Method</th><th>Reference</th><th class="num">Amount</th>{% if perms.orders.record_payments %}<th></th>{% endif %}</tr></thead><tbody>
+{% for p in payments %}
+  <tr><td>{{ p.date|date:"Y-m-d" }}</td><td>{{ p.get_method_display }}</td><td>{{ p.reference }}{% if p.note %} <small class="muted">{{ p.note }}</small>{% endif %}</td><td class="num">{{ p.amount }}</td>
+  {% if perms.orders.record_payments %}<td><form method="post" action="{% url 'orders:payment_delete' p.pk %}" class="inline">{% csrf_token %}<button type="submit" class="link">Remove</button></form></td>{% endif %}</tr>
+{% endfor %}
+</tbody></table>
+{% else %}<p class="muted">No payments yet.</p>{% endif %}
+{% if can_pay and perms.orders.record_payments %}<p><a role="button" href="{% url 'orders:payment_create' document.pk %}">Record payment</a></p>{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Delete {{ document }}{% endblock %}
+{% block content %}
+<article class="narrow">
+  <h1>Delete {{ document }}?</h1>
+  {% if can_delete %}
+    <p>This can't be undone.</p>
+    <form method="post">{% csrf_token %}<div class="actions"><button type="submit" class="contrast">Delete</button><a href="{{ document.get_absolute_url }}">Cancel</a></div></form>
+  {% else %}
+    <p>{{ document }} can't be deleted any more. Cancel or void it instead.</p>
+    <p><a href="{{ document.get_absolute_url }}">Back</a></p>
+  {% endif %}
+</article>
+{% endblock %}

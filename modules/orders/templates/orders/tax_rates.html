@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Taxes and numbering{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Tax rates</h1>
+  <div class="actions"><a role="button" href="{% url 'orders:tax_rate_create' %}">Add tax rate</a><a href="{% url 'orders:numbering' %}">Numbering</a></div>
+</div>
+<p class="muted">Ticked taxes are added to the subtotal of a document. Each document keeps the rates it was made with.</p>
+{% if rates %}
+<table class="striped"><thead><tr><th>Name</th><th class="num">Rate</th><th>On new documents</th><th>Status</th><th></th></tr></thead><tbody>
+{% for r in rates %}
+  <tr><td>{{ r.name }}</td><td class="num">{{ r.rate.normalize }}%</td><td>{% if r.is_default %}Yes{% endif %}</td><td>{% if r.is_active %}Active{% else %}<span class="muted">Inactive</span>{% endif %}</td><td><a href="{% url 'orders:tax_rate_edit' r.pk %}">Edit</a></td></tr>
+{% endfor %}
+</tbody></table>
+{% else %}<p>No tax rates yet.</p>{% endif %}
+<p><a href="{% url 'orders:index' %}">Back to orders</a></p>
+{% endblock %}
