@@ -78,3 +78,16 @@ def test_login_page_uses_the_layout_without_a_menu(client):
     body = client.get("/accounts/login/").content.decode()
     assert "suite.css" in body
     assert 'class="sidebar"' not in body
+
+
+def test_login_page_links_to_the_website(client, settings):
+    settings.SUITE_WEBSITE_URL = "https://example.org/suite/"
+    body = client.get("/accounts/login/").content.decode()
+    assert 'href="https://example.org/suite/"' in body
+
+
+def test_no_website_link_when_unset(client, settings):
+    settings.SUITE_WEBSITE_URL = ""
+    body = client.get("/accounts/login/").content.decode()
+    assert "Business Suite " in body
+    assert 'rel="noopener"' not in body

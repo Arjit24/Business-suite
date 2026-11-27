@@ -71,4 +71,5 @@ def suite(request):
         "is_manager": has_role(user, Role.MANAGER) if user else False,
         "asset_version": asset_version(),
         "suite_version": SUITE_VERSION,
+        "suite_website": getattr(settings, "SUITE_WEBSITE_URL", ""),
     }

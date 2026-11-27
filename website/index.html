@@ -202,7 +202,7 @@
           <article>
             <span class="module-icon"><svg class="icon"><use href="img/icons.svg#monitor"></use></svg></span>
             <h3>Desktop app</h3>
-            <p>For one computer at the counter or in the office. Install it like any app; it opens in its own window.</p>
+            <p>For one computer at the counter or in the office. Install it like any app; it opens in its own window, with no browser needed.</p>
             <ul class="checks"><li>Windows 10 and 11; Macs with Apple or Intel chips</li><li>Chooses a data folder on first start</li><li>Backs up before every update</li></ul>
             <a class="btn btn-quiet" href="#download">Download</a>
           </article>
@@ -211,6 +211,7 @@
             <h3>Server with Docker</h3>
             <p>For a team using it from their browsers. One command starts the app with a Postgres database.</p>
             <pre class="code"><code>docker compose -f docker/compose.yml up -d</code></pre>
+            <p class="small-print">Then open <a href="http://localhost:8000/">localhost:8000</a> in a browser on that computer, or the server's address from the others, and follow the setup steps.</p>
             <a class="btn btn-quiet" href="{{repo_url}}/blob/main/docker/README.md">Server guide</a>
           </article>
         </div>
