@@ -36,6 +36,8 @@ On first start the app asks where to keep your data. It opens in its own window 
 
 **Servers, NAS and VPS:** run it with Docker and Postgres; see [`docker/README.md`](docker/README.md).
 
+**Download page:** [`website/`](website/) is the public landing page (features, a flow chart, screenshots and the download buttons). `.venv/bin/python website/build.py` writes it to `website/_build/`; the *Website* workflow publishes it with GitHub Pages once Pages is turned on (*Settings → Pages → Source: GitHub Actions*). The download buttons point at the release for the current version, so publish that release first. While the repository is private, visitors can't download the files.
+
 ## Development
 
 Requires Python 3.12 (from python.org, your package manager, or `uv python install 3.12`). Postgres is optional.

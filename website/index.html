@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Business Suite: contacts, sales, stock and deals for small businesses</title>
+  <meta name="description" content="Business Suite is a free, open-source app for small businesses: contacts, CRM, quotes and invoices, purchases and stock, in one place. It runs on your own computer or server and works offline.">
+  <meta name="theme-color" content="#12141C">
+  <link rel="icon" href="img/icon-32.png" sizes="32x32">
+  <link rel="apple-touch-icon" href="img/icon-180.png">
+  <link rel="preload" href="fonts/ibm-plex-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="site.css?v={{version}}">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav">
+    <div class="container nav-bar">
+      <a class="wordmark" href="#top"><img src="img/icon-180.png" alt="" width="28" height="28">Business Suite</a>
+      <nav class="nav-links" aria-label="On this page">
+        <a href="#how">How it works</a>
+        <a href="#modules">Modules</a>
+        <a href="#screens">Screens</a>
+        <a href="#data">Your data</a>
+        <a href="#run">Run it</a>
+      </nav>
+      <a class="btn btn-small" href="#download">Download</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="container hero-grid">
+        <div class="hero-text">
+          <p class="eyebrow"><span class="dot"></span>Free and open source · version {{version}}</p>
+          <h1>Run the whole business <em>from one app</em>.</h1>
+          <p class="lead">Contacts, deals, quotes, invoices, purchases and stock, all connected. A won deal becomes a quote, an invoice takes the goods out of stock, and the dashboard shows what you're owed. It runs on your own computer.</p>
+          <div class="actions">
+            <a class="btn" href="{{windows_url}}"><svg class="icon"><use href="img/icons.svg#download"></use></svg>Download for Windows</a>
+            <a class="btn btn-quiet" href="{{mac_arm_url}}"><svg class="icon"><use href="img/icons.svg#download"></use></svg>Download for Mac</a>
+          </div>
+          <p class="small-print">Mac with an Intel chip? <a href="{{mac_intel_url}}">Download the Intel version</a>. Server? <a href="#run">Use Docker</a>.</p>
+          <ul class="ticks">
+            <li><svg class="icon"><use href="img/icons.svg#wifi-off"></use></svg>Works offline</li>
+            <li><svg class="icon"><use href="img/icons.svg#hard-drive"></use></svg>Records stay on your computer</li>
+            <li><svg class="icon"><use href="img/icons.svg#archive"></use></svg>A backup copy every day</li>
+          </ul>
+        </div>
+        <div class="hero-visual">
+          <figure class="window">
+            <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div>
+            <img src="img/dashboard.jpg" width="2000" height="1250" fetchpriority="high"
+                 alt="The dashboard: open deals, follow-ups due, invoiced this year, money owed, products and low stock; a chart of how a sale moves from quote to paid; invoiced per month; and top customers.">
+          </figure>
+          <div class="chip chip-stock" aria-hidden="true">
+            <div class="chip-top"><span class="mono">TEA-ASSAM</span> Assam tea 250 g</div>
+            <div class="chip-count"><span class="mono">40 → 28</span> <em>12 sold</em></div>
+          </div>
+          <div class="chip chip-paid" aria-hidden="true">
+            <svg class="icon"><use href="img/icons.svg#circle-check"></use></svg>
+            <div><strong>INV-0019 paid</strong><span>€30.60 · Riverside School</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="flow-section" id="how">
+      <div class="container">
+        <div class="head">
+          <p class="eyebrow">How it works</p>
+          <h2>From the first call to the money in the bank.</h2>
+          <p class="lead">Each step hands over to the next, so nothing is typed twice and stock keeps itself up to date.</p>
+        </div>
+        <ol class="flow">
+          <li class="flow-step">
+            <span class="flow-tag tag-violet">CRM</span>
+            <svg class="icon"><use href="img/icons.svg#user-plus"></use></svg>
+            <h3>Lead</h3><p>Someone asks about your work. Add them with a deal and a follow-up.</p>
+          </li>
+          <li class="flow-arrow" aria-hidden="true"><svg class="icon"><use href="img/icons.svg#arrow-right"></use></svg></li>
+          <li class="flow-step">
+            <span class="flow-tag tag-violet">CRM</span>
+            <svg class="icon"><use href="img/icons.svg#handshake"></use></svg>
+            <h3>Deal won</h3><p>Move it across the pipeline board. Winning makes them a customer.</p>
+          </li>
+          <li class="flow-arrow" aria-hidden="true"><svg class="icon"><use href="img/icons.svg#arrow-right"></use></svg></li>
+          <li class="flow-step">
+            <span class="flow-tag tag-blue">Sales</span>
+            <svg class="icon"><use href="img/icons.svg#file-text"></use></svg>
+            <h3>Quote → order</h3><p>One click makes the quote. Accepted, it becomes a sales order.</p>
+          </li>
+          <li class="flow-arrow" aria-hidden="true"><svg class="icon"><use href="img/icons.svg#arrow-right"></use></svg></li>
+          <li class="flow-step">
+            <span class="flow-tag tag-amber">Stock</span>
+            <svg class="icon"><use href="img/icons.svg#package-check"></use></svg>
+            <h3>Fulfil</h3><p>The goods leave the shelf. A sale is refused if there isn't enough.</p>
+            <div class="ledger"><span class="mono">TEA-ASSAM</span><span class="mono down">−12</span></div>
+          </li>
+          <li class="flow-arrow" aria-hidden="true"><svg class="icon"><use href="img/icons.svg#arrow-right"></use></svg></li>
+          <li class="flow-step">
+            <span class="flow-tag tag-green">Paid</span>
+            <svg class="icon"><use href="img/icons.svg#receipt"></use></svg>
+            <h3>Invoice and payment</h3><p>Send the PDF, record payments, and see who is overdue.</p>
+          </li>
+        </ol>
+        <div class="flow-buy">
+          <svg class="icon"><use href="img/icons.svg#truck"></use></svg>
+          <p><strong>Buying works the same way.</strong> Raise a purchase order, receive the goods (all at once or in parts) and they're added to stock; record the supplier's bill and pay it.</p>
+          <div class="ledger"><span class="mono">TEA-DARJ</span><span class="mono up">+20</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="modules" id="modules">
+      <div class="container">
+        <div class="head">
+          <p class="eyebrow">Modules</p>
+          <h2>Switch on the parts you need.</h2>
+          <p class="lead">Start with Contacts and add the rest when you're ready. Each module works on its own and gets better with the others.</p>
+        </div>
+        <ul class="module-grid">
+          <li><span class="module-icon"><svg class="icon"><use href="img/icons.svg#users"></use></svg></span><h3>Contacts</h3><p>People and companies in one list, marked as customers, vendors or leads. Import them from a spreadsheet.</p></li>
+          <li><span class="module-icon"><svg class="icon"><use href="img/icons.svg#handshake"></use></svg></span><h3>CRM</h3><p>Leads, a pipeline board you drag deals across, calls, meetings, notes and follow-ups with due dates.</p></li>
+          <li><span class="module-icon"><svg class="icon"><use href="img/icons.svg#receipt"></use></svg></span><h3>Sales</h3><p>Quotes, sales orders and invoices with your own numbering and tax rates. Payments, overdue tracking and PDFs.</p></li>
+          <li><span class="module-icon"><svg class="icon"><use href="img/icons.svg#shopping-cart"></use></svg></span><h3>Purchases</h3><p>Purchase orders to suppliers, goods received in parts, and bills to pay.</p></li>
+          <li><span class="module-icon"><svg class="icon"><use href="img/icons.svg#package"></use></svg></span><h3>Inventory</h3><p>Products with pictures, stock at several locations, a full history of every change, and low-stock alerts.</p></li>
+          <li class="soon"><span class="module-icon"><svg class="icon"><use href="img/icons.svg#folder-kanban"></use></svg></span><h3>Projects <span class="badge">Next</span></h3><p>Projects, tasks and time tracking. Being built now.</p></li>
+        </ul>
+        <ul class="extras">
+          <li><svg class="icon"><use href="img/icons.svg#upload"></use></svg>Import from CSV or Excel</li>
+          <li><svg class="icon"><use href="img/icons.svg#file-spreadsheet"></use></svg>Export everything to spreadsheets</li>
+          <li><svg class="icon"><use href="img/icons.svg#shield-check"></use></svg>Owner, Manager and Staff roles</li>
+          <li><svg class="icon"><use href="img/icons.svg#scroll-text"></use></svg>Every change in an audit log</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="tour" id="screens">
+      <div class="container">
+        <div class="head">
+          <p class="eyebrow">Screens</p>
+          <h2>See it with real numbers.</h2>
+          <p class="lead">These are the app's own screens, filled with sample data.</p>
+        </div>
+        <div class="tour-body" data-switch>
+          <div class="tour-tabs" role="tablist" aria-orientation="vertical" aria-label="Screens of the app">
+            <button type="button" role="tab" id="tab-invoice" aria-controls="pane-invoice" aria-selected="true"><strong>An invoice</strong><span>Where it came from, what's paid, and the next step, with a PDF to send.</span></button>
+            <button type="button" role="tab" id="tab-invoices" aria-controls="pane-invoices" aria-selected="false" tabindex="-1"><strong>Who owes you</strong><span>Unpaid and overdue invoices at a glance.</span></button>
+            <button type="button" role="tab" id="tab-stock" aria-controls="pane-stock" aria-selected="false" tabindex="-1"><strong>Stock on hand</strong><span>Every product with its count, searchable, with low stock marked.</span></button>
+            <button type="button" role="tab" id="tab-pipeline" aria-controls="pane-pipeline" aria-selected="false" tabindex="-1"><strong>The pipeline</strong><span>Deals by stage, with their value and who's on them.</span></button>
+          </div>
+          <div class="tour-panes">
+            <section role="tabpanel" id="pane-invoice" aria-labelledby="tab-invoice"><figure class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/invoice.jpg" width="2000" height="1250" loading="lazy" alt="An invoice: a flow chart from quote to sales order to invoice to partly paid, the seller and customer, two lines, VAT, the total and what's still owed."></figure></section>
+            <section role="tabpanel" id="pane-invoices" aria-labelledby="tab-invoices"><figure class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/invoices.jpg" width="2000" height="1250" loading="lazy" alt="The invoice list: money owed and overdue counts, status tabs, and each invoice with a coloured status."></figure></section>
+            <section role="tabpanel" id="pane-stock" aria-labelledby="tab-stock"><figure class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/stock.jpg" width="2000" height="1250" loading="lazy" alt="Products and stock: each product's code, name, category, quantity on hand with low stock marked, and price."></figure></section>
+            <section role="tabpanel" id="pane-pipeline" aria-labelledby="tab-pipeline"><figure class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/pipeline.jpg" width="2000" height="1250" loading="lazy" alt="The pipeline board: columns for New, Qualified, Proposal and Negotiation, each with deal cards showing the customer, value and owner."></figure></section>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="data" id="data">
+      <div class="container data-grid">
+        <div>
+          <div class="head">
+            <p class="eyebrow">Your data</p>
+            <h2>Your records stay with you.</h2>
+            <p class="lead">Nothing is uploaded and there's no account to make. The app keeps your business in one folder you choose.</p>
+          </div>
+          <ul class="tree" aria-label="What is in the app's data folder">
+            <li><b>Your data folder</b></li>
+            <li><i>suite.sqlite3</i><span>every record, in one file</span></li>
+            <li><i>backups/</i><span>a copy every day, and before each update</span></li>
+            <li><i>media/</i><span>product pictures</span></li>
+          </ul>
+        </div>
+        <dl class="rows">
+          <div><dt><svg class="icon"><use href="img/icons.svg#archive"></use></svg>A copy every day</dt><dd>The app saves a backup by itself and keeps the last seven, plus one before every update.</dd></div>
+          <div><dt><svg class="icon"><use href="img/icons.svg#download"></use></svg>A backup you can carry</dt><dd>Download everything as one file and restore it on any computer.</dd></div>
+          <div><dt><svg class="icon"><use href="img/icons.svg#file-spreadsheet"></use></svg>Never locked in</dt><dd>Export every record as spreadsheets whenever you like.</dd></div>
+          <div><dt><svg class="icon"><use href="img/icons.svg#lock"></use></svg>Private by design</dt><dd>Passwords are stored with Argon2, sign-in attempts are limited, and every change is logged.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="run" id="run">
+      <div class="container">
+        <div class="head">
+          <p class="eyebrow">Run it</p>
+          <h2>On your computer, or on a server for the team.</h2>
+        </div>
+        <div class="run-grid">
+          <article>
+            <span class="module-icon"><svg class="icon"><use href="img/icons.svg#monitor"></use></svg></span>
+            <h3>Desktop app</h3>
+            <p>For one computer at the counter or in the office. Install it like any app; it opens in its own window.</p>
+            <ul class="checks"><li>Windows 10 and 11; Macs with Apple or Intel chips</li><li>Chooses a data folder on first start</li><li>Backs up before every update</li></ul>
+            <a class="btn btn-quiet" href="#download">Download</a>
+          </article>
+          <article>
+            <span class="module-icon"><svg class="icon"><use href="img/icons.svg#server"></use></svg></span>
+            <h3>Server with Docker</h3>
+            <p>For a team using it from their browsers. One command starts the app with a Postgres database.</p>
+            <pre class="code"><code>docker compose -f docker/compose.yml up -d</code></pre>
+            <a class="btn btn-quiet" href="{{repo_url}}/blob/main/docker/README.md">Server guide</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="close" id="download">
+      <div class="container">
+        <div class="close-panel">
+          <div>
+            <h2>Get Business Suite.</h2>
+            <p class="lead">Free, for Windows and macOS. Enter your business name, choose your modules and start.</p>
+          </div>
+          <div class="close-actions">
+            <div class="downloads">
+              <a class="dl" href="{{windows_url}}"><svg class="icon"><use href="img/icons.svg#monitor"></use></svg><span><strong>Windows</strong><small>Installer, 64-bit</small></span></a>
+              <a class="dl" href="{{mac_arm_url}}"><svg class="icon"><use href="img/icons.svg#monitor"></use></svg><span><strong>Mac (Apple chip)</strong><small>M1 and later</small></span></a>
+              <a class="dl" href="{{mac_intel_url}}"><svg class="icon"><use href="img/icons.svg#monitor"></use></svg><span><strong>Mac (Intel)</strong><small>Older Macs</small></span></a>
+            </div>
+            <details class="first-open">
+              <summary>Opening it for the first time</summary>
+              <p><strong>Mac:</strong> open the downloaded file and drag Business Suite into Applications. Open it; if your Mac says it couldn't check the app, choose Done, then go to System Settings → Privacy &amp; Security and click Open Anyway.</p>
+              <p><strong>Windows:</strong> if SmartScreen says it protected your PC, click More info, then Run anyway.</p>
+              <p>You only do this once. It's needed until the apps are signed.</p>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-bar">
+      <a class="wordmark" href="#top"><img src="img/icon-180.png" alt="" width="24" height="24">Business Suite</a>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="#how">How it works</a>
+        <a href="#modules">Modules</a>
+        <a href="#download">Download</a>
+        <a href="{{repo_url}}">Source code</a>
+        <a href="{{repo_url}}/releases">All releases</a>
+      </nav>
+      <p class="footer-legal">Open source. Your data stays yours.</p>
+    </div>
+  </footer>
+
+  <script>
+    // The screens switcher: one pane at a time, arrow keys move between tabs.
+    // Without this script every pane shows, one under the other.
+    document.querySelectorAll("[data-switch]").forEach((root) => {
+      const tabs = [...root.querySelectorAll('[role="tab"]')];
+      const select = (tab, focus) => {
+        tabs.forEach((t) => {
+          const on = t === tab;
+          t.setAttribute("aria-selected", on ? "true" : "false");
+          t.tabIndex = on ? 0 : -1;
+          document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+        });
+        if (focus) tab.focus({ preventScroll: true });
+      };
+      tabs.forEach((tab, index) => {
+        tab.addEventListener("click", () => select(tab, false));
+        tab.addEventListener("keydown", (event) => {
+          const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+          if (!step) return;
+          event.preventDefault();
+          select(tabs[(index + step + tabs.length) % tabs.length], true);
+        });
+      });
+      select(tabs[0], false);
+    });
+  </script>
+</body>
+</html>
