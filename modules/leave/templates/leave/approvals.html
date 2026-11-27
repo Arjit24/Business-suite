@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% load suite_ui leave_tags %}
+{% block title %}Leave to approve{% endblock %}
+{% block content %}
+<div class="page-head"><hgroup><h1>Leave to approve</h1><p>{% if approver %}Requests waiting for your decision.{% else %}You approve leave for the people who report to you in People.{% endif %}</p></hgroup></div>
+{% if waiting %}
+<div class="table-wrap"><table>
+  <thead><tr><th>Who</th><th>Dates</th><th>Kind</th><th class="num">Days</th><th>Asked</th></tr></thead>
+  <tbody>{% for r in waiting %}
+    <tr><td><a href="{{ r.get_absolute_url }}"><strong>{{ r.employee_name }}</strong></a></td>
+      <td>{{ r.starts_on|date:"D j M" }}{% if r.ends_on != r.starts_on %} – {{ r.ends_on|date:"D j M" }}{% endif %}</td>
+      <td>{{ r.leave_type.name }}</td><td class="num">{{ r.days|days }}</td><td class="muted">{{ r.created_at|date:"j M" }}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% else %}<div class="empty">{% icon "circle-check" %}<strong>Nothing waiting</strong><p>New requests show up here.</p></div>{% endif %}
+{% endblock %}

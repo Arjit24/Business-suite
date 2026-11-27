@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% load suite_ui leave_tags %}
+{% block title %}My leave{% endblock %}
+{% block content %}
+<div class="page-head">
+  <hgroup><h1>My leave</h1><p>Your days off and what's left for {{ year.label }}.</p></hgroup>
+  <div class="actions">
+    <a role="button" href="{% url 'leave:create' %}">{% icon "plus" %}Ask for leave</a>
+    {% if to_decide %}<a role="button" class="secondary" href="{% url 'leave:approvals' %}">{% icon "check" %}{{ to_decide }} to approve</a>{% endif %}
+  </div>
+</div>
+{% if not me %}
+<div class="empty">{% icon "user" %}<strong>Your account isn't linked to a staff record</strong><p>Ask a Manager to link it in People, then you can ask for leave here.</p></div>
+{% else %}
+{% include "leave/_year_nav.html" %}
+<div class="stats">
+  {% for b in balances %}
+  <div class="stat"><span class="stat-label">{{ b.type.name }}</span>
+    {% if b.left is not None %}<span class="stat-value{% if b.left <= 0 %} warn{% endif %}">{{ b.left|days }}</span><span class="stat-note">left of {{ b.total|days }}{% if b.waiting %} · {{ b.waiting|days }} waiting{% endif %}</span>
+    {% else %}<span class="stat-value">{{ b.taken|days }}</span><span class="stat-note">taken{% if b.waiting %} · {{ b.waiting|days }} waiting{% endif %}</span>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% if requests %}
+<div class="table-wrap"><table>
+  <thead><tr><th>Dates</th><th>Kind</th><th class="num">Days</th><th>Status</th></tr></thead>
+  <tbody>{% for r in requests %}
+    <tr><td><a href="{{ r.get_absolute_url }}">{{ r.starts_on|date:"D j M" }}{% if r.ends_on != r.starts_on %} – {{ r.ends_on|date:"D j M" }}{% endif %}</a>{% if r.half_day %} <span class="muted">(half day)</span>{% endif %}</td>
+      <td>{{ r.leave_type.name }}</td><td class="num">{{ r.days|days }}</td><td>{% badge r.get_status_display r|leave_tone %}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% else %}<div class="empty">{% icon "calendar" %}<strong>No leave in {{ year.label }}</strong><p>Ask for days off and your manager will approve them.</p></div>{% endif %}
+{% endif %}
+{% endblock %}

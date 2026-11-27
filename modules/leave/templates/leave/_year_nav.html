@@ -1,0 +1,6 @@
+{% load suite_ui %}<div class="week-nav">
+  <a role="button" class="secondary" href="?year={{ year.previous|date:'Y-m-d' }}" aria-label="Previous year">{% icon "arrow-left" %}</a>
+  <strong>{{ year.label }}</strong>
+  <a role="button" class="secondary" href="?year={{ year.next|date:'Y-m-d' }}" aria-label="Next year">{% icon "arrow-right" %}</a>
+  {% if year.start != year.this %}<a href="?">This year</a>{% endif %}
+</div>

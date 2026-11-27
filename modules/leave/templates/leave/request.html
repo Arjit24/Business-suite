@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load suite_ui leave_tags %}
+{% block title %}{{ leave.leave_type.name }}, {{ leave.employee_name }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="{% url 'leave:index' %}">Leave</a></li><li>{{ leave.employee_name }}</li></ul></nav>
+<div class="page-head">
+  <hgroup><h1>{{ leave.leave_type.name }} for {{ leave.employee_name }}</h1><p>{{ leave.starts_on|date:"l j F Y" }}{% if leave.ends_on != leave.starts_on %} – {{ leave.ends_on|date:"l j F Y" }}{% endif %} · {{ leave.days|days }} · {% badge leave.get_status_display leave|leave_tone %}</p></hgroup>
+  {% if can_cancel %}<div class="actions"><form method="post" action="{% url 'leave:cancel' leave.pk %}" class="inline" onsubmit="return confirm('Cancel this leave?')">{% csrf_token %}<button type="submit" class="danger-outline">{% icon "x" %}Cancel leave</button></form></div>{% endif %}
+</div>
+<div class="two-col">
+  <div>
+  <article>
+    <header><h3>Details</h3></header>
+    <dl>
+      <dt>Kind</dt><dd>{{ leave.leave_type.name }}{% if not leave.leave_type.paid %} <span class="muted">(unpaid)</span>{% endif %}</dd>
+      {% if leave.half_day %}<dt>Half day</dt><dd>Yes</dd>{% endif %}
+      <dt>Asked</dt><dd>{{ leave.created_at|date:"j M Y H:i" }}{% if leave.requested_by %} by {{ leave.requested_by }}{% endif %}</dd>
+      {% if leave.decided_at %}<dt>{% if leave.status == "declined" %}Declined{% else %}Approved{% endif %}</dt><dd>{{ leave.decided_at|date:"j M Y H:i" }}{% if leave.decided_by %} by {{ leave.decided_by }}{% endif %}</dd>{% endif %}
+      {% if leave.decision_note %}<dt>Note</dt><dd>{{ leave.decision_note }}</dd>{% endif %}
+    </dl>
+    {% if leave.reason %}<p>{{ leave.reason|linebreaksbr }}</p>{% endif %}
+  </article>
+  {% if can_decide %}
+  <article>
+    <header><h3>Your decision</h3></header>
+    <form method="post" action="{% url 'leave:decide' leave.pk %}">
+      {% csrf_token %}
+      <div><label for="id_note">Note <span class="muted">(optional, they'll see it)</span></label>{{ form.note }}</div>
+      <div class="actions">
+        <button type="submit" name="decision" value="approve">{% icon "check" %}Approve</button>
+        <button type="submit" name="decision" value="decline" class="danger-outline">{% icon "x" %}Decline</button>
+      </div>
+    </form>
+  </article>
+  {% endif %}
+  </div>
+  <div>
+  {% if balance %}<article>
+    <header><h3>{{ leave.leave_type.name }}, {{ year_label }}</h3></header>
+    <dl>
+      <dt>Allowance</dt><dd>{{ balance.allowance|days }}{% if balance.extra %} {% if balance.extra > 0 %}+{% endif %}{{ balance.extra|days }}{% endif %}</dd>
+      <dt>Taken</dt><dd>{{ balance.taken|days }}</dd>
+      <dt>Waiting</dt><dd>{{ balance.waiting|days }}</dd>
+      <dt>Left</dt><dd><strong>{{ balance.left|days }}</strong></dd>
+    </dl>
+  </article>{% endif %}
+  {% if overlapping %}<article>
+    <header><h3>Also off then</h3></header>
+    <ul class="plain-list">{% for o in overlapping %}<li>{{ o.employee_name }} <span class="muted">{{ o.starts_on|date:"j M" }} – {{ o.ends_on|date:"j M" }}</span></li>{% endfor %}</ul>
+  </article>{% endif %}
+  </div>
+</div>
+{% endblock %}
