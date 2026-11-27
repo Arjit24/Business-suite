@@ -14,6 +14,7 @@ from django.db.models import Q, QuerySet, Sum
 from django.utils import timezone
 
 from core import modules
+from core.uploads import check_photo_or_pdf
 from modules.expenses.models import ZERO, Category, Expense
 
 DEFAULT_CATEGORIES = [
@@ -82,25 +83,7 @@ def total(found: QuerySet) -> Decimal:
 
 def check_receipt(upload) -> None:
     """A receipt is a picture or a PDF, checked by its contents, up to 10 MB."""
-    if not upload:
-        return
-    if upload.size > MAX_RECEIPT_BYTES:
-        raise ValidationError("The receipt must be 10 MB or smaller.")
-    head = upload.read(16)
-    upload.seek(0)
-    if head.startswith(b"%PDF"):
-        return
-    if head[4:12] in (b"ftypheic", b"ftypheix", b"ftypmif1", b"ftypmsf1"):
-        return  # a photo from an iPhone
-    from PIL import Image, UnidentifiedImageError
-
-    try:
-        with Image.open(upload) as image:
-            image.verify()
-    except (UnidentifiedImageError, OSError, SyntaxError, ValueError) as error:
-        raise ValidationError("The receipt must be a photo or a PDF.") from error
-    finally:
-        upload.seek(0)
+    check_photo_or_pdf(upload, what="The receipt", max_bytes=MAX_RECEIPT_BYTES)
 
 
 def save_expense(expense: Expense, *, user=None) -> Expense:
