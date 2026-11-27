@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}Expense categories{% endblock %}
+{% block content %}
+<div class="page-head"><hgroup><h1>Categories</h1><p>How expenses are grouped. A category in use can be made inactive but not deleted.</p></hgroup><a role="button" href="{% url 'expenses:category_create' %}">{% icon "plus" %}Add category</a></div>
+<div class="table-wrap"><table><thead><tr><th>Name</th><th>Status</th><th></th></tr></thead><tbody>
+{% for c in categories %}<tr><td>{{ c.name }}</td><td>{% if c.is_active %}{% badge "Active" "blue" %}{% else %}{% badge "Inactive" "grey" %}{% endif %}</td><td class="num"><a href="{% url 'expenses:category_edit' c.pk %}">Edit</a></td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

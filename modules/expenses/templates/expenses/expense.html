@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}{{ expense.description }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="{% url 'expenses:index' %}">Expenses</a></li><li>{{ expense.description }}</li></ul></nav>
+<div class="page-head">
+  <hgroup><h1>{{ expense.description }}</h1><p>{% badge expense.category.name "blue" %} · {{ expense.date|date:"j F Y" }}{% if expense.is_invoiced %} · {% badge "Invoiced" "green" %}{% elif expense.billable %} · {% badge "To invoice" "amber" %}{% endif %}</p></hgroup>
+  {% if can_change and not expense.is_invoiced %}<div class="actions">
+    <a role="button" class="secondary" href="{% url 'expenses:edit' expense.pk %}">{% icon "pencil" %}Edit</a>
+    <form method="post" action="{% url 'expenses:delete' expense.pk %}" class="inline" onsubmit="return confirm('Delete this expense?')">{% csrf_token %}<button type="submit" class="danger-outline">{% icon "trash-2" %}Delete</button></form>
+  </div>{% endif %}
+</div>
+<div class="two-col">
+  <article>
+    <header><h3>Details</h3></header>
+    <dl>
+      <dt>Amount paid</dt><dd><strong>{% money expense.amount %}</strong>{% if expense.tax_amount %} <span class="muted">({% money expense.tax_amount %} tax, {% money expense.net_amount %} before tax)</span>{% endif %}</dd>
+      <dt>Paid by</dt><dd>{{ expense.get_method_display }}</dd>
+      {% if expense.vendor %}<dt>Paid to</dt><dd>{% if perms.contacts.view_contacts %}<a href="{{ expense.vendor.get_absolute_url }}">{{ expense.vendor.name }}</a>{% else %}{{ expense.vendor.name }}{% endif %}</dd>{% endif %}
+      {% if expense.reference %}<dt>Reference</dt><dd>{{ expense.reference }}</dd>{% endif %}
+      {% if expense.customer %}<dt>Charged to</dt><dd>{{ expense.customer.name }}</dd>{% endif %}
+      {% if expense.is_invoiced %}<dt>On invoice</dt><dd>{% if invoice %}<a href="{{ invoice.url }}">{{ invoice.label }}</a>{% else %}{{ expense.invoice_label }}{% endif %}</dd>{% endif %}
+      <dt>Recorded by</dt><dd>{{ expense.recorded_by.get_username|default:"—" }}</dd>
+    </dl>
+    {% if expense.note %}<p>{{ expense.note|linebreaksbr }}</p>{% endif %}
+  </article>
+  <article>
+    <header><h3>Receipt</h3>{% if expense.receipt %}<a href="{% url 'expenses:receipt' expense.pk %}" target="_blank" rel="noopener">Open</a>{% endif %}</header>
+    {% if expense.receipt %}
+      {% if expense.receipt.name|lower|slice:"-4:" == ".pdf" %}<p><a role="button" class="secondary" href="{% url 'expenses:receipt' expense.pk %}" target="_blank" rel="noopener">{% icon "file-text" %}Open the PDF</a></p>
+      {% else %}<a href="{% url 'expenses:receipt' expense.pk %}" target="_blank" rel="noopener"><img src="{% url 'expenses:receipt' expense.pk %}" alt="Receipt for {{ expense.description }}" class="product-image"></a>{% endif %}
+    {% else %}<p class="muted">No receipt attached.</p>{% endif %}
+  </article>
+</div>
+{% endblock %}

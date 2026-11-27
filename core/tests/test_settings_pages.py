@@ -64,9 +64,23 @@ def test_user_menu_links_follow_roles(client):
 def test_page_lists_every_module_with_dependencies(client):
     sign_in(client, Role.OWNER)
     rows = {r["manifest"].key: r for r in client.get(MODULES).context["rows"]}
-    assert set(rows) == {"contacts", "crm", "orders", "inventory", "projects", "india_gst"}
+    assert set(rows) == {
+        "contacts",
+        "crm",
+        "orders",
+        "inventory",
+        "projects",
+        "expenses",
+        "india_gst",
+    }
     assert rows["orders"]["depends_on"] == ["Contacts"]
-    assert set(rows["contacts"]["needed_by"]) == {"CRM", "Orders", "Projects", "India GST"}
+    assert set(rows["contacts"]["needed_by"]) == {
+        "CRM",
+        "Orders",
+        "Projects",
+        "Expenses",
+        "India GST",
+    }
 
 
 def test_switch_on_and_off_through_the_page(client):

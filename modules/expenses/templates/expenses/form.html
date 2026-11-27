@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{% if expense %}Edit expense{% else %}Add expense{% endif %}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="{% url 'expenses:index' %}">Expenses</a></li><li>{% if expense %}Edit{% else %}Add expense{% endif %}</li></ul></nav>
+<article class="narrow wide">
+  <h1>{% if expense %}Edit expense{% else %}Add expense{% endif %}</h1>
+  <form method="post" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+    {{ form.as_div }}
+    <div class="actions">
+      <button type="submit">Save</button>
+      {% if not expense %}<button type="submit" name="another" value="1" class="secondary">Save and add another</button>{% endif %}
+      <a role="button" class="secondary" href="{% if expense %}{{ expense.get_absolute_url }}{% else %}{% url 'expenses:index' %}{% endif %}">Cancel</a>
+    </div>
+  </form>
+</article>
+{% endblock %}
