@@ -144,6 +144,7 @@ section { padding-block: var(--section); }
 .tour-tabs button[aria-selected="true"] { background: var(--night-2); border-color: var(--accent); }
 .tour .window { border-color: var(--night-rule); }
 .tour-panes section { padding: 0; }
+.tour-panes { position: sticky; top: 5.5rem; }  /* the screen stays in view beside a long list of tabs */
 
 /* data */
 .data-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4rem; align-items: start; }
@@ -196,6 +197,7 @@ section { padding-block: var(--section); }
 @media (max-width: 1020px) {
   :root { --section: 80px; --gutter: 24px; }
   .hero-grid, .data-grid, .close-panel, .tour-body { grid-template-columns: 1fr; }
+  .tour-panes { position: static; }
   .hero .window { transform: none; }
   .chip-stock { left: 0.75rem; }
   .chip-paid { right: 0.75rem; }
