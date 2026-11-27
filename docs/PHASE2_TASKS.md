@@ -45,6 +45,6 @@ Orvin (`/Volumes/MyDrive/RetailManagement`) is read for ideas and logic. Nothing
 - **Signing.** The apps aren't signed yet, so macOS and Windows warn on first open (the README explains how to open them). Signing needs an Apple Developer account and a Windows signing certificate (plan §4).
 - **Linux desktop app** (AppImage/Flatpak). Linux servers use Docker.
 - **Backups to the cloud** (rclone, S3). Backups are local files for now; copy them off the computer.
-- **Fonts beyond Western European** in PDFs need an embedded font (a plugin).
+- ~~**Fonts beyond Western European** in PDFs~~: done in Phase 5 (Noto Sans embedded, with HarfBuzz shaping for the main Indian scripts).
 - **Email reminders** for CRM follow-ups need email settings; follow-ups show on the dashboard and the Follow-ups page.
 - **Product pictures** are kept in the data folder; they aren't shown on PDFs.

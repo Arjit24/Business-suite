@@ -1,21 +1,20 @@
 """A printable PDF of a document (quote, invoice, purchase order…), made with ReportLab.
 
-Uses the PDF standard fonts, so it needs nothing installed and works offline.
-Those fonts cover Western European text; other scripts need an embedded font
-(a later plugin can register one).
+Uses the fonts embedded in core/fonts (core.pdf), so it needs nothing
+installed, works offline, and prints ₹ and the main Indian scripts.
 """
 
 import io
 from decimal import Decimal
-from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_RIGHT
 from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from core import pdf as fonts
 from core.models import BusinessProfile
 from modules.orders.models import Kind
 
@@ -33,8 +32,8 @@ def _qty(value: Decimal) -> str:
 
 
 def _text(value) -> str:
-    """Escape for ReportLab's mini-markup and keep line breaks."""
-    return escape(str(value or "")).replace("\n", "<br/>")
+    """Escape for ReportLab's mini-markup, keep line breaks, pick script fonts."""
+    return fonts.text(value)
 
 
 def _business_block(profile) -> str:
@@ -52,6 +51,10 @@ def _business_block(profile) -> str:
 
 
 def render(document) -> bytes:
+    return fonts.build(lambda styles: _render(document, styles))
+
+
+def _render(document, styles) -> bytes:
     profile = BusinessProfile.get()
     buffer = io.BytesIO()
     pdf = SimpleDocTemplate(
@@ -64,11 +67,10 @@ def render(document) -> bytes:
         title=f"{TITLES[document.kind]} {document.number}",
         author=profile.name,
     )
-    styles = getSampleStyleSheet()
-    body = styles["BodyText"]
-    small = ParagraphStyle("small", parent=body, fontSize=8.5, leading=11)
+    body = styles["body"]
+    small = styles["small"]
     right = ParagraphStyle("right", parent=body, alignment=TA_RIGHT)
-    title = ParagraphStyle("title", parent=styles["Title"], alignment=TA_RIGHT, fontSize=20)
+    title = ParagraphStyle("title-right", parent=styles["title"], alignment=TA_RIGHT)
     currency = document.currency
 
     story = []
@@ -138,13 +140,14 @@ def render(document) -> bytes:
     table.setStyle(
         TableStyle(
             [
-                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("FONTNAME", (0, 0), (-1, -1), fonts.BASE),
+                ("FONTNAME", (0, 0), (-1, 0), fonts.BOLD),
                 ("LINEBELOW", (0, 0), (-1, 0), 0.8, colors.black),
                 ("LINEBELOW", (0, 1), (-1, first_total - 1), 0.25, colors.lightgrey),
                 ("ALIGN", (1, 0), (-1, -1), "RIGHT"),
                 ("VALIGN", (0, 0), (-1, -1), "TOP"),
                 ("LINEABOVE", (3, first_total), (-1, first_total), 0.8, colors.black),
-                ("FONTNAME", (3, -1), (-1, -1), "Helvetica-Bold"),
+                ("FONTNAME", (3, -1), (-1, -1), fonts.BOLD),
             ]
         )
     )
