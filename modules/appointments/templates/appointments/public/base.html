@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Book an appointment · {{ business_name }}{% endblock %}
+{% block page %}
+<div class="public-page">
+  <main class="public-card" id="main">
+    <div class="public-brand"><img src="{% static 'suite/icon-180.png' %}" alt="">{{ business_name }}</div>
+    {% include "core/_messages.html" %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+{% endblock %}

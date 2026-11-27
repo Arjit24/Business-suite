@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load suite_ui appointments_tags %}
+{% block title %}Appointments{% endblock %}
+{% block content %}
+<div class="page-head">
+  <hgroup><h1>Appointments</h1><p>{{ first|date:"j M" }} – {{ last|date:"j M Y" }}{% if mine %} · only yours{% endif %}</p></hgroup>
+  <div class="actions">
+    {% if perms.appointments.book_appointments %}<a role="button" href="{% url 'appointments:create' %}">{% icon "plus" %}New appointment</a>{% endif %}
+    {% if settings.online %}<a role="button" class="secondary" href="{% url 'appointments:book' %}" target="_blank" rel="noopener">{% icon "external-link" %}Booking page</a>{% endif %}
+  </div>
+</div>
+<div class="stats">
+  <div class="stat"><span class="stat-label">{% icon "calendar" "icon-sm" %}Today</span><span class="stat-value">{{ summary.today }}</span><span class="stat-note">{% if summary.next %}Next: {{ summary.next.starts_at|date:"D H:i" }}, {{ summary.next.name }}{% else %}Nothing coming up{% endif %}</span></div>
+  <div class="stat"><span class="stat-label">{% icon "calendar-check" "icon-sm" %}Next 7 days</span><span class="stat-value">{{ summary.next_week }}</span><span class="stat-note">confirmed or requested</span></div>
+  <div class="stat"><span class="stat-label">{% icon "clock" "icon-sm" %}To confirm</span><span class="stat-value{% if summary.requested %} warn{% endif %}">{{ summary.requested }}</span><span class="stat-note">booked online, waiting for you</span></div>
+</div>
+{% if not has_services %}
+<div class="empty">{% icon "calendar" %}<strong>Start with your services</strong><p>Add what customers can book and how long it takes, then your opening hours.</p>{% if perms.appointments.manage_appointments %}<div class="actions"><a role="button" href="{% url 'appointments:service_create' %}">{% icon "plus" %}Add a service</a><a role="button" class="secondary" href="{% url 'appointments:hours' %}">{% icon "clock" %}Opening hours</a></div>{% endif %}</div>
+{% endif %}
+{% if requested %}
+<article>
+  <header><h3>Waiting to be confirmed</h3></header>
+  <div class="table-wrap"><table><tbody>{% for a in requested %}
+    <tr><td class="muted">{{ a.starts_at|date:"D j M, H:i" }}</td><td><a href="{{ a.get_absolute_url }}">{{ a.name }}</a></td><td>{{ a.service.name }}</td>
+    <td class="num">{% if perms.appointments.book_appointments %}<form method="post" action="{% url 'appointments:status' a.pk %}" class="inline">{% csrf_token %}<input type="hidden" name="move" value="confirm"><button type="submit" class="secondary">{% icon "check" %}Confirm</button></form>{% endif %}</td></tr>
+  {% endfor %}</tbody></table></div>
+</article>
+{% endif %}
+<div class="week-nav">
+  <a role="button" class="secondary" href="?week={{ previous|date:'Y-m-d' }}{% if mine %}&mine=1{% endif %}" aria-label="Previous week">{% icon "arrow-left" %}</a>
+  {% if first != this_week %}<a role="button" class="secondary" href="?week={{ this_week|date:'Y-m-d' }}{% if mine %}&mine=1{% endif %}">This week</a>{% endif %}
+  <a role="button" class="secondary" href="?week={{ next|date:'Y-m-d' }}{% if mine %}&mine=1{% endif %}" aria-label="Next week">{% icon "arrow-right" %}</a>
+  <a class="week-filter" href="?week={{ first|date:'Y-m-d' }}{% if not mine %}&mine=1{% endif %}">{% if mine %}Show everyone's{% else %}Show only mine{% endif %}</a>
+</div>
+<div class="agenda">
+{% for d in days %}
+  <section class="agenda-day{% if d.day == today %} is-today{% endif %}{% if not d.open %} is-closed{% endif %}">
+    <header><strong>{{ d.day|date:"l" }}</strong> <span class="muted">{{ d.day|date:"j M" }}</span>{% if not d.open %} {% badge "Closed" "grey" %}{% endif %}
+      {% if perms.appointments.book_appointments %}<a class="agenda-add" href="{% url 'appointments:create' %}?start={{ d.day|date:'Y-m-d' }}T09:00" aria-label="Add on {{ d.day|date:'l j M' }}">{% icon "plus" "icon-sm" %}</a>{% endif %}</header>
+    {% for a in d.appointments %}
+      <a class="agenda-item{% if not a.is_active and a.status != 'done' %} is-off{% endif %}" href="{{ a.get_absolute_url }}">
+        <span class="agenda-time">{{ a.starts_at|date:"H:i" }}–{{ a.ends_at|date:"H:i" }}</span>
+        <span class="agenda-what"><strong>{{ a.name }}</strong><span class="muted">{{ a.service.name }}{% if a.staff %} · {{ a.staff }}{% endif %}</span></span>
+        {% badge a.get_status_display a|status_tone %}
+      </a>
+    {% empty %}<p class="muted agenda-none">No appointments</p>{% endfor %}
+  </section>
+{% endfor %}
+</div>
+{% endblock %}

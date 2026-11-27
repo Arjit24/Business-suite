@@ -47,6 +47,10 @@ def test_check_flags_public_view_not_on_allow_list():
         "admin:login",
         "setup",
         "two_factor",
+        "appointments:book",
+        "appointments:book_service",
+        "appointments:booking",
+        "appointments:booking_cancel",
     }
 
 
@@ -76,7 +80,19 @@ def test_every_other_url_redirects_signed_out_users(client):
 
 @pytest.mark.parametrize("name", settings.PUBLIC_URL_NAMES)
 def test_public_urls_load_signed_out(client, name):
-    response = client.get(reverse(name))
+    if name.startswith("appointments:"):
+        # The booking page is public only while its module and online booking are on.
+        from core.modules import enable
+        from modules.appointments.models import BookingSettings
+
+        enable("contacts")
+        enable("appointments")
+        BookingSettings.objects.create(online=True)
+    try:
+        url = reverse(name)
+    except NoReverseMatch:
+        pytest.skip("needs a service or booking; covered in modules/appointments/tests")
+    response = client.get(url)
     if name == "two_factor":  # only between the password and the code; else back to sign in
         assert response.status_code == 302 and response["Location"] == reverse("login")
     else:

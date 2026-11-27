@@ -1,0 +1,33 @@
+{% extends "appointments/public/base.html" %}
+{% load suite_ui %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="{% url 'appointments:book' %}">Book an appointment</a></li><li>{{ service.name }}</li></ul></nav>
+<article>
+  <h1>{{ service.name }}</h1>
+  <p class="muted">{{ service.duration }} minutes{% if service.price is not None %} · {% money service.price %}{% endif %}</p>
+  {% if service.description %}<p>{{ service.description|linebreaksbr }}</p>{% endif %}
+  {% if not days %}
+    <p>Sorry, there are no free times at the moment. Please try again later.</p>
+  {% else %}
+  <h3>Choose a day</h3>
+  <nav class="day-picker" aria-label="Days">
+    {% for d in days %}<a href="?day={{ d|date:'Y-m-d' }}"{% if d == day %} aria-current="date"{% endif %}><span>{{ d|date:"D" }}</span><strong>{{ d|date:"j M" }}</strong></a>{% endfor %}
+  </nav>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="day" value="{{ day|date:'Y-m-d' }}">
+    {{ form.non_field_errors }}
+    <fieldset class="slot-picker">
+      <legend>Free times on {{ day|date:"l j F" }}</legend>
+      {{ form.slot.errors }}
+      <div>{% for radio in form.slot %}<label for="{{ radio.id_for_label }}">{{ radio.tag }}{{ radio.choice_label }}</label>{% endfor %}</div>
+    </fieldset>
+    {% for field in form %}{% if field.name != "slot" and field.name != "website" %}
+      <div><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field.errors }}{{ field }}</div>
+    {% endif %}{% endfor %}
+    <div class="trap" aria-hidden="true"><label for="{{ form.website.id_for_label }}">{{ form.website.label }}</label>{{ form.website }}</div>
+    <div class="actions"><button type="submit">{% icon "calendar-check" %}Book</button></div>
+  </form>
+  {% endif %}
+</article>
+{% endblock %}

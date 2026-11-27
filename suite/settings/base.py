@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "modules.inventory",
     "modules.projects",
     "modules.expenses",
+    "modules.appointments",
     # Plugins: country- or trade-specific add-ons, switched on the same way
     "plugins.india_gst",
 ]
@@ -65,6 +66,12 @@ PUBLIC_URL_NAMES = [
     "setup",  # first run only; answers 404 once setup is complete (core.setup)
     "healthz",
     "admin:login",  # Django marks it public; it shows the same sign-in form
+    # The booking page for customers (modules.appointments.public): 404 while the
+    # module or online booking is off; a booking is reached only by its secret link.
+    "appointments:book",
+    "appointments:book_service",
+    "appointments:booking",
+    "appointments:booking_cancel",
 ]
 
 # Until a business and an Owner exist, every page redirects to the setup wizard.

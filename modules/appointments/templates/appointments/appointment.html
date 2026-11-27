@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% load suite_ui appointments_tags %}
+{% block title %}{{ appointment.name }}, {{ appointment.starts_at|date:"j M H:i" }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="{% url 'appointments:index' %}?week={{ appointment.starts_at|date:'Y-m-d' }}">Appointments</a></li><li>{{ appointment.name }}</li></ul></nav>
+<div class="page-head">
+  <hgroup><h1>{{ appointment.service.name }} for {{ appointment.name }}</h1><p>{{ appointment.starts_at|date:"l j F Y, H:i" }}–{{ appointment.ends_at|date:"H:i" }} · {% badge appointment.get_status_display appointment|status_tone %}{% if appointment.is_invoiced %} {% badge "Invoiced" "green" %}{% endif %}</p></hgroup>
+  <div class="actions">
+    {% for m in moves %}<form method="post" action="{% url 'appointments:status' appointment.pk %}" class="inline">{% csrf_token %}<input type="hidden" name="move" value="{{ m.move }}"><button type="submit" class="{% if m.move == 'confirm' or m.move == 'done' %}{% else %}secondary{% endif %}">{% icon m.icon %}{{ m.label }}</button></form>{% endfor %}
+    {% if can_invoice %}<form method="post" action="{% url 'appointments:invoice' appointment.pk %}" class="inline">{% csrf_token %}<button type="submit" class="secondary">{% icon "receipt" %}Make invoice</button></form>{% endif %}
+    {% if perms.appointments.book_appointments and not appointment.is_invoiced %}<a role="button" class="secondary" href="{% url 'appointments:edit' appointment.pk %}">{% icon "pencil" %}Edit</a>{% endif %}
+    {% if perms.appointments.manage_appointments and not appointment.is_invoiced %}<form method="post" action="{% url 'appointments:delete' appointment.pk %}" class="inline" onsubmit="return confirm('Delete this appointment? Cancelling keeps a record of it.')">{% csrf_token %}<button type="submit" class="danger-outline">{% icon "trash-2" %}Delete</button></form>{% endif %}
+  </div>
+</div>
+{% for w in warnings %}<div role="status" class="flash flash-warning">{% icon "triangle-alert" %}<span>{{ w }}</span></div>{% endfor %}
+<div class="two-col">
+  <article>
+    <header><h3>Details</h3></header>
+    <dl>
+      <dt>Customer</dt><dd>{% if appointment.contact and perms.contacts.view_contacts %}<a href="{{ appointment.contact.get_absolute_url }}">{{ appointment.name }}</a>{% else %}{{ appointment.name }}{% endif %}</dd>
+      {% if appointment.email %}<dt>Email</dt><dd><a href="mailto:{{ appointment.email }}">{{ appointment.email }}</a></dd>{% endif %}
+      {% if appointment.phone %}<dt>Phone</dt><dd><a href="tel:{{ appointment.phone }}">{{ appointment.phone }}</a></dd>{% endif %}
+      <dt>Service</dt><dd>{{ appointment.service.name }} ({{ appointment.minutes }} min){% if appointment.service.price is not None %} · {% money appointment.service.price %}{% endif %}</dd>
+      {% if appointment.staff %}<dt>With</dt><dd>{{ appointment.staff }}</dd>{% endif %}
+      <dt>Made</dt><dd>{{ appointment.get_source_display }}, {{ appointment.created_at|date:"j M Y H:i" }}</dd>
+      {% if appointment.is_invoiced %}<dt>On invoice</dt><dd>{% if invoice %}<a href="{{ invoice.url }}">{{ invoice.label }}</a>{% else %}{{ appointment.invoice_label }}{% endif %}</dd>{% endif %}
+    </dl>
+    {% if appointment.note %}<p>{{ appointment.note|linebreaksbr }}</p>{% endif %}
+  </article>
+  {% if booking_url %}<article>
+    <header><h3>Customer's link</h3></header>
+    <p class="muted">The customer sees and can cancel this booking at:</p>
+    <p><input type="text" readonly value="{{ booking_url }}" onclick="this.select()" aria-label="Customer's link"></p>
+  </article>{% endif %}
+</div>
+{% endblock %}

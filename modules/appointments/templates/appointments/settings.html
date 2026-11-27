@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}Booking page{% endblock %}
+{% block content %}
+<div class="page-head"><hgroup><h1>Booking page</h1><p>Let customers pick a free time themselves, without an account.</p></hgroup></div>
+<div class="two-col">
+  <article>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {{ form.as_div }}
+      <div class="actions"><button type="submit">Save</button></div>
+    </form>
+  </article>
+  <article>
+    <header><h3>The page</h3></header>
+    {% if form.instance.online %}
+      <p>Share this link, or put it on your website:</p>
+      <p><input type="text" readonly value="{{ book_url }}" onclick="this.select()" aria-label="Booking page link"></p>
+      <p><a href="{{ book_url }}" target="_blank" rel="noopener">{% icon "external-link" %}Open the booking page</a></p>
+      <p class="muted">Customers need to reach this computer or server: on a desktop install that's only people on the same network.</p>
+    {% else %}<p class="muted">Online booking is off. Switch it on to get the link.</p>{% endif %}
+    {% if not has_hours %}<p>{% badge "No opening hours" "amber" %} Customers see no free times until you <a href="{% url 'appointments:hours' %}">set your hours</a>.</p>{% endif %}
+    {% if not public_services %}<p>{% badge "No services online" "amber" %} <a href="{% url 'appointments:services' %}">Mark a service</a> as bookable online.</p>{% endif %}
+  </article>
+</div>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}{% if service %}{{ service.name }}{% else %}Add service{% endif %}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="{% url 'appointments:services' %}">Services</a></li><li>{% if service %}{{ service.name }}{% else %}Add service{% endif %}</li></ul></nav>
+<article class="narrow wide">
+  <h1>{% if service %}Edit service{% else %}Add service{% endif %}</h1>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.as_div }}
+    <div class="actions">
+      <button type="submit">Save</button>
+      <a role="button" class="secondary" href="{% url 'appointments:services' %}">Cancel</a>
+    </div>
+  </form>
+  {% if service %}<form method="post" action="{% url 'appointments:service_delete' service.pk %}" onsubmit="return confirm('Delete this service?')">{% csrf_token %}<button type="submit" class="danger-outline">{% icon "trash-2" %}Delete service</button></form>{% endif %}
+</article>
+{% endblock %}

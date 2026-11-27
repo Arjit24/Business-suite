@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}Services{% endblock %}
+{% block content %}
+<div class="page-head"><hgroup><h1>Services</h1><p>What customers can book, and how long it takes. A service with appointments can be switched off but not deleted.</p></hgroup><a role="button" href="{% url 'appointments:service_create' %}">{% icon "plus" %}Add service</a></div>
+{% if services %}
+<div class="table-wrap"><table><thead><tr><th>Name</th><th class="num">Length</th><th class="num">Price</th><th>Status</th><th></th></tr></thead><tbody>
+{% for s in services %}<tr><td><a href="{% url 'appointments:service_edit' s.pk %}">{{ s.name }}</a></td><td class="num">{{ s.duration }} min{% if s.buffer %} <span class="muted">+ {{ s.buffer }}</span>{% endif %}</td><td class="num">{% if s.price is not None %}{% money s.price %}{% else %}<span class="muted">—</span>{% endif %}</td>
+<td>{% if not s.is_active %}{% badge "Off" "grey" %}{% elif s.is_public %}{% badge "Bookable online" "green" %}{% else %}{% badge "Staff only" "blue" %}{% endif %}</td>
+<td class="num"><a href="{% url 'appointments:service_edit' s.pk %}">Edit</a></td></tr>{% endfor %}
+</tbody></table></div>
+{% else %}
+<div class="empty">{% icon "calendar" %}<strong>No services yet</strong><p>For example “Haircut, 30 minutes” or “Consultation, 1 hour”.</p><div class="actions"><a role="button" href="{% url 'appointments:service_create' %}">{% icon "plus" %}Add service</a></div></div>
+{% endif %}
+{% endblock %}
