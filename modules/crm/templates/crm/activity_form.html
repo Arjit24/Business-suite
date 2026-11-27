@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{% if activity %}Edit {{ activity.subject }}{% else %}New activity{% endif %}{% endblock %}
+{% block content %}
+<article class="narrow wide">
+  <h1>{% if activity %}Edit activity{% else %}New activity{% endif %}</h1>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <input type="hidden" name="next" value="{{ request.GET.next }}">
+    {{ form.as_div }}
+    <div class="actions"><button type="submit">Save</button><a href="{% url 'crm:follow_ups' %}">Cancel</a></div>
+  </form>
+  {% if activity and perms.crm.manage_crm %}
+  <form method="post" action="{% url 'crm:activity_delete' activity.pk %}">{% csrf_token %}<button type="submit" class="secondary outline">Delete</button></form>
+  {% endif %}
+</article>
+{% endblock %}

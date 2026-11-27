@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Contacts{% endblock %}
+{% block content %}{% load suite_ui %}
+<div class="page-head">
+  <hgroup><h1>Contacts</h1><p>People and companies you work with: customers, vendors and leads.</p></hgroup>
+  {% if perms.contacts.manage_contacts %}
+  <div class="actions"><a role="button" href="{% url 'contacts:create' %}">{% icon "user-plus" %}Add a person</a><a role="button" class="secondary" href="{% url 'contacts:create' %}?kind=company">{% icon "building-2" %}Add a company</a><a role="button" class="secondary" href="{% url 'contacts:import' %}">{% icon "upload" %}Import</a></div>
+  {% endif %}
+</div>
+{# A plain GET form; with HTMX the results update as you type. #}
+<form method="get" role="search"
+      hx-get="{% url 'contacts:index' %}" hx-target="#results" hx-push-url="true"
+      hx-trigger="input changed delay:300ms from:[name=q], change">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search name, email or phone" aria-label="Search contacts">
+  <select name="kind" aria-label="Type">
+    <option value="">People and companies</option>
+    {% for value, label in kinds %}<option value="{{ value }}"{% if value == kind %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <select name="role" aria-label="Role">
+    <option value="">Any role</option>
+    {% for value in roles %}<option value="{{ value }}"{% if value == role %} selected{% endif %}>{{ value|capfirst }}</option>{% endfor %}
+  </select>
+  <button type="submit">Search</button>
+</form>
+<div id="results">{% include "contacts/_results.html" %}</div>
+{% endblock %}

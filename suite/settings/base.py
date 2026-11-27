@@ -1,0 +1,168 @@
+"""Settings shared by every environment.
+
+Environment modules (desktop, server, test) import everything from here and
+then set SECRET_KEY, DEBUG, ALLOWED_HOSTS and DATABASES themselves.
+"""
+
+import os
+from datetime import timedelta
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent.parent
+
+
+def env_str(name: str, default: str | None = None) -> str | None:
+    value = os.environ.get(name)
+    return value if value not in (None, "") else default
+
+
+def env_bool(name: str, default: bool = False) -> bool:
+    value = env_str(name)
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def env_list(name: str, default: list[str] | None = None) -> list[str]:
+    value = env_str(name)
+    if value is None:
+        return list(default or [])
+    return [item.strip() for item in value.split(",") if item.strip()]
+
+
+DEBUG = False
+
+INSTALLED_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "axes",
+    # Suite apps
+    "core",
+    "contacts",
+    # Switchable modules: always installed, switched on per business (core.modules)
+    "modules.crm",
+    "modules.orders",
+    "modules.inventory",
+    "modules.projects",
+]
+
+AUTH_USER_MODEL = "core.User"
+
+# --- Sign-in --------------------------------------------------------------
+
+# Every view needs login (LoginRequiredMiddleware) unless it is marked
+# @login_not_required AND listed here. The core.E002 system check enforces both.
+PUBLIC_URL_NAMES = [
+    "login",
+    "setup",  # first run only; answers 404 once setup is complete (core.setup)
+    "healthz",
+    "admin:login",  # Django marks it public; it shows the same sign-in form
+]
+
+# Until a business and an Owner exist, every page redirects to the setup wizard.
+SUITE_REQUIRE_SETUP = True
+
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "home"
+LOGOUT_REDIRECT_URL = "login"
+
+AUTHENTICATION_BACKENDS = [
+    "axes.backends.AxesStandaloneBackend",  # blocks locked-out sign-ins first
+    "django.contrib.auth.backends.ModelBackend",
+]
+
+# Sign out after this long without activity. Each request restarts the clock.
+SESSION_COOKIE_AGE = int(os.environ.get("SUITE_SESSION_IDLE_MINUTES") or 120) * 60
+SESSION_SAVE_EVERY_REQUEST = True
+
+# Lockout (django-axes): 5 wrong passwords for one username from one address
+# locks that pair for 15 minutes. Counting per username+address (not address
+# alone) means one person's typos can't lock out a whole office behind one router.
+AXES_FAILURE_LIMIT = 5
+AXES_COOLOFF_TIME = timedelta(minutes=15)
+AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
+AXES_USERNAME_CALLABLE = "core.auth.lockout_username"
+AXES_RESET_ON_SUCCESS = True
+AXES_LOCKOUT_TEMPLATE = "registration/locked_out.html"
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",  # static files, before sign-in checks
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "core.setup.SetupRequiredMiddleware",  # new install: everything goes to /setup/
+    "django.contrib.auth.middleware.LoginRequiredMiddleware",
+    "core.modules.ModuleGuardMiddleware",  # 404 for modules that are switched off
+    "core.audit.AuditContextMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    # Must stay last.
+    "axes.middleware.AxesMiddleware",
+]
+
+ROOT_URLCONF = "suite.urls"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [BASE_DIR / "templates"],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+                "core.context_processors.suite",
+            ],
+        },
+    },
+]
+
+WSGI_APPLICATION = "suite.wsgi.application"
+ASGI_APPLICATION = "suite.asgi.application"
+
+# Argon2 first; the others only verify old hashes and upgrade them on next login.
+PASSWORD_HASHERS = [
+    "django.contrib.auth.hashers.Argon2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher",
+    "django.contrib.auth.hashers.ScryptPasswordHasher",
+]
+
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+
+LANGUAGE_CODE = "en"
+TIME_ZONE = "UTC"
+USE_I18N = True
+USE_TZ = True
+
+STATIC_URL = "static/"
+STATICFILES_DIRS = [BASE_DIR / "static"]
+STATIC_ROOT = BASE_DIR / "staticfiles"
+# Serve straight from STATICFILES_DIRS, so the desktop app needs no collectstatic.
+WHITENOISE_USE_FINDERS = True
+
+# Uploaded files (product images). Desktop and server settings put them in the
+# data folder; they are served by core.views.media, which needs sign-in.
+MEDIA_URL = "media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
+# Backups (core.backup). Desktop and server settings put them in the data folder.
+SUITE_BACKUP_DIR = BASE_DIR / "backups"
+SUITE_BACKUP_KEEP = 7  # automatic backups kept
+
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+X_FRAME_OPTIONS = "DENY"
+SESSION_COOKIE_HTTPONLY = True

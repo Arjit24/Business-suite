@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}Task board{% endblock %}
+{% block content %}
+<div class="page-head">
+  <hgroup><h1>Task board</h1><p>Tasks of active projects. Move a task along as the work progresses.</p></hgroup>
+  {% if perms.projects.manage_tasks %}<a role="button" href="{% url 'projects:task_create' %}{% if project %}?project={{ project.pk }}{% endif %}">{% icon "plus" %}New task</a>{% endif %}
+</div>
+<form method="get" class="filters" hx-get="{% url 'projects:board' %}" hx-target="#board" hx-trigger="change" hx-push-url="true">
+  <div style="flex:0 1 20rem"><label for="f-project">Project</label>
+    <select id="f-project" name="project"><option value="">All active projects</option>{% for p in projects %}<option value="{{ p.pk }}"{% if project and p.pk == project.pk %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></div>
+  <label class="checkbox" style="flex:0 0 auto;margin-bottom:0.6rem"><input type="checkbox" name="mine" value="1"{% if mine %} checked{% endif %}>Only my tasks</label>
+  <noscript><button type="submit">Show</button></noscript>
+</form>
+<div id="board">{% include "projects/_board.html" %}</div>
+{% endblock %}

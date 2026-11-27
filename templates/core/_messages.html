@@ -1,0 +1,7 @@
+{% load suite_ui %}{% if messages %}
+<div class="flash-list">
+  {% for message in messages %}
+    <div role="status" class="flash flash-{{ message.tags|default:'info' }}">{% if message.tags == "success" %}{% icon "circle-check" %}{% elif message.tags == "error" %}{% icon "circle-alert" %}{% elif message.tags == "warning" %}{% icon "triangle-alert" %}{% else %}{% icon "info" %}{% endif %}<span>{{ message }}</span></div>
+  {% endfor %}
+</div>
+{% endif %}

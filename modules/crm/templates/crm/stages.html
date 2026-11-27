@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Stages{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Pipeline stages</h1><a role="button" href="{% url 'crm:stage_create' %}">Add stage</a></div>
+<table class="striped"><thead><tr><th>Order</th><th>Stage</th><th class="num">Chance</th><th>Closes as</th><th></th></tr></thead><tbody>
+{% for s in stages %}
+  <tr><td>{{ s.position }}</td><td>{{ s.name }}</td><td class="num">{{ s.probability }}%</td><td>{% if s.is_closed %}{{ s.get_outcome_display }}{% endif %}</td>
+  <td class="actions"><a href="{% url 'crm:stage_edit' s.pk %}">Edit</a><form method="post" action="{% url 'crm:stage_delete' s.pk %}" class="inline">{% csrf_token %}<button type="submit" class="link">Delete</button></form></td></tr>
+{% endfor %}
+</tbody></table>
+{% endblock %}

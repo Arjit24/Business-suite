@@ -1,0 +1,231 @@
+import uuid
+
+from django.contrib.auth.models import AbstractUser, UserManager
+from django.db import models
+from django.db.models.functions import Lower
+
+from core.validators import (
+    validate_country_code,
+    validate_currency_code,
+    validate_locale,
+    validate_timezone,
+)
+
+
+class BaseModel(models.Model):
+    """Every suite model inherits this: UUID primary key plus timestamps.
+
+    UUIDs keep IDs unguessable in URLs and make a future sync or merge of two
+    installs possible without ID collisions.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        abstract = True
+
+
+class Audited:
+    """Mixin: creates, updates and deletes of this model write an AuditEntry.
+
+    Put it first: `class Contact(Audited, BaseModel)`. Signals in core.audit do
+    the work. Set `audit_exclude` for fields not worth logging and
+    `audit_redact` for fields whose value must never be stored (only the fact
+    that they changed is recorded).
+    """
+
+    audit_exclude: frozenset[str] = frozenset()
+    audit_redact: frozenset[str] = frozenset()
+
+
+class SuiteUserManager(UserManager):
+    def get_by_natural_key(self, username):
+        # Sign-in ignores case: "Asha" and "asha" are the same account.
+        return self.get(**{f"{self.model.USERNAME_FIELD}__iexact": username})
+
+
+class User(Audited, AbstractUser, BaseModel):
+    """A person who signs in. Username login; email is optional.
+
+    Counter staff may not have their own email address, so it isn't required.
+    """
+
+    REQUIRED_FIELDS = []
+
+    # Sign-ins have their own audit entries, so last_login updates aren't logged.
+    audit_exclude = frozenset({"last_login"})
+    audit_redact = frozenset({"password"})
+
+    objects = SuiteUserManager()
+
+    class Meta(AbstractUser.Meta):
+        swappable = "AUTH_USER_MODEL"
+        constraints = [
+            models.UniqueConstraint(
+                Lower("username"),
+                name="core_user_username_ci_unique",
+                violation_error_message="A user with that username already exists.",
+            ),
+        ]
+
+    def __str__(self):
+        return self.get_full_name() or self.username
+
+
+class AppendOnlyError(Exception):
+    """Raised on any attempt to change or delete an audit entry."""
+
+
+class AuditEntryQuerySet(models.QuerySet):
+    def update(self, **kwargs):
+        raise AppendOnlyError("Audit entries can't be changed.")
+
+    def delete(self):
+        raise AppendOnlyError("Audit entries can't be deleted.")
+
+
+class AuditEntry(BaseModel):
+    """One thing that happened: who did what to which record, and when.
+
+    Append-only: entries can be added but never changed or deleted through
+    the ORM or the admin. The actor is stored as an ID plus username snapshot
+    (not a foreign key) so deleting a user never rewrites history.
+    """
+
+    class Action(models.TextChoices):
+        CREATE = "create", "Created"
+        UPDATE = "update", "Changed"
+        DELETE = "delete", "Deleted"
+        LOGIN = "login", "Signed in"
+        LOGOUT = "logout", "Signed out"
+        LOGIN_FAILED = "login_failed", "Sign-in failed"
+        IMPORT = "import", "Imported"
+        EXPORT = "export", "Exported"
+        BACKUP = "backup", "Backed up"
+        RESTORE = "restore", "Restored"
+
+    actor_id = models.UUIDField(null=True, blank=True, db_index=True)
+    actor_label = models.CharField(max_length=150, blank=True)
+    action = models.CharField(max_length=20, choices=Action.choices)
+    object_type = models.CharField(max_length=100, blank=True)  # e.g. "core.user"
+    object_id = models.CharField(max_length=64, blank=True)
+    object_label = models.CharField(max_length=255, blank=True)
+    changes = models.JSONField(default=dict, blank=True)  # {"field": [old, new]}
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+
+    objects = AuditEntryQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["object_type", "object_id"]),
+            models.Index(fields=["-created_at"]),
+        ]
+        verbose_name = "audit entry"
+        verbose_name_plural = "audit entries"
+
+    def __str__(self):
+        who = self.actor_label or "system"
+        what = self.object_label or self.object_type
+        return f"{who} {self.get_action_display().lower()} {what}".strip()
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise AppendOnlyError("Audit entries can't be changed.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise AppendOnlyError("Audit entries can't be deleted.")
+
+
+class AddressFields(models.Model):
+    """A generic postal address, reusable by any model (business, contacts, …).
+
+    Deliberately loose: postal formats differ by country, so nothing here is
+    required and nothing beyond the country code is validated.
+    """
+
+    address_line1 = models.CharField("address line 1", max_length=200, blank=True)
+    address_line2 = models.CharField("address line 2", max_length=200, blank=True)
+    city = models.CharField(max_length=100, blank=True)
+    region = models.CharField(
+        "state / province / region", max_length=100, blank=True, help_text="If it applies."
+    )
+    postal_code = models.CharField(max_length=20, blank=True)
+    country = models.CharField(
+        max_length=2,
+        blank=True,
+        validators=[validate_country_code],
+        help_text="Two-letter ISO 3166 code, like DE or BR.",
+    )
+
+    class Meta:
+        abstract = True
+
+
+class BusinessProfile(Audited, AddressFields, BaseModel):
+    """The business this install belongs to. There is exactly one row.
+
+    Use `BusinessProfile.get()`; it creates the row on first use. A unique,
+    always-true `singleton` column makes a second row impossible at the
+    database level, on SQLite and Postgres alike.
+    """
+
+    singleton = models.BooleanField(default=True, editable=False, unique=True)
+
+    name = models.CharField("business name", max_length=200)
+    legal_name = models.CharField(
+        max_length=200, blank=True, help_text="If it differs from the business name."
+    )
+    email = models.EmailField(blank=True)
+    phone = models.CharField(max_length=50, blank=True)
+    currency = models.CharField(
+        max_length=3,
+        blank=True,
+        validators=[validate_currency_code],
+        help_text="Three-letter ISO 4217 code, like EUR or JPY.",
+    )
+    timezone = models.CharField(max_length=64, default="UTC", validators=[validate_timezone])
+    locale = models.CharField(
+        max_length=35,
+        default="en",
+        validators=[validate_locale],
+        help_text="Language and region for dates and numbers, like en-GB or pt-BR.",
+    )
+
+    audit_exclude = frozenset({"singleton"})
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(singleton=True), name="core_businessprofile_single_row"
+            ),
+        ]
+
+    def __str__(self):
+        return self.name or "Business profile"
+
+    @classmethod
+    def get(cls) -> "BusinessProfile":
+        """The one profile, created empty if it doesn't exist yet."""
+        profile, _ = cls.objects.get_or_create(singleton=True)
+        return profile
+
+
+class ModuleState(Audited, BaseModel):
+    """Whether a module is switched on for this business. Missing row = off.
+
+    Change it through `core.modules.enable()` / `disable()`, which check
+    dependencies; saving it directly skips those checks.
+    """
+
+    key = models.CharField(max_length=50, unique=True)
+    enabled = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["key"]
+
+    def __str__(self):
+        return self.key

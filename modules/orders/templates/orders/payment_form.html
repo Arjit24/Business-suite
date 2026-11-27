@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Payment for {{ document.number }}{% endblock %}
+{% block content %}
+<article class="narrow wide">
+  <h1>Record payment</h1>
+  <p>{{ document }} · {{ document.contact_name }} · {{ document.balance }} {{ document.currency }} owed</p>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.as_div }}
+    <div class="actions"><button type="submit">Save</button><a href="{{ document.get_absolute_url }}">Cancel</a></div>
+  </form>
+</article>
+{% endblock %}

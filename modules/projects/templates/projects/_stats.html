@@ -1,0 +1,14 @@
+{% load projects_tags suite_ui %}{% if perms.projects.view_projects %}{% projects_dashboard as pr %}
+<a class="stat" href="{% url 'projects:index' %}">
+  <span class="stat-label">{% icon "folder-kanban" "icon-sm" %}Active projects</span>
+  <span class="stat-value">{{ pr.active }}</span>
+  <span class="stat-note">{% if pr.late %}{{ pr.late }} past the deadline{% else %}All on time{% endif %}</span>
+</a>
+{% if perms.projects.log_time %}
+<a class="stat" href="{% url 'projects:timesheet' %}">
+  <span class="stat-label">{% icon "clock" "icon-sm" %}Your hours this week</span>
+  <span class="stat-value">{{ pr.hours_week|qty }}</span>
+  <span class="stat-note">{{ pr.unbilled|qty }} h billable not invoiced</span>
+</a>
+{% endif %}
+{% endif %}

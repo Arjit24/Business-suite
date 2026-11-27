@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{% if entry %}Edit time{% else %}Log time{% endif %}{% endblock %}
+{% block content %}
+<article class="narrow wide">
+  <h1>{% if entry %}Edit time{% else %}Log time{% endif %}</h1>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}<div>{{ field.label_tag }}{{ field }}{% if field.help_text %}<small class="helptext">{{ field.help_text }}</small>{% endif %}{{ field.errors }}</div>{% endfor %}
+    <input type="hidden" name="next" value="{{ request.GET.next }}">
+    <div class="actions"><button type="submit">Save</button><a role="button" class="secondary" href="{% url 'projects:timesheet' %}">Cancel</a></div>
+  </form>
+</article>
+{% endblock %}

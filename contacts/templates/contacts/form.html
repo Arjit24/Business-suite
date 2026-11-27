@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{% if contact %}Edit {{ contact.name }}{% else %}Add contact{% endif %}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="{% url 'contacts:index' %}">Contacts</a></li><li>{% if contact %}Edit {{ contact.name }}{% else %}Add contact{% endif %}</li></ul></nav>
+<h1>{% if contact %}Edit {{ contact.name }}{% else %}Add contact{% endif %}</h1>
+<form method="post" novalidate>
+  {% csrf_token %}
+  {{ form.as_div }}
+  <div class="actions">
+  <button type="submit">Save</button>
+  <a href="{% if contact %}{{ contact.get_absolute_url }}{% else %}{% url 'contacts:index' %}{% endif %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

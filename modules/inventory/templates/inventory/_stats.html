@@ -1,0 +1,12 @@
+{% load inventory_tags suite_ui %}{% if perms.inventory.view_inventory %}{% stock_summary as s %}
+<a class="stat" href="{% url 'inventory:index' %}">
+  <span class="stat-label">{% icon "package" "icon-sm" %}Products</span>
+  <span class="stat-value">{{ s.products }}</span>
+  <span class="stat-note">{{ s.units|qty }} units, worth {% money s.value %} at cost</span>
+</a>
+<a class="stat" href="{% url 'inventory:index' %}?low=1">
+  <span class="stat-label">{% icon "triangle-alert" "icon-sm" %}Low on stock</span>
+  <span class="stat-value{% if s.low %} bad{% endif %}">{{ s.low }}</span>
+  <span class="stat-note">{% if s.low %}Reorder soon{% else %}Everything is stocked{% endif %}</span>
+</a>
+{% endif %}

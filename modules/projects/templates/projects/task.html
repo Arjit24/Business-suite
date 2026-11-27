@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}{{ task.title }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="{% url 'projects:index' %}">Projects</a></li><li><a href="{{ task.project.get_absolute_url }}">{{ task.project.name }}</a></li><li>Task</li></ul></nav>
+<div class="page-head">
+  <hgroup><h1>{{ task.title }}</h1><p>{% if task.is_done %}{% badge "Done" "green" %}{% else %}{% badge task.get_status_display "blue" %}{% endif %}{% if task.priority == "high" %} {% badge "High priority" "red" %}{% endif %}{% if task.is_overdue %} {% badge "Overdue" "red" %}{% endif %}</p></hgroup>
+  <div class="actions">
+    {% if perms.projects.log_time %}<a role="button" class="secondary" href="{% url 'projects:time_create' %}?project={{ task.project_id }}&amp;task={{ task.pk }}&amp;next={{ request.path|urlencode }}">{% icon "clock" %}Log time</a>{% endif %}
+    {% if perms.projects.manage_tasks %}<a role="button" class="secondary" href="{% url 'projects:task_edit' task.pk %}">{% icon "pencil" %}Edit</a>{% endif %}
+  </div>
+</div>
+{% if perms.projects.manage_tasks %}
+<section class="flow" aria-label="Move the task">
+  <ol class="flow-steps compact">
+  {% for value, label in statuses %}
+    {% if not forloop.first %}<li class="flow-arrow" aria-hidden="true">{% icon "chevron-right" %}</li>{% endif %}
+    <li style="display:contents"><form method="post" action="{% url 'projects:task_move' task.pk %}" style="display:contents">{% csrf_token %}<input type="hidden" name="status" value="{{ value }}"><input type="hidden" name="next" value="{{ request.path }}">
+      <button type="submit" class="flow-step{% if value == task.status %} is-current{% endif %}" style="color:var(--ink);font-weight:500;justify-content:flex-start"{% if value == task.status %} aria-current="step" disabled{% endif %}>{% if value == "done" %}{% icon "circle-check" %}{% elif value == "doing" %}{% icon "refresh-cw" %}{% elif value == "waiting" %}{% icon "clock" %}{% else %}{% icon "list" %}{% endif %}{{ label }}</button></form></li>
+  {% endfor %}
+  </ol>
+</section>
+{% endif %}
+<div class="two-col">
+  <article>
+    <header><h3>Details</h3></header>
+    <dl>
+      <dt>Project</dt><dd><a href="{{ task.project.get_absolute_url }}">{{ task.project }}</a></dd>
+      <dt>Assigned to</dt><dd>{{ task.assignee.get_username|default:"Nobody" }}</dd>
+      <dt>Due</dt><dd>{{ task.due_date|date:"j M Y"|default:"—" }}</dd>
+      <dt>Estimate</dt><dd>{% if task.estimate_hours %}{{ task.estimate_hours|qty }} h{% else %}—{% endif %}</dd>
+      <dt>Logged</dt><dd>{{ logged|qty }} h</dd>
+      {% if task.completed_at %}<dt>Done</dt><dd>{{ task.completed_at|date:"j M Y" }}</dd>{% endif %}
+    </dl>
+    {% if task.description %}<p>{{ task.description|linebreaksbr }}</p>{% endif %}
+  </article>
+  <article>
+    <header><h3>Time on this task</h3></header>
+    {% if entries %}<ul class="list-plain">{% for e in entries %}<li><span>{{ e.date|date:"j M" }} · {{ e.user.get_username }}{% if e.note %} · <span class="muted">{{ e.note }}</span>{% endif %}</span><strong>{{ e.hours|qty }} h</strong></li>{% endfor %}</ul>
+    {% else %}<p class="muted">No time logged yet.</p>{% endif %}
+  </article>
+</div>
+{% if perms.projects.manage_projects %}<p><a href="{% url 'projects:task_delete' task.pk %}" class="muted">{% icon "trash-2" "icon-sm" %} Delete this task</a></p>{% endif %}
+{% endblock %}

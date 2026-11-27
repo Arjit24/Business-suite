@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}{{ contact.name }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="{% url 'contacts:index' %}">Contacts</a></li><li>{{ contact.name }}</li></ul></nav>
+<div class="page-head">
+  <div style="display:flex;gap:1rem;align-items:center">
+    <span class="avatar avatar-lg">{{ contact.name|initials }}</span>
+    <hgroup><h1>{{ contact.name }}</h1><p>{% if contact.kind == "company" %}{% icon "building-2" "icon-sm" %}{% else %}{% icon "user" "icon-sm" %}{% endif %} {{ contact.get_kind_display }} {% for role in contact.roles %}{% badge role %} {% endfor %}</p></hgroup>
+  </div>
+  <div class="actions">
+    {% if perms.contacts.manage_contacts %}<a role="button" href="{% url 'contacts:edit' contact.pk %}">{% icon "pencil" %}Edit</a>{% endif %}
+    {% if perms.contacts.delete_contacts %}<a role="button" class="danger-outline" style="color:var(--red)" href="{% url 'contacts:delete' contact.pk %}">{% icon "trash-2" %}Delete</a>{% endif %}
+  </div>
+</div>
+<div class="two-col">
+  <article>
+    <header><h3>Details</h3></header>
+    <dl>
+      {% if contact.company %}<dt>Company</dt><dd><a href="{{ contact.company.get_absolute_url }}">{{ contact.company }}</a></dd>{% endif %}
+      <dt>{% icon "mail" "icon-sm" %} Email</dt><dd>{% if contact.email %}<a href="mailto:{{ contact.email }}">{{ contact.email }}</a>{% else %}<span class="muted">—</span>{% endif %}</dd>
+      <dt>{% icon "phone" "icon-sm" %} Phone</dt><dd>{{ contact.phone|default:"—" }}</dd>
+      {% if contact.address_line1 or contact.city or contact.country %}
+      <dt>{% icon "map-pin" "icon-sm" %} Address</dt>
+      <dd>
+        {% if contact.address_line1 %}{{ contact.address_line1 }}<br>{% endif %}
+        {% if contact.address_line2 %}{{ contact.address_line2 }}<br>{% endif %}
+        {{ contact.postal_code }} {{ contact.city }}{% if contact.region %}, {{ contact.region }}{% endif %}{% if contact.country %}<br>{{ contact.country }}{% endif %}
+      </dd>
+      {% endif %}
+      {% if contact.notes %}<dt>{% icon "sticky-note" "icon-sm" %} Notes</dt><dd>{{ contact.notes|linebreaksbr }}</dd>{% endif %}
+    </dl>
+  </article>
+  {% if contact.kind == "company" %}
+  <article>
+    <header><h3>People</h3></header>
+    {% if people %}
+      <ul class="list-plain">{% for p in people %}<li><a href="{{ p.get_absolute_url }}">{{ p.name }}</a><span class="muted">{{ p.email }}</span></li>{% endfor %}</ul>
+    {% else %}<p class="muted">Nobody linked yet.</p>{% endif %}
+  </article>
+  {% endif %}
+</div>
+{% endblock %}

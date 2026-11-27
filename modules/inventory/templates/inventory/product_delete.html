@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Delete {{ product.sku }}{% endblock %}
+{% block content %}
+<article class="narrow">
+  <h1>Delete {{ product }}?</h1>
+  {% if has_history %}
+    <p>This product has stock history, so it can't be deleted. <a href="{% url 'inventory:product_edit' product.pk %}">Mark it inactive</a> instead.</p>
+  {% else %}
+    <p>This can't be undone.</p>
+    <form method="post">{% csrf_token %}<div class="actions"><button type="submit" class="contrast">Delete</button><a href="{{ product.get_absolute_url }}">Cancel</a></div></form>
+  {% endif %}
+</article>
+{% endblock %}

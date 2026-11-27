@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% load orders_tags suite_ui %}
+{% block title %}{{ document }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="{% url 'orders:list' kind_slug %}">{{ document.get_kind_display }}s</a></li><li>{{ document.number }}</li></ul></nav>
+{% include "orders/_flow.html" %}
+<div class="doc-sheet">
+  <div class="page-head">
+    <hgroup>
+      <h1>{{ document.get_kind_display }} <span class="mono" style="font-size:0.8em">{{ document.number }}</span></h1>
+      <p>{{ document.issue_date|date:"j F Y" }}{% if document.due_date %} · {{ document.date_label }} {{ document.due_date|date:"j F Y" }}{% endif %}{% if document.reference %} · Ref. {{ document.reference }}{% endif %}</p>
+    </hgroup>
+    <div>{% doc_status document %}</div>
+  </div>
+  <div class="doc-parties">
+    <div>
+      <h3>{% if document.is_sale %}From{% else %}Buyer{% endif %}</h3>
+      <div class="doc-seller">
+        <span class="avatar avatar-lg">{{ business.name|slice:":1" }}</span>
+        <div><strong>{{ business.legal_name|default:business.name }}</strong>
+          <br><span class="muted">{% if business.address_line1 %}{{ business.address_line1 }}<br>{% endif %}{% if business.city %}{{ business.postal_code }} {{ business.city }}{% endif %}</span></div>
+      </div>
+    </div>
+    <div>
+      <h3>{% if document.is_sale %}Bill to{% else %}Supplier{% endif %}</h3>
+      <strong>{{ document.contact_name }}</strong>{% if document.contact_address %}<br><span class="muted">{{ document.contact_address|linebreaksbr }}</span>{% endif %}
+    </div>
+    <div>
+      <h3>Details</h3>
+      <dl style="margin:0">
+        {% if document.source %}<dt>Made from</dt><dd><a href="{{ document.source.get_absolute_url }}">{{ document.source }}</a></dd>{% endif %}
+        {% for d in derived %}<dt>Led to</dt><dd><a href="{{ d.get_absolute_url }}">{{ d }}</a> {% doc_status d %}</dd>{% endfor %}
+        <dt>Currency</dt><dd>{{ document.currency|default:"—" }}</dd>
+      </dl>
+    </div>
+  </div>
+  {% include "orders/_lines.html" %}
+  {% if document.terms %}<p><strong>Terms</strong><br><span class="muted">{{ document.terms|linebreaksbr }}</span></p>{% endif %}
+  {% if document.notes %}<p><strong>Notes</strong><br><span class="muted">{{ document.notes|linebreaksbr }}</span></p>{% endif %}
+  {% if stock_note %}<p class="flash flash-info">{% icon "package" %}<span>{{ stock_note }}</span></p>{% endif %}
+
+  <div class="actions doc-actions">
+    <a role="button" class="secondary" href="{% url 'orders:list' kind_slug %}">{% icon "arrow-left" %}Back</a>
+    <a role="button" class="secondary" href="{% url 'orders:pdf' document.pk %}" target="_blank" rel="noopener">{% icon "printer" %}PDF</a>
+    <a role="button" class="secondary" href="{% url 'orders:pdf' document.pk %}?download=1">{% icon "download" %}Download</a>
+    {% if perms.orders.manage_orders %}
+      {% if can_edit %}<a role="button" class="secondary" href="{% url 'orders:edit' document.pk %}">{% icon "pencil" %}Edit</a>{% endif %}
+      {% for a in actions %}
+        <form method="post" action="{% url 'orders:action' document.pk a.name %}" class="inline">{% csrf_token %}
+          {% if a.name == "void" or a.name == "cancel" or a.name == "decline" %}<button type="submit" class="danger-outline">{% icon "ban" %}{{ a.label }}</button>{% else %}<button type="submit">{% if a.name == "send" %}{% icon "send" %}{% elif a.name == "accept" %}{% icon "check" %}{% elif a.name == "fulfil" %}{% icon "package-check" %}{% elif a.name == "issue" %}{% icon "badge-check" %}{% else %}{% icon "check" %}{% endif %}{{ a.label }}</button>{% endif %}
+        </form>
+      {% endfor %}
+      {% for a, slug in conversions %}
+        <form method="post" action="{% url 'orders:convert' document.pk slug %}" class="inline">{% csrf_token %}<button type="submit">{% icon "arrow-right" %}{{ a.label }}</button></form>
+      {% endfor %}
+      {% if can_receive %}<a role="button" href="{% url 'orders:receive' document.pk %}">{% icon "package-plus" %}Receive goods</a>{% endif %}
+      {% if can_delete %}<a role="button" class="danger-outline" href="{% url 'orders:delete' document.pk %}" style="color:var(--red)">{% icon "trash-2" %}Delete</a>{% endif %}
+    {% endif %}
+  </div>
+</div>
+
+{% if document.is_payable and document.status != "draft" %}
+<article>
+  <header><h3>Payments</h3>{% if can_pay and perms.orders.record_payments %}<a role="button" class="small" href="{% url 'orders:payment_create' document.pk %}">{% icon "plus" "icon-sm" %}Record payment</a>{% endif %}</header>
+  {% if payments %}
+  <div class="table-wrap"><table><thead><tr><th>Date</th><th>Method</th><th>Reference</th><th class="num">Amount</th>{% if perms.orders.record_payments %}<th></th>{% endif %}</tr></thead><tbody>
+  {% for p in payments %}
+    <tr><td>{{ p.date|date:"Y-m-d" }}</td><td>{{ p.get_method_display }}</td><td>{{ p.reference }}{% if p.note %} <small class="muted">{{ p.note }}</small>{% endif %}</td><td class="num">{% money p.amount document.currency %}</td>
+    {% if perms.orders.record_payments %}<td class="num"><form method="post" action="{% url 'orders:payment_delete' p.pk %}" class="inline">{% csrf_token %}<button type="submit" class="link danger">Remove</button></form></td>{% endif %}</tr>
+  {% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="muted">No payments yet.</p>{% endif %}
+</article>
+{% endif %}
+{% endblock %}

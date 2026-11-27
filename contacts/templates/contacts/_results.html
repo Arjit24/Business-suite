@@ -1,0 +1,27 @@
+{% load suite_ui %}{% if page.object_list %}
+<div class="table-wrap"><table>
+  <thead><tr><th>Name</th><th>Company</th><th>Email</th><th>Phone</th><th>Roles</th></tr></thead>
+  <tbody>
+  {% for c in page.object_list %}
+    <tr>
+      <td><a href="{{ c.get_absolute_url }}" style="display:inline-flex;align-items:center;gap:0.6rem"><span class="avatar" style="width:1.9rem;height:1.9rem;{% if c.kind == "company" %}background:var(--night-3);border-radius:8px{% endif %}">{{ c.name|initials }}</span>{{ c.name }}</a></td>
+      <td>{{ c.company|default:"" }}</td>
+      <td>{% if c.email %}<a href="mailto:{{ c.email }}">{{ c.email }}</a>{% endif %}</td>
+      <td>{{ c.phone }}</td>
+      <td>{% for role in c.roles %}{% badge role %} {% endfor %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% if page.has_other_pages %}
+<nav aria-label="Pages" class="pager">
+  <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  <span class="pages">
+  {% if page.has_previous %}<a href="?q={{ q|urlencode }}&kind={{ kind }}&role={{ role }}&page={{ page.previous_page_number }}">Previous</a>{% endif %}
+  {% if page.has_next %}<a href="?q={{ q|urlencode }}&kind={{ kind }}&role={{ role }}&page={{ page.next_page_number }}">Next</a>{% endif %}
+  </span>
+</nav>
+{% endif %}
+{% else %}
+<div class="empty">{% icon "users" %}<strong>No contacts found</strong></div>
+{% endif %}

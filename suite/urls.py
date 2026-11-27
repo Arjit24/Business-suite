@@ -1,0 +1,23 @@
+from django.contrib import admin
+from django.contrib.auth.views import LogoutView
+from django.urls import path
+
+from core import views as core_views
+from core.modules import module_urlpatterns
+from suite import views
+
+urlpatterns = [
+    path("", core_views.home, name="home"),
+    path("accounts/login/", core_views.LoginView.as_view(), name="login"),
+    path("accounts/logout/", LogoutView.as_view(), name="logout"),
+    path("setup/", core_views.setup_wizard, name="setup"),
+    path("settings/business/", core_views.business_profile, name="business_profile"),
+    path("settings/modules/", core_views.module_settings, name="module_settings"),
+    path("settings/audit/", core_views.audit_log, name="audit_log"),
+    path("settings/backup/", core_views.backup_page, name="backup"),
+    path("settings/backup/files/<str:name>", core_views.backup_file, name="backup_file"),
+    path("media/<path:path>", core_views.media, name="media"),
+    path("healthz", views.healthz, name="healthz"),
+    path("admin/", admin.site.urls),
+    *module_urlpatterns(),  # /<module key>/…, e.g. /crm/
+]

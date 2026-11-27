@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{% if stage %}Edit {{ stage }}{% else %}Add stage{% endif %}{% endblock %}
+{% block content %}
+<article class="narrow">
+  <h1>{% if stage %}Edit {{ stage }}{% else %}Add stage{% endif %}</h1>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.as_div }}
+    <div class="actions"><button type="submit">Save</button><a href="{% url 'crm:stages' %}">Cancel</a></div>
+  </form>
+</article>
+{% endblock %}

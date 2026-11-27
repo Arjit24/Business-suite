@@ -1,6 +1,6 @@
 # Phase 0 task list: foundation
 
-Status: **proposed, waiting for approval.** Source: `docs/BUSINESS_SUITE_PLAN.md` §8 (Phase 0) and §6 (security must-haves).
+Status: **approved 2026-11-22** with every recommendation below (D1–D6). D7 settled 2026-11-26: private repo `Arjit24/Business-suite` (working name; to be renamed). **All 15 steps are built** and pass locally on SQLite and Postgres 16; CI is green on PR #1, so Phase 0 is done. Source: `docs/BUSINESS_SUITE_PLAN.md` §8 (Phase 0) and §6 (security must-haves).
 
 **Phase 0 is done when:** a fresh clone runs with one command, you can create a business and an admin, add contacts, and switch a stub module on and off, every action shows up in the audit log, and the tests pass in CI on SQLite and Postgres.
 
@@ -26,7 +26,7 @@ Rules for every step:
 ### 2. Data folder, secrets and database config
 - `suite/paths.py` uses `platformdirs` to find the data folder. `SUITE_DATA_DIR` overrides it. Data is never stored inside the install folder.
 - The `SECRET_KEY` comes from the environment or from `<data>/secret_key`, generated on first run with `0600` permissions. `DEBUG` is off unless explicitly turned on.
-- The SQLite database lives at `<data>/db.sqlite3`. Server settings read `DATABASE_URL` for Postgres.
+- The SQLite database lives at `<data>/db.sqlite3`. Server settings read `DATABASE_URL` for Postgres, and fall back to SQLite in the data folder when it isn't set.
 - The desktop settings allow `127.0.0.1` and `localhost` only.
 - **Tests:** the key is created once and reused, the file permissions are correct, the env override wins, `DEBUG` defaults to off, and `DATABASE_URL` is parsed.
 
@@ -38,17 +38,17 @@ Rules for every step:
 
 ### 4. Roles and permissions
 - Owner, Manager and Staff are Django groups, created by a data migration.
-- `core.roles`: `has_role(user, role)`, a `role_required` decorator and a mixin. Per-module permissions come from the manifests in step 8.
+- `core.roles`: `has_role(user, role)`, a `role_required` decorator and a mixin. Roles are ranked (Owner > Manager > Staff), each user has at most one, and superusers count as Owners. Per-module permissions come from the manifests in step 8.
 - **Tests:** the migration creates the groups, and the role checks allow or block the right users.
 
 ### 5. Login-required middleware, login and logout
-- Middleware that redirects anonymous users to the login page unless the URL name is on `PUBLIC_URLS`. The list starts with: login, logout, the setup wizard and `healthz`. Static files are also served without login.
+- Django 5.2's built-in `LoginRequiredMiddleware`: views opt out with `@login_not_required`, and a system check (`core.E002`) fails unless every opted-out URL is also on `settings.PUBLIC_URL_NAMES` (now `login`, `healthz`, `admin:login`; the setup wizard joins in step 11). Logout requires login and POST. Static files are served without login.
 - Login and logout views with plain templates (styled in step 10). Session timeout after inactivity, which can be configured.
 - **Tests:** every URL pattern not on the allow-list redirects anonymous users (one test walks the URL resolver), allow-listed URLs load, and sessions expire.
-- *Depends on decision D4:* lockout after repeated failed logins (`django-axes`).
+- Lockout (D4): `django-axes`, 5 failures per username + address, 15-minute cool-off, usernames counted case-insensitively. Unlock with `python manage.py axes_reset`.
 
 ### 6. Audit log
-- `core.AuditEntry`: who, when, action (create/update/delete/login/logout/login_failed), object type, object id, an object label, the changed fields as JSON, and the IP address.
+- `core.AuditEntry`: who (user ID + username snapshot, not a foreign key, so deleting a user never rewrites history), when, action (create/update/delete/login/logout/login_failed), object type, object id, an object label, the changed fields as JSON, and the IP address. Passwords are logged only as `***`; role changes are logged by `assign_role`.
 - Append-only: saving an existing entry or deleting one raises an error, and the admin view is read-only.
 - How entries get written: models opt in with an `Audited` mixin. `post_save`/`post_delete` signals record the changes, and middleware sets the current user in a `contextvar`. Login signals record auth events.
 - **Tests:** create, update and delete each produce one entry with the right changes; editing or deleting an entry fails; the actor is recorded inside a request and is `None` outside one (for example in management commands).
@@ -111,7 +111,7 @@ Rules for every step:
 | D4 | **Lockout after failed logins in Phase 0?** | **Yes**, via `django-axes`, inside step 5 | It's on the plan's "before any pilot user" list and costs little to add now. |
 | D5 | **Contributor sign-off** | **DCO** (`Signed-off-by` on each commit) | It's light for contributors. If Orvin might become a paid product built on the suite (plan §11.1), you would also need a CLA or to keep copyright of the code. Decide that before outside contributions arrive. |
 | D6 | **Dependency scanning in CI now** | **Yes**, add `pip-audit` to CI in step 1 | It's one job, and catching vulnerable packages early is cheaper. |
-| D7 | **GitHub repository** | Create it before step 1 is pushed | CI can only run once the code is on GitHub. Tell me the repo name, or say you'll keep it local for now. |
+| D7 | **GitHub repository** | Create it before step 1 is pushed | **Decided:** private repo `Arjit24/Business-suite` for now; a better name comes later. |
 
 ## Choices I'm making unless you object
 - Postgres config comes from `DATABASE_URL` (`dj-database-url`). CI tests Postgres 16.

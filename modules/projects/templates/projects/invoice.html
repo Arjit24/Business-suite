@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}Invoice time on {{ project.name }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="{{ project.get_absolute_url }}">{{ project.name }}</a></li><li>Invoice time</li></ul></nav>
+<div class="page-head"><hgroup><h1>Invoice time</h1><p>The billable hours not invoiced yet go on a draft invoice for {{ project.contact.name|default:"the customer" }}. You can change it before you issue it.</p></hgroup></div>
+{% if problem %}
+  <div class="flash flash-warning">{% icon "triangle-alert" %}<span>{{ problem }}{% if perms.projects.manage_projects %} <a href="{% url 'projects:project_edit' project.pk %}">Edit the project</a>{% endif %}</span></div>
+{% elif not entries %}
+  <div class="empty">{% icon "circle-check" %}<strong>Nothing to invoice</strong><p>Every billable hour on this project is on an invoice already.</p></div>
+{% else %}
+<article>
+  <header><h3>{% icon "receipt" %} Invoice lines</h3></header>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Line</th><th class="num">Hours</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead>
+    <tbody>{% for line in lines %}<tr><td>{{ line.description }}</td><td class="num">{{ line.quantity|qty }}</td><td class="num">{% money line.unit_price %}</td><td class="num">{% money line.amount %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <dl class="totals"><dt class="grand">Before tax</dt><dd class="grand">{% money total %}</dd></dl>
+</article>
+<details><summary>The {{ entries|length }} time entr{{ entries|length|pluralize:"y,ies" }} included</summary>
+  <div class="table-wrap"><table><thead><tr><th>Date</th><th>Who</th><th>Task</th><th>Note</th><th class="num">Hours</th></tr></thead><tbody>
+  {% for e in entries %}<tr><td>{{ e.date|date:"Y-m-d" }}</td><td>{{ e.user.get_username }}</td><td>{{ e.task.title|default:"" }}</td><td>{{ e.note }}</td><td class="num">{{ e.hours|qty }}</td></tr>{% endfor %}
+  </tbody></table></div>
+</details>
+<form method="post">{% csrf_token %}<div class="actions"><button type="submit">{% icon "receipt" %}Make the draft invoice</button><a role="button" class="secondary" href="{{ project.get_absolute_url }}">Cancel</a></div></form>
+{% endif %}
+{% endblock %}

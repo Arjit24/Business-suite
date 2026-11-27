@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{% if product %}Edit {{ product.sku }}{% else %}Add product{% endif %}{% endblock %}
+{% block content %}
+<article class="narrow wide">
+<h1>{% if product %}Edit {{ product.sku }}{% else %}Add product{% endif %}</h1>
+<form method="post" enctype="multipart/form-data" novalidate>
+  {% csrf_token %}
+  {{ form.as_div }}
+  <datalist id="categories">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist>
+  <div class="actions">
+    <button type="submit">Save</button>
+    <a href="{% if product %}{{ product.get_absolute_url }}{% else %}{% url 'inventory:index' %}{% endif %}">Cancel</a>
+  </div>
+</form>
+</article>
+{% endblock %}
