@@ -24,7 +24,7 @@
     <nav class="sidebar-scroll" aria-label="Modules">
       <a class="nav-item" href="{% url 'home' %}"{% if request.resolver_match.url_name == "home" %} aria-current="page"{% endif %}>{% icon "layout-dashboard" %}<span>Dashboard</span></a>
       {% if module_menu %}<p class="sidebar-label">Modules</p>{% endif %}
-      {% for group in module_menu %}
+      {% for group in module_menu %}{% if group.kind != "plugin" %}
         {% if group.children %}
         <details class="nav-group{% if group.active %} is-active{% endif %}"{% if group.active %} open{% endif %}>
           <summary class="nav-item">{% icon group.icon %}<span>{{ group.label }}</span>{% icon "chevron-down" "icon-sm caret" %}</summary>
@@ -37,7 +37,7 @@
         {% else %}
         <a class="nav-item" href="{{ group.url }}"{% if group.active %} aria-current="page"{% endif %}>{% icon group.icon %}<span>{{ group.label }}</span></a>
         {% endif %}
-      {% endfor %}
+      {% endif %}{% endfor %}
       {% if is_manager %}
         <p class="sidebar-label">Settings</p>
         {% with name=request.resolver_match.url_name %}
@@ -49,6 +49,9 @@
         <a class="nav-item" href="{% url 'audit_log' %}"{% if name == "audit_log" %} aria-current="page"{% endif %}>{% icon "scroll-text" %}<span>Audit log</span></a>
         {% endwith %}
       {% endif %}
+      {% for group in module_menu %}{% if group.kind == "plugin" %}
+        <a class="nav-item" href="{{ group.url }}"{% if group.active %} aria-current="page"{% endif %}>{% icon group.icon %}<span>{{ group.label }}</span></a>
+      {% endif %}{% endfor %}
     </nav>
     <div class="sidebar-foot">Business Suite {{ suite_version }}</div>
   </aside>

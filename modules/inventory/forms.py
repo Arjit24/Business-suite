@@ -2,13 +2,16 @@ from decimal import Decimal
 
 from django import forms
 
+from core.hooks import ExtraFieldsMixin
 from modules.inventory import services
 from modules.inventory.models import Product, StockLocation
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
 
-class ProductForm(forms.ModelForm):
+class ProductForm(ExtraFieldsMixin, forms.ModelForm):
+    extra_fields_key = "inventory.product"
+
     class Meta:
         model = Product
         fields = [

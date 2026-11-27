@@ -12,7 +12,7 @@ it is *on* for this business is stored in `core.ModuleState` (off by default).
 - Manifest permissions become Django permissions (`"<app_label>.<codename>"`)
   after every `migrate`, attached to a per-module content type. A new
   permission is granted to the role groups from its `default_role` up.
-- The system check `core.E010`–`E015` flags bad manifests.
+- The system check `core.E010`–`E016` flags bad manifests (E016: kind and hooks).
 """
 
 import importlib
@@ -26,6 +26,7 @@ from django.apps import AppConfig, apps
 from django.db import transaction
 from django.http import Http404
 from django.urls import include, path
+from django.utils.module_loading import import_string
 
 from core.roles import Role
 
@@ -72,6 +73,12 @@ class ModuleManifest:
     dashboard_widget: str = ""  # template name, rendered on the dashboard (step 10)
     dashboard_stats: str = ""  # template with .stat tiles for the row at the top of the dashboard
     quick_actions: tuple[MenuItem, ...] = ()  # "New invoice" and the like, on the dashboard
+    # "module" (a part of the suite) or "plugin" (an add-on in plugins/, e.g. a
+    # country's tax rules). Both switch on and off the same way.
+    kind: str = "module"
+    # Extension points this app answers: {hook name: "dotted.path.to.function"}.
+    # Hook names and what they're called with are in core.hooks.HOOKS.
+    hooks: dict = field(default_factory=dict, hash=False)
 
 
 @dataclass(frozen=True)
@@ -298,6 +305,20 @@ def manifest_errors(found: list[Discovered]):
                     )
                 )
 
+    from core.hooks import HOOKS
+
+    for m in valid:
+        if m.kind not in ("module", "plugin"):
+            errors.append(("core.E016", f"Module '{m.key}' has unknown kind '{m.kind}'."))
+        for name, target in m.hooks.items():
+            if name not in HOOKS:
+                errors.append(("core.E016", f"Module '{m.key}' answers unknown hook '{name}'."))
+                continue
+            try:
+                import_string(target)
+            except ImportError as error:
+                errors.append(("core.E016", f"Module '{m.key}' hook '{name}': {error}"))
+
     for cycle in _cycles(seen):
         errors.append(
             ("core.E014", f"Modules depend on each other in a loop: {' → '.join(cycle)}.")
@@ -388,6 +409,7 @@ def menu_for(user) -> list[dict]:
                     "url": top,
                     "icon": item.icon or "layers",
                     "key": manifest.key,
+                    "kind": manifest.kind,
                     "children": children,
                 }
             )

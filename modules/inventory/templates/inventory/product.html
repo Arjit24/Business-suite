@@ -48,6 +48,7 @@
   <div>
     {% if product.image %}<article><img src="{{ product.image.url }}" alt="{{ product.name }}" class="product-image"></article>{% endif %}
     {% if product.description %}<article><header><h3>Description</h3></header><p>{{ product.description|linebreaksbr }}</p></article>{% endif %}
+    {% extra_rows "inventory.product" product as rows %}{% if rows %}<article><header><h3>More</h3></header><dl>{% for label, value in rows %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl></article>{% endif %}
     {% if perms.inventory.manage_inventory and not has_history %}
       <p><a href="{% url 'inventory:product_delete' product.pk %}" class="muted">{% icon "trash-2" "icon-sm" %} Delete this product</a></p>
     {% endif %}

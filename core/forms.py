@@ -1,10 +1,12 @@
 from django import forms
 
+from core.hooks import ExtraFieldsMixin
 from core.models import BusinessProfile
 from core.validators import timezone_names
 
 
-class BusinessProfileForm(forms.ModelForm):
+class BusinessProfileForm(ExtraFieldsMixin, forms.ModelForm):
+    extra_fields_key = "core.businessprofile"
     timezone = forms.ChoiceField(choices=())
 
     class Meta:

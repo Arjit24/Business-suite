@@ -21,6 +21,7 @@ PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 # Most tests start from an empty database; the setup redirect would send every
 # request to /setup/. core/tests/test_setup.py and the acceptance test turn it on.
 SUITE_REQUIRE_SETUP = False
+SUITE_HOOKS_RAISE = True  # a failing plugin hook fails the test instead of being skipped
 
 # Uploads go to a throwaway folder.
 MEDIA_ROOT = Path(tempfile.mkdtemp(prefix="suite-test-media-"))

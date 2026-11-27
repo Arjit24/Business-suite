@@ -31,6 +31,7 @@
         {% if document.source %}<dt>Made from</dt><dd><a href="{{ document.source.get_absolute_url }}">{{ document.source }}</a></dd>{% endif %}
         {% for d in derived %}<dt>Led to</dt><dd><a href="{{ d.get_absolute_url }}">{{ d }}</a> {% doc_status d %}</dd>{% endfor %}
         <dt>Currency</dt><dd>{{ document.currency|default:"—" }}</dd>
+        {% extra_rows "orders.document" document as rows %}{% for label, value in rows %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
       </dl>
     </div>
   </div>

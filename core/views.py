@@ -158,7 +158,17 @@ def module_settings(request):
         }
         for m in modules.manifests()
     ]
-    return render(request, "core/module_settings.html", {"rows": rows})
+    sections = [("module", "Modules", "")]
+    if any(m.kind == "plugin" for m in modules.manifests()):
+        sections.append(
+            (
+                "plugin",
+                "Plugins",
+                "Add-ons for a country or a trade, such as local tax rules. "
+                "They change how the modules work, so switch on only the ones you need.",
+            )
+        )
+    return render(request, "core/module_settings.html", {"rows": rows, "sections": sections})
 
 
 AUDIT_PAGE_SIZE = 50
