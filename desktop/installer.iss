@@ -1,6 +1,6 @@
 ; Inno Setup script for the Windows installer, built by CI after PyInstaller:
 ;
-;   ISCC.exe /DAppVersion=0.1.0 desktop\installer.iss
+;   ISCC.exe /DAppVersion=0.2.0 desktop\installer.iss
 ;
 ; Installs for the current user only, so no administrator password is needed.
 ; Data lives in the data folder chosen on first start (by default
@@ -10,7 +10,7 @@
 #define AppName "Business Suite"
 #define AppFile "Business-Suite"
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #define AppVersion "0.2.0"
 #endif
 
 [Setup]
