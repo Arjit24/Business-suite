@@ -1,0 +1,11 @@
+{% load projects_tags suite_ui %}{% if perms.projects.view_projects %}{% projects_dashboard as pr %}
+<article class="widget">
+  <header><h3>My tasks</h3><a href="{% url 'projects:my_tasks' %}">See all</a></header>
+  {% if perms.projects.log_time %}{% with timer=pr.timer %}{% include "projects/_timer.html" %}{% endwith %}{% endif %}
+  {% if pr.my_tasks %}
+  <ul class="list-plain">
+    {% for t in pr.my_tasks %}<li><a href="{{ t.get_absolute_url }}">{{ t.title }}</a><span class="muted"{% if t.is_overdue %} style="color:var(--red)"{% endif %}>{{ t.project.name }}{% if t.due_date %} · {{ t.due_date|date:"j M" }}{% endif %}</span></li>{% endfor %}
+  </ul>
+  {% else %}<p class="muted">Nothing assigned to you.</p>{% endif %}
+</article>
+{% endif %}

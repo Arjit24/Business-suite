@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="{{ back_url }}">Back</a></li><li>{{ title }}</li></ul></nav>
+<h1>{{ title }}</h1>
+{% if intro %}<p>{{ intro }}</p>{% endif %}
+{% if result and result.ok %}
+  <article role="status" class="flash flash-success">
+    Imported: {{ result.created }} added, {{ result.updated }} updated{% if result.skipped %}, {{ result.skipped }} unchanged{% endif %}.
+  </article>
+  <p><a href="{{ back_url }}">Done</a></p>
+{% elif result %}
+  <article role="alert" class="flash flash-error">Nothing was imported. Fix these rows and upload the file again:</article>
+  <table class="striped"><thead><tr><th>Row</th><th>Problem</th></tr></thead><tbody>
+  {% for row, message in result.errors|slice:":100" %}<tr><td>{{ row }}</td><td>{{ message }}</td></tr>{% endfor %}
+  </tbody></table>
+  {% if result.errors|length > 100 %}<p class="muted">… and {{ result.errors|length|add:"-100" }} more.</p>{% endif %}
+{% endif %}
+{% if problem %}<article role="alert" class="flash flash-error">{{ problem }}</article>{% endif %}
+<form method="post" enctype="multipart/form-data">
+  {% csrf_token %}
+  <label>CSV or Excel file (.csv, .xlsx; up to 5 MB)<input type="file" name="file" accept=".csv,.xlsx,text/csv" required></label>
+  <div class="actions"><button type="submit">Import</button><a href="?template=1">Download a template</a></div>
+</form>
+<h2>Columns</h2>
+<p class="muted">The first row must hold the column names. Order doesn't matter and other columns are ignored. Every row is checked first: if any has a problem, nothing is imported.</p>
+<table><thead><tr><th>Column</th><th>Required</th><th>Notes</th></tr></thead><tbody>
+{% for c in columns %}<tr><td><code>{{ c.name }}</code></td><td>{% if c.required %}Yes{% endif %}</td><td>{{ c.help }}{% if c.example %} <span class="muted">e.g. {{ c.example }}</span>{% endif %}</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

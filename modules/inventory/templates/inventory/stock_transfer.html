@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Move {{ product.sku }}{% endblock %}
+{% block content %}
+<article class="narrow wide">
+  <h1>Move stock</h1>
+  <p>{{ product }} · {{ product.unit }}</p>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {{ form.as_div }}
+    <div class="actions"><button type="submit">Move</button><a href="{{ product.get_absolute_url }}">Cancel</a></div>
+  </form>
+</article>
+{% endblock %}

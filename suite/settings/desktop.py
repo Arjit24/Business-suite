@@ -9,6 +9,8 @@ from .base import env_bool
 DATA_DIR = data_dir()
 
 SECRET_KEY = load_or_create_secret_key(DATA_DIR)
+MEDIA_ROOT = DATA_DIR / "media"
+SUITE_BACKUP_DIR = DATA_DIR / "backups"
 DEBUG = env_bool("SUITE_DEBUG", default=False)
 
 # The desktop app is only ever reached from this computer.
@@ -20,3 +22,6 @@ DATABASES = {
         "NAME": DATA_DIR / "db.sqlite3",
     }
 }
+
+# Static files are served from the source folders (whitenoise finders); no collectstatic.
+STATIC_ROOT = None

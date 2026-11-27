@@ -32,7 +32,7 @@ def asset_files():
 
 def test_asset_files_found():
     names = {p.name for p in asset_files()}
-    assert {"base.html", "htmx.min.js", "pico.min.css", "suite.css"} <= names
+    assert {"base.html", "htmx.min.js", "suite.css", "suite.js"} <= names
 
 
 @pytest.mark.parametrize("path", list(asset_files()), ids=lambda p: str(p.relative_to(BASE_DIR)))
@@ -66,8 +66,8 @@ def test_vendored_files_match_recorded_checksums():
     import hashlib
 
     readme = (BASE_DIR / "static/vendor/README.md").read_text()
-    rows = re.findall(r"`(\w+/[\w.]+\.(?:js|css))`.*`([0-9a-f]{64})`", readme)
-    assert len(rows) == 2
+    rows = re.findall(r"`(\w+/[\w.-]+\.(?:js|css|svg|woff2))`.*`([0-9a-f]{64})`", readme)
+    assert len(rows) == 6
     for name, digest in rows:
         data = (BASE_DIR / "static/vendor" / name).read_bytes()
         assert hashlib.sha256(data).hexdigest() == digest, name

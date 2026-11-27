@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Taxes and numbering{% endblock %}
+{% block content %}
+{% load suite_ui %}<h1>Taxes and numbering</h1>
+<nav class="tabs" aria-label="Order settings"><a href="{% url 'orders:tax_rates' %}"{% if request.resolver_match.url_name == "tax_rates" %} aria-current="page"{% endif %}>Tax rates</a><a href="{% url 'orders:numbering' %}"{% if request.resolver_match.url_name == "numbering" %} aria-current="page"{% endif %}>Numbering</a></nav>
+<div class="page-head">
+  <p class="muted" style="margin:0">Ticked taxes are added to the subtotal of a document. Each document keeps the rates it was made with.</p>
+  <a role="button" href="{% url 'orders:tax_rate_create' %}">{% icon "plus" %}Add tax rate</a>
+</div>
+{% if rates %}
+<div class="table-wrap"><table><thead><tr><th>Name</th><th class="num">Rate</th><th>On new documents</th><th>Status</th><th></th></tr></thead><tbody>
+{% for r in rates %}
+  <tr><td>{{ r.name }}</td><td class="num">{{ r.rate.normalize }}%</td><td>{% if r.is_default %}{% badge "Default" "green" %}{% endif %}</td><td>{% if r.is_active %}{% badge "Active" "blue" %}{% else %}{% badge "Inactive" "grey" %}{% endif %}</td><td><a href="{% url 'orders:tax_rate_edit' r.pk %}">Edit</a></td></tr>
+{% endfor %}
+</tbody></table></div>
+{% else %}<div class="empty">{% icon "percent" %}<strong>No tax rates yet</strong><p>Add the taxes you charge, with their rates.</p></div>{% endif %}
+{% endblock %}

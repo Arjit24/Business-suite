@@ -1,0 +1,24 @@
+{% load suite_ui %}{% if page.object_list %}
+<div class="table-wrap"><table>
+  <thead><tr><th>SKU</th><th>Product</th><th>Category</th><th class="num">On hand</th><th>Unit</th><th class="num">Price</th><th></th></tr></thead>
+  <tbody>
+  {% for p in page.object_list %}
+    <tr>
+      <td><a href="{{ p.get_absolute_url }}" class="mono">{{ p.sku }}</a></td>
+      <td>{% if p.image %}<img src="{{ p.image.url }}" alt="" class="thumb"> {% endif %}{{ p.name }}{% if not p.is_active %} {% badge "Inactive" "grey" %}{% endif %}</td>
+      <td class="muted">{{ p.category }}</td>
+      <td class="num">{% if p.track_stock %}{% if p.reorder_level and p.on_hand <= p.reorder_level %}{% badge "Low" %} {% endif %}<strong>{{ p.on_hand|qty }}</strong>{% else %}<span class="muted">not tracked</span>{% endif %}</td>
+      <td class="muted">{{ p.unit }}</td>
+      <td class="num">{% money p.sale_price %}</td>
+      <td class="num"><a href="{{ p.get_absolute_url }}" aria-label="Open {{ p.name }}">{% icon "chevron-right" %}</a></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% include "core/_pager.html" %}
+{% else %}
+<div class="empty">{% icon "package" %}<strong>No products found</strong>
+  {% if perms.inventory.manage_inventory %}<p>Add your first product, or bring in your list from a spreadsheet.</p>
+  <div class="actions"><a role="button" href="{% url 'inventory:product_create' %}">{% icon "plus" %}Add product</a><a role="button" class="secondary" href="{% url 'inventory:import_products' %}">{% icon "upload" %}Import</a></div>{% endif %}
+</div>
+{% endif %}

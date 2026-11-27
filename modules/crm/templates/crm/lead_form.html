@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Add lead{% endblock %}
+{% block content %}
+<article class="narrow wide">
+  <h1>Add lead</h1>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.as_div }}
+    <div class="actions"><button type="submit">Save</button><a href="{% url 'crm:leads' %}">Cancel</a></div>
+  </form>
+</article>
+{% endblock %}

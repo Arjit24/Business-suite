@@ -1,0 +1,32 @@
+{% load suite_ui %}<div class="board task-board">
+{% for column in columns %}
+  <section class="board-column{% if column.status == "done" %} won{% endif %}" aria-label="{{ column.label }}">
+    <header><strong>{{ column.label }} <span class="badge plain badge-grey">{{ column.tasks|length }}</span></strong>
+      {% if perms.projects.manage_tasks and column.status != "done" %}<a href="{% url 'projects:task_create' %}?status={{ column.status }}{% if project %}&amp;project={{ project.pk }}{% endif %}" aria-label="Add a task to {{ column.label }}">{% icon "plus" "icon-sm" %}</a>{% endif %}
+    </header>
+    {% for task in column.tasks %}
+      <article class="deal-card task-card priority-{{ task.priority }}">
+        <a href="{{ task.get_absolute_url }}">{{ task.title }}</a>
+        {% if not project %}<div class="deal-meta"><span>{% icon "folder-kanban" "icon-sm" %} {{ task.project.name }}</span></div>{% endif %}
+        <div class="deal-meta">
+          {% if task.assignee %}<span><span class="avatar" style="width:1.4rem;height:1.4rem;font-size:0.6rem">{{ task.assignee.get_username|initials }}</span> {{ task.assignee.get_short_name|default:task.assignee.get_username }}</span>{% else %}<span>Unassigned</span>{% endif %}
+          {% if task.due_date %}<span{% if task.is_overdue %} style="color:var(--red);font-weight:600"{% endif %}>{% icon "calendar" "icon-sm" %} {{ task.due_date|date:"j M" }}</span>{% endif %}
+        </div>
+        {% if task.priority == "high" %}<div class="deal-meta">{% badge "High priority" "red" %}</div>{% endif %}
+        {% if perms.projects.manage_tasks %}
+        <form method="post" action="{% url 'projects:task_move' task.pk %}" hx-post="{% url 'projects:task_move' task.pk %}" hx-target="#board" hx-trigger="change">
+          {% csrf_token %}
+          {% if project %}<input type="hidden" name="project" value="{{ project.pk }}">{% endif %}
+          {% if mine %}<input type="hidden" name="mine" value="1">{% endif %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <select name="status" aria-label="Move {{ task.title }} to">
+            {% for value, label in statuses %}<option value="{{ value }}"{% if value == task.status %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+          <noscript><button type="submit" class="secondary small">Move</button></noscript>
+        </form>
+        {% endif %}
+      </article>
+    {% empty %}<p class="muted" style="text-align:center;padding:1rem 0"><small>Nothing here</small></p>{% endfor %}
+  </section>
+{% endfor %}
+</div>

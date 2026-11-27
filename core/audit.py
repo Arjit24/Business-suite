@@ -16,6 +16,7 @@ from contextvars import ContextVar
 
 from django.contrib.auth.signals import user_logged_in, user_logged_out, user_login_failed
 from django.core.serializers.json import DjangoJSONEncoder
+from django.db.models.fields.files import FieldFile
 from django.db.models.signals import post_delete, post_save, pre_save
 from django.dispatch import receiver
 
@@ -97,8 +98,15 @@ def _audited_fields(instance):
     return [f for f in instance._meta.concrete_fields if not f.primary_key and f.name not in skip]
 
 
+def _value(field, instance):
+    value = field.value_from_object(instance)
+    if isinstance(value, FieldFile):  # files are logged by name
+        return value.name or ""
+    return value
+
+
 def _snapshot(instance):
-    return {f.name: f.value_from_object(instance) for f in _audited_fields(instance)}
+    return {f.name: _value(f, instance) for f in _audited_fields(instance)}
 
 
 def _diff(instance, old, new):

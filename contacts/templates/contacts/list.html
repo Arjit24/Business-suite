@@ -1,10 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Contacts{% endblock %}
-{% block content %}
-<h1>Contacts</h1>
-{% if perms.contacts.manage_contacts %}
-  <p class="actions"><a role="button" href="{% url 'contacts:create' %}">Add a person</a> <a role="button" class="secondary" href="{% url 'contacts:create' %}?kind=company">Add a company</a></p>
-{% endif %}
+{% block content %}{% load suite_ui %}
+<div class="page-head">
+  <hgroup><h1>Contacts</h1><p>People and companies you work with: customers, vendors and leads.</p></hgroup>
+  {% if perms.contacts.manage_contacts %}
+  <div class="actions"><a role="button" href="{% url 'contacts:create' %}">{% icon "user-plus" %}Add a person</a><a role="button" class="secondary" href="{% url 'contacts:create' %}?kind=company">{% icon "building-2" %}Add a company</a><a role="button" class="secondary" href="{% url 'contacts:import' %}">{% icon "upload" %}Import</a></div>
+  {% endif %}
+</div>
 {# A plain GET form; with HTMX the results update as you type. #}
 <form method="get" role="search"
       hx-get="{% url 'contacts:index' %}" hx-target="#results" hx-push-url="true"

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{% if rate %}Edit {{ rate.name }}{% else %}Add tax rate{% endif %}{% endblock %}
+{% block content %}
+<article class="narrow">
+  <h1>{% if rate %}Edit {{ rate.name }}{% else %}Add tax rate{% endif %}</h1>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.as_div }}
+    <div class="actions"><button type="submit">Save</button><a href="{% url 'orders:tax_rates' %}">Cancel</a></div>
+  </form>
+</article>
+{% endblock %}

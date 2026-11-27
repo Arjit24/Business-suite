@@ -30,7 +30,7 @@ def test_menu_shows_only_enabled_modules():
 def test_menu_hides_modules_without_permission():
     enable("contacts")
     enable("orders")
-    assert labels(user_with(Role.STAFF)) == ["Contacts", "Orders"]
+    assert labels(user_with(Role.STAFF)) == ["Contacts", "Sales", "Purchases"]
     assert labels(user_with(None, "nobody")) == []
 
 
@@ -56,10 +56,10 @@ def test_page_shows_business_name_menu_and_messages(client):
     enable("contacts")
     client.force_login(user_with(Role.STAFF))
     body = client.get("/contacts/").content.decode()
-    assert "<strong>Asha Tea</strong>" in body
-    assert 'href="/contacts/" aria-current="page"' in body
+    assert "<span>Asha Tea</span>" in body
+    assert '<a href="/contacts/" aria-current="page">All contacts</a>' in body
     assert "/static/vendor/htmx/htmx.min.js" in body
-    assert "/static/vendor/pico/pico.min.css" in body
+    assert "/static/vendor/lucide/sprite.svg#" in body
     assert "Business profile" not in body  # Owners only
 
 
@@ -76,5 +76,5 @@ def test_rendering_a_page_does_not_create_the_profile(client):
 
 def test_login_page_uses_the_layout_without_a_menu(client):
     body = client.get("/accounts/login/").content.decode()
-    assert "pico.min.css" in body
-    assert 'class="module-menu"' not in body
+    assert "suite.css" in body
+    assert 'class="sidebar"' not in body

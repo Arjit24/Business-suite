@@ -1,61 +1,92 @@
-{% load static %}<!doctype html>
+{% load static suite_ui %}<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#12141C">
   <title>{% block title %}{{ business_name }}{% endblock %} · Business Suite</title>
-  <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="{% static 'vendor/pico/pico.min.css' %}">
-  <link rel="stylesheet" href="{% static 'suite/suite.css' %}">
+  <link rel="icon" href="{% static 'suite/icon-32.png' %}" sizes="32x32">
+  <link rel="apple-touch-icon" href="{% static 'suite/icon-180.png' %}">
+  <link rel="preload" href="{% static 'vendor/fonts/ibm-plex-sans-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{% static 'suite/suite.css' %}?v={{ asset_version }}">
   <script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>
+  <script src="{% static 'suite/suite.js' %}?v={{ asset_version }}" defer></script>
 </head>
 <body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
-  <header class="container">
-    <nav>
-      <ul>
-        <li><a href="{% url 'home' %}" class="brand"><strong>{{ business_name }}</strong></a></li>
-      </ul>
-      {% if user.is_authenticated %}
-      <ul class="module-menu">
-        {% for item in module_menu %}
-          <li><a href="{{ item.url }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}</a></li>
-        {% endfor %}
-      </ul>
-      <ul>
-        <li>
-          <details class="dropdown">
-            <summary>{{ user.get_username }}</summary>
-            <ul dir="rtl">
-              {% if is_owner %}
-                <li><a href="{% url 'business_profile' %}">Business profile</a></li>
-                <li><a href="{% url 'module_settings' %}">Modules</a></li>
-              {% endif %}
-              {% if is_manager %}
-                <li><a href="{% url 'audit_log' %}">Audit log</a></li>
-              {% endif %}
-              <li>
-                <form method="post" action="{% url 'logout' %}" class="inline">
-                  {% csrf_token %}
-                  <button type="submit" class="link">Sign out</button>
-                </form>
-              </li>
-            </ul>
-          </details>
-        </li>
-      </ul>
+{% block page %}
+{% if user.is_authenticated %}
+<div class="shell" data-shell>
+  <aside class="sidebar" id="sidebar" aria-label="Main menu">
+    <a href="{% url 'home' %}" class="sidebar-brand">
+      <img src="{% static 'suite/icon-180.png' %}" alt="" width="32" height="32">
+      <span>{{ business_name }}</span>
+    </a>
+    <nav class="sidebar-scroll" aria-label="Modules">
+      <a class="nav-item" href="{% url 'home' %}"{% if request.resolver_match.url_name == "home" %} aria-current="page"{% endif %}>{% icon "layout-dashboard" %}<span>Dashboard</span></a>
+      {% if module_menu %}<p class="sidebar-label">Modules</p>{% endif %}
+      {% for group in module_menu %}
+        {% if group.children %}
+        <details class="nav-group{% if group.active %} is-active{% endif %}"{% if group.active %} open{% endif %}>
+          <summary class="nav-item">{% icon group.icon %}<span>{{ group.label }}</span>{% icon "chevron-down" "icon-sm caret" %}</summary>
+          <ul class="nav-sub">
+            {% for child in group.children %}
+              <li><a href="{{ child.url }}"{% if child.active %} aria-current="page"{% endif %}>{{ child.label }}</a></li>
+            {% endfor %}
+          </ul>
+        </details>
+        {% else %}
+        <a class="nav-item" href="{{ group.url }}"{% if group.active %} aria-current="page"{% endif %}>{% icon group.icon %}<span>{{ group.label }}</span></a>
+        {% endif %}
+      {% endfor %}
+      {% if is_manager %}
+        <p class="sidebar-label">Settings</p>
+        {% with name=request.resolver_match.url_name %}
+        {% if is_owner %}
+          <a class="nav-item" href="{% url 'business_profile' %}"{% if name == "business_profile" %} aria-current="page"{% endif %}>{% icon "building-2" %}<span>Business profile</span></a>
+          <a class="nav-item" href="{% url 'module_settings' %}"{% if name == "module_settings" %} aria-current="page"{% endif %}>{% icon "layers" %}<span>Modules</span></a>
+          <a class="nav-item" href="{% url 'backup' %}"{% if name == "backup" %} aria-current="page"{% endif %}>{% icon "archive" %}<span>Backup and export</span></a>
+        {% endif %}
+        <a class="nav-item" href="{% url 'audit_log' %}"{% if name == "audit_log" %} aria-current="page"{% endif %}>{% icon "scroll-text" %}<span>Audit log</span></a>
+        {% endwith %}
       {% endif %}
     </nav>
-  </header>
-  <main class="container">
-    {% if messages %}
-      <div class="flash-list">
-        {% for message in messages %}
-          <article role="status" class="flash flash-{{ message.tags }}">{{ message }}</article>
-        {% endfor %}
-      </div>
+    <div class="sidebar-foot">Business Suite {{ suite_version }}</div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button type="button" class="menu-toggle" data-menu-toggle aria-controls="sidebar" aria-expanded="false" aria-label="Open the menu">{% icon "menu" %}</button>
+      <span class="topbar-title">{% block topbar %}{% endblock %}</span>
+      <span class="topbar-spacer"></span>
+      <details class="user-menu">
+        <summary aria-label="Your account"><span class="avatar">{{ user_initials }}</span><span class="user-name">{{ user.get_short_name|default:user.get_username }}</span>{% icon "chevron-down" "icon-sm" %}</summary>
+        <ul class="menu-panel">
+          <li class="menu-head"><strong>{{ user.get_full_name|default:user.get_username }}</strong><small>{{ user.get_username }}{% if is_owner %} · Owner{% elif is_manager %} · Manager{% endif %}</small></li>
+          {% if is_owner %}
+            <li><a href="{% url 'business_profile' %}">{% icon "building-2" %}Business profile</a></li>
+            <li><a href="{% url 'module_settings' %}">{% icon "layers" %}Modules</a></li>
+            <li><a href="{% url 'backup' %}">{% icon "archive" %}Backup and export</a></li>
+          {% endif %}
+          {% if is_manager %}<li><a href="{% url 'audit_log' %}">{% icon "scroll-text" %}Audit log</a></li>{% endif %}
+          <li><hr></li>
+          <li>
+            <form method="post" action="{% url 'logout' %}" class="inline">
+              {% csrf_token %}
+              <button type="submit" class="link">{% icon "log-out" %}Sign out</button>
+            </form>
+          </li>
+        </ul>
+      </details>
+    </header>
     {% endif %}
-    {% block content %}{% endblock %}
-  </main>
+    <main class="content{% if not user.is_authenticated %} container{% endif %}" id="main">
+      {% include "core/_messages.html" %}
+      {% block content %}{% endblock %}
+    </main>
+{% if user.is_authenticated %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}
 </body>
 </html>

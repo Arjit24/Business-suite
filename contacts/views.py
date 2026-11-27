@@ -1,12 +1,15 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
 from django.core.paginator import Paginator
+from django.db.models import ProtectedError
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
-from contacts import services
+from contacts import imports, services
 from contacts.forms import ContactForm
 from contacts.models import Contact
+from core.imports import import_page
 
 VIEW = "contacts.view_contacts"
 MANAGE = "contacts.manage_contacts"
@@ -74,11 +77,33 @@ def delete(request, pk):
     contact = get_object_or_404(Contact, pk=pk)
     if request.method == "POST":
         name = str(contact)
-        services.delete_contact(contact)
+        try:
+            services.delete_contact(contact)
+        except ProtectedError:
+            messages.error(
+                request,
+                f"{name} is used elsewhere (on documents or deals), so it can't be deleted.",
+            )
+            return redirect(contact)
         messages.success(request, f"Deleted {name}.")
         return redirect("contacts:index")
     return render(
         request,
         "contacts/confirm_delete.html",
         {"contact": contact, "people_count": contact.people.count()},
+    )
+
+
+@permission_required(MANAGE, raise_exception=True)
+@require_http_methods(["GET", "POST"])
+def import_contacts(request):
+    return import_page(
+        request,
+        title="Import contacts",
+        intro="Add people and companies, or update existing ones (matched by name and type). "
+        "Put companies before the people who work there.",
+        columns=imports.COLUMNS,
+        save_row=imports.save_contact,
+        what="contacts.contact",
+        back_url=reverse("contacts:index"),
     )

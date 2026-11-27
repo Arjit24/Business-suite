@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}Locations{% endblock %}
+{% block content %}
+<div class="page-head">
+  <hgroup><h1>Locations</h1><p>Places you keep stock. Sales and purchase receipts use the default location.</p></hgroup>
+  {% if perms.inventory.manage_inventory %}<a role="button" href="{% url 'inventory:location_create' %}">{% icon "plus" %}Add location</a>{% endif %}
+</div>
+<div class="table-wrap"><table>
+  <thead><tr><th>Name</th><th>Status</th>{% if perms.inventory.manage_inventory %}<th></th>{% endif %}</tr></thead>
+  <tbody>
+  {% for l in locations %}
+    <tr>
+      <td>{% icon "warehouse" "icon-sm" %} {{ l.name }}</td>
+      <td>{% if l.is_default %}{% badge "Default" "green" %}{% elif not l.is_active %}{% badge "Inactive" "grey" %}{% else %}{% badge "Active" "blue" %}{% endif %}</td>
+      {% if perms.inventory.manage_inventory %}
+      <td><div class="actions" style="justify-content: flex-end; margin: 0">
+        <a href="{% url 'inventory:location_edit' l.pk %}">Edit</a>
+        {% if not l.is_default %}
+          <form method="post" action="{% url 'inventory:location_default' l.pk %}" class="inline">{% csrf_token %}<button type="submit" class="link">Make default</button></form>
+          <form method="post" action="{% url 'inventory:location_delete' l.pk %}" class="inline">{% csrf_token %}<button type="submit" class="link danger">Delete</button></form>
+        {% endif %}
+      </div></td>
+      {% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

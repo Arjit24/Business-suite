@@ -101,6 +101,10 @@ class AuditEntry(BaseModel):
         LOGIN = "login", "Signed in"
         LOGOUT = "logout", "Signed out"
         LOGIN_FAILED = "login_failed", "Sign-in failed"
+        IMPORT = "import", "Imported"
+        EXPORT = "export", "Exported"
+        BACKUP = "backup", "Backed up"
+        RESTORE = "restore", "Restored"
 
     actor_id = models.UUIDField(null=True, blank=True, db_index=True)
     actor_label = models.CharField(max_length=150, blank=True)

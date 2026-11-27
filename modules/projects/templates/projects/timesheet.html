@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}Timesheet{% endblock %}
+{% block content %}
+<div class="page-head">
+  <hgroup><h1>Timesheet</h1><p>Your hours for the week of {{ start|date:"j F Y" }}.</p></hgroup>
+  <div class="actions">
+    <a role="button" class="secondary" href="?week={{ previous|date:'Y-m-d' }}" aria-label="Previous week">{% icon "arrow-left" %}</a>
+    {% if start != this_week %}<a role="button" class="secondary" href="?">This week</a>{% endif %}
+    <a role="button" class="secondary" href="?week={{ next|date:'Y-m-d' }}" aria-label="Next week">{% icon "arrow-right" %}</a>
+    <a role="button" href="{% url 'projects:time_create' %}">{% icon "plus" %}Log time</a>
+  </div>
+</div>
+{% include "projects/_timer.html" %}
+<article>
+  <header><h3>{% icon "calendar" %} Week at a glance</h3><strong>{{ sheet.total|qty }} h</strong></header>
+  <div class="table-wrap"><table class="timesheet">
+    <thead><tr><th>Project</th>{% for day in sheet.days %}<th class="num">{{ day|date:"D j" }}</th>{% endfor %}<th class="num">Total</th></tr></thead>
+    <tbody>
+    {% for row in sheet.rows %}
+      <tr><td><a href="{{ row.project.get_absolute_url }}">{{ row.project.name }}</a></td>{% for h in row.hours %}<td class="num{% if not h %} muted{% endif %}">{% if h %}{{ h|qty }}{% else %}·{% endif %}</td>{% endfor %}<td class="num"><strong>{{ row.total|qty }}</strong></td></tr>
+    {% empty %}
+      <tr><td colspan="9" class="muted" style="text-align:center;padding:1.5rem">No time logged this week.</td></tr>
+    {% endfor %}
+    </tbody>
+    {% if sheet.rows %}<tfoot><tr><th>Total</th>{% for h in sheet.totals %}<td class="num">{{ h|qty }}</td>{% endfor %}<td class="num"><strong>{{ sheet.total|qty }}</strong></td></tr></tfoot>{% endif %}
+  </table></div>
+  {% if sheet.rows %}
+  <div class="columns-chart" role="img" aria-label="Hours per day" style="height:6rem;margin-top:1rem">
+    {% for h in sheet.totals %}<div class="col" title="{{ h|qty }} h"><span style="height: {{ h|percent_of:10 }}%"></span>{{ sheet.days|slice:forloop.counter|last|date:"D" }}</div>{% endfor %}
+  </div>
+  {% endif %}
+</article>
+<article>
+  <header><h3>{% icon "list" %} Entries</h3></header>
+  {% if sheet.entries %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Date</th><th>Project</th><th>Task</th><th>Note</th><th class="num">Hours</th><th></th><th></th></tr></thead>
+    <tbody>{% for e in sheet.entries %}
+      <tr><td class="muted">{{ e.date|date:"D j M" }}</td><td>{{ e.project.name }}</td><td>{{ e.task.title|default:"" }}</td><td>{{ e.note }}</td><td class="num">{{ e.hours|qty }}</td>
+        <td>{% if e.is_invoiced %}{% badge "Invoiced" "green" %}{% elif not e.billable %}{% badge "Not billable" "grey" %}{% endif %}</td>
+        <td class="num">{% if not e.is_invoiced %}<span class="actions inline-actions" style="margin:0"><a href="{% url 'projects:time_edit' e.pk %}">Edit</a><form method="post" action="{% url 'projects:time_delete' e.pk %}" class="inline">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" class="link danger">Delete</button></form></span>{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="muted">Nothing yet. Start the timer, or log time you've already spent.</p>{% endif %}
+</article>
+{% endblock %}

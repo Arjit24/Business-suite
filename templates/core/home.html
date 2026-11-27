@@ -1,16 +1,38 @@
 {% extends "base.html" %}
-{% block title %}Home{% endblock %}
+{% load suite_ui %}
+{% block title %}Dashboard{% endblock %}
 {% block content %}
-<h1>{{ business_name }}</h1>
-<p class="muted">Signed in as {{ user.get_username }}.</p>
-{% if module_menu %}
-  <div class="grid">
-    {% for item in module_menu %}
-      <article><a href="{{ item.url }}"><strong>{{ item.label }}</strong></a></article>
-    {% endfor %}
+<div class="welcome">
+  <div>
+    <h1>Good {% if hour < 12 %}morning{% elif hour < 18 %}afternoon{% else %}evening{% endif %}, {{ user.get_short_name|default:user.get_username }}</h1>
+    <p>Here's what's happening at {{ business_name }}.</p>
   </div>
-  {% for module in widgets %}{% include module.dashboard_widget %}{% endfor %}
+</div>
+
+{% if module_menu %}
+  {% if quick_actions %}
+  <div class="quick">
+    {% for action in quick_actions %}<a href="{{ action.url }}">{% icon action.icon %}{{ action.label }}</a>{% endfor %}
+  </div>
+  {% endif %}
+  {% if stats %}
+  <div class="stats">
+    {% for module in stats %}{% include module.dashboard_stats %}{% endfor %}
+  </div>
+  {% endif %}
+  <div class="widgets">
+    {% for module in widgets %}{% include module.dashboard_widget %}{% endfor %}
+  </div>
 {% else %}
-  <p>No modules are switched on for you yet.{% if is_owner %} <a href="{% url 'module_settings' %}">Switch them on in Modules.</a>{% endif %}</p>
+  <div class="empty">
+    {% icon "layers" %}
+    <strong>No modules are switched on for you yet.</strong>
+    {% if is_owner %}
+      <p>Pick the parts of the suite your business needs: Contacts, Inventory, Orders, CRM.</p>
+      <div class="actions"><a role="button" href="{% url 'module_settings' %}">{% icon "layers" %}Choose modules</a></div>
+    {% else %}
+      <p>Ask the Owner to switch modules on or give you access.</p>
+    {% endif %}
+  </div>
 {% endif %}
 {% endblock %}

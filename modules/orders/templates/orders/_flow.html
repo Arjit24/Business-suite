@@ -1,0 +1,13 @@
+{% load suite_ui %}<section class="flow" aria-label="Where this document is">
+  <ol class="flow-steps compact">
+    {% for step in lifecycle %}
+      {% if not forloop.first %}<li class="flow-arrow" aria-hidden="true">{% icon "arrow-right" %}</li>{% endif %}
+      <li style="display:contents">
+        {% if step.document and step.state != "current" %}<a class="flow-step is-{{ step.state }}" href="{{ step.document.get_absolute_url }}">{% else %}<span class="flow-step is-{{ step.state }}"{% if step.state == "current" %} aria-current="step"{% endif %}>{% endif %}
+          {% if step.state == "done" %}{% icon "circle-check" %}{% else %}{% icon step.icon %}{% endif %}
+          <span><strong>{{ step.label }}</strong><br><small>{% if step.document %}{{ step.document.number }}{% elif step.state == "skipped" %}Skipped{% elif step.state == "done" %}Done{% else %}Not yet{% endif %}</small></span>
+        {% if step.document and step.state != "current" %}</a>{% else %}</span>{% endif %}
+      </li>
+    {% endfor %}
+  </ol>
+</section>

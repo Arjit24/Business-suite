@@ -102,13 +102,18 @@ def test_switched_off_module_urls_are_404(signed_in):
         assert signed_in.get(f"/{key}/").status_code == 404, key
 
 
-def test_switched_on_module_urls_work(signed_in):
-    enable("inventory")
-    response = signed_in.get("/inventory/")
+def test_switched_on_module_urls_work(client):
+    user = User.objects.create_user("asha")
+    assign_role(user, Role.STAFF)
+    client.force_login(user)
+    signed_in = client
+    enable("contacts")
+    enable("projects")
+    response = signed_in.get("/projects/")
     assert response.status_code == 200
-    assert b"Inventory" in response.content
-    disable("inventory")
-    assert signed_in.get("/inventory/").status_code == 404
+    assert b"Projects" in response.content
+    disable("projects")
+    assert signed_in.get("/projects/").status_code == 404
 
 
 def test_module_urls_still_need_login(client):

@@ -1,0 +1,24 @@
+{% load suite_ui %}<p class="muted">{{ summary.count }} open deal{{ summary.count|pluralize }} worth <strong>{% money summary.total %}</strong>; weighted by chance of winning, {% money summary.weighted %}. Closed deals show for 30 days.</p>
+<div class="board">
+{% for column in columns %}
+  <section class="board-column{% if column.stage.outcome == "won" %} won{% elif column.stage.outcome == "lost" %} lost{% endif %}" aria-label="{{ column.stage.name }}">
+    <header><strong>{{ column.stage.name }} <span class="badge plain badge-grey">{{ column.deals|length }}</span></strong> <small>{% money column.total %}</small></header>
+    {% for deal in column.deals %}
+      <article class="deal-card">
+        <a href="{{ deal.get_absolute_url }}">{{ deal.title }}</a>
+        <div class="deal-meta"><span>{{ deal.contact.name }}</span><strong style="color:var(--ink)">{% money deal.value %}</strong></div>
+        {% if deal.owner or deal.expected_close %}<div class="deal-meta">{% if deal.owner %}<span><span class="avatar" style="width:1.4rem;height:1.4rem;font-size:0.6rem">{{ deal.owner.get_username|initials }}</span> {{ deal.owner.get_short_name|default:deal.owner.get_username }}</span>{% endif %}{% if deal.expected_close %}<span>{% icon "calendar" "icon-sm" %} {{ deal.expected_close|date:"j M" }}</span>{% endif %}</div>{% endif %}
+        {% if perms.crm.manage_crm %}
+        <form method="post" action="{% url 'crm:deal_move' deal.pk %}" hx-post="{% url 'crm:deal_move' deal.pk %}" hx-target="#board" hx-trigger="change">
+          {% csrf_token %}<input type="hidden" name="next" value="{% url 'crm:board' %}">
+          <select name="stage" aria-label="Move {{ deal.title }} to">
+            {% for s in stages %}<option value="{{ s.pk }}"{% if s.pk == deal.stage_id %} selected{% endif %}>{{ s.name }}</option>{% endfor %}
+          </select>
+          <noscript><button type="submit" class="secondary outline">Move</button></noscript>
+        </form>
+        {% endif %}
+      </article>
+    {% empty %}<p class="muted" style="text-align:center; padding:1rem 0"><small>No deals</small></p>{% endfor %}
+  </section>
+{% endfor %}
+</div>

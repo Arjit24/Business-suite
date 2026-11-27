@@ -44,9 +44,20 @@ class ModulePermission(NamedTuple):
 
 @dataclass(frozen=True)
 class MenuItem:
+    """A sidebar entry. A top-level item is a group with an icon; its
+    `children` are the pages listed under it when it is opened."""
+
     label: str
     url_name: str  # namespaced, e.g. "crm:index"
     permission: str = ""  # codename from the manifest's permissions, if any
+    icon: str = ""  # a name from static/vendor/lucide/sprite.svg
+    url_args: tuple = ()
+    children: tuple["MenuItem", ...] = ()
+
+    def all_items(self):
+        yield self
+        for child in self.children:
+            yield from child.all_items()
 
 
 @dataclass(frozen=True)
@@ -59,6 +70,8 @@ class ModuleManifest:
     menus: tuple[MenuItem, ...] = ()
     permissions: tuple[ModulePermission, ...] = ()
     dashboard_widget: str = ""  # template name, rendered on the dashboard (step 10)
+    dashboard_stats: str = ""  # template with .stat tiles for the row at the top of the dashboard
+    quick_actions: tuple[MenuItem, ...] = ()  # "New invoice" and the like, on the dashboard
 
 
 @dataclass(frozen=True)
@@ -275,7 +288,7 @@ def manifest_errors(found: list[Discovered]):
 
     for m in valid:
         codenames = {p.codename for p in m.permissions}
-        for item in m.menus:
+        for item in (i for menu in (*m.menus, *m.quick_actions) for i in menu.all_items()):
             if item.permission and item.permission not in codenames:
                 errors.append(
                     (
@@ -316,20 +329,66 @@ def _cycles(by_key: dict[str, ModuleManifest]) -> list[list[str]]:
 # --- navigation -------------------------------------------------------------
 
 
-def menu_for(user) -> list[dict]:
-    """Menu entries of enabled modules that `user` may see: [{"label", "url"}]."""
+def quick_actions_for(user) -> list[dict]:
+    """Shortcuts of enabled modules that `user` may use: [{"label", "url", "icon"}]."""
     from django.urls import NoReverseMatch, reverse
 
     if user is None or not user.is_authenticated:
         return []
-    items = []
+    found = []
     for manifest in enabled_manifests():
         label = app_label_for(manifest.key)
-        for item in manifest.menus:
+        for item in manifest.quick_actions:
             if item.permission and not user.has_perm(f"{label}.{item.permission}"):
                 continue
             try:
-                items.append({"label": item.label, "url": reverse(item.url_name)})
+                found.append(
+                    {
+                        "label": item.label,
+                        "url": reverse(item.url_name, args=item.url_args),
+                        "icon": item.icon or "plus",
+                    }
+                )
             except NoReverseMatch:
-                continue  # the check (core.E015) reports it
-    return items
+                continue
+    return found
+
+
+def menu_for(user) -> list[dict]:
+    """Sidebar groups of enabled modules that `user` may see:
+    [{"label", "url", "icon", "key", "children": [{"label", "url"}]}]."""
+    from django.urls import NoReverseMatch, reverse
+
+    if user is None or not user.is_authenticated:
+        return []
+
+    def allowed(item, label):
+        return not item.permission or user.has_perm(f"{label}.{item.permission}")
+
+    def url(item):
+        try:
+            return reverse(item.url_name, args=item.url_args)
+        except NoReverseMatch:
+            return None  # the check (core.E015) reports a bad permission; tests catch names
+
+    groups = []
+    for manifest in enabled_manifests():
+        label = app_label_for(manifest.key)
+        for item in manifest.menus:
+            if not allowed(item, label) or not (top := url(item)):
+                continue
+            children = [
+                {"label": child.label, "url": child_url}
+                for child in item.children
+                if allowed(child, label) and (child_url := url(child))
+            ]
+            groups.append(
+                {
+                    "label": item.label,
+                    "url": top,
+                    "icon": item.icon or "layers",
+                    "key": manifest.key,
+                    "children": children,
+                }
+            )
+    return groups

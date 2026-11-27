@@ -1,25 +1,74 @@
+from django.conf import settings
 from django.utils.functional import SimpleLazyObject
 
 from core.models import BusinessProfile
 from core.modules import menu_for
 from core.roles import Role, has_role
+from suite import __version__ as SUITE_VERSION
+
+
+def asset_version() -> str:
+    """Changes whenever the suite's own stylesheet changes, so browsers and the
+    desktop window fetch the new one after an update instead of a cached copy."""
+    try:
+        files = ("static/suite/suite.css", "static/suite/suite.js")
+        return str(max(int((settings.BASE_DIR / name).stat().st_mtime) for name in files))
+    except OSError:
+        return "0"
+
+
+def mark_active(groups, path):
+    """Mark the menu entry whose URL is the longest prefix of `path`, and its group."""
+    best, best_len = None, -1
+    for group in groups:
+        for entry in [*group["children"], group]:  # a page wins over its group on a tie
+            if path.startswith(entry["url"]) and len(entry["url"]) > best_len:
+                best, best_len = entry, len(entry["url"])
+    marked = []
+    for group in groups:
+        children = [{**c, "active": c is best} for c in group["children"]]
+        active = group is best or any(c["active"] for c in children)
+        marked.append({**group, "children": children, "active": active, "current": group is best})
+    return marked
 
 
 def suite(request):
     """Business name, module menu and settings links for templates/base.html."""
     user = getattr(request, "user", None)
 
+    def profile():
+        if not hasattr(request, "_suite_profile"):
+            request._suite_profile = BusinessProfile.objects.only("name", "currency").first()
+        return request._suite_profile  # never creates the row
+
     def business_name():
-        profile = BusinessProfile.objects.only("name").first()  # never creates the row
-        return profile.name if profile and profile.name else "Business Suite"
+        found = profile()
+        return found.name if found and found.name else "Business Suite"
+
+    def business_currency():
+        found = profile()
+        return found.currency if found else ""
 
     def menu():
-        path = getattr(request, "path", "")
-        return [{**item, "active": path.startswith(item["url"])} for item in menu_for(user)]
+        # A view can say which menu entry a page belongs to (an invoice's
+        # page sits under "Invoices") by setting request.menu_path.
+        path = getattr(request, "menu_path", None) or getattr(request, "path", "")
+        return mark_active(menu_for(user), path)
+
+    def initials():
+        if not user or not user.is_authenticated:
+            return ""
+        name = user.get_full_name() or user.get_username()
+        parts = name.split()
+        return ("".join(p[0] for p in parts[:2]) if len(parts) > 1 else name[:2]).upper()
 
     return {
         "business_name": SimpleLazyObject(business_name),
+        "user_initials": SimpleLazyObject(initials),
+        "business_currency": SimpleLazyObject(business_currency),
         "module_menu": SimpleLazyObject(menu),
         "is_owner": has_role(user, Role.OWNER) if user else False,
         "is_manager": has_role(user, Role.MANAGER) if user else False,
+        "asset_version": asset_version(),
+        "suite_version": SUITE_VERSION,
     }

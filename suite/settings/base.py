@@ -91,6 +91,7 @@ AXES_LOCKOUT_TEMPLATE = "registration/locked_out.html"
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",  # static files, before sign-in checks
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -149,6 +150,17 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
+# Serve straight from STATICFILES_DIRS, so the desktop app needs no collectstatic.
+WHITENOISE_USE_FINDERS = True
+
+# Uploaded files (product images). Desktop and server settings put them in the
+# data folder; they are served by core.views.media, which needs sign-in.
+MEDIA_URL = "media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
+# Backups (core.backup). Desktop and server settings put them in the data folder.
+SUITE_BACKUP_DIR = BASE_DIR / "backups"
+SUITE_BACKUP_KEEP = 7  # automatic backups kept
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
