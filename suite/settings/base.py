@@ -61,6 +61,7 @@ AUTH_USER_MODEL = "core.User"
 # @login_not_required AND listed here. The core.E002 system check enforces both.
 PUBLIC_URL_NAMES = [
     "login",
+    "two_factor",  # the code step of signing in (core.two_factor)
     "setup",  # first run only; answers 404 once setup is complete (core.setup)
     "healthz",
     "admin:login",  # Django marks it public; it shows the same sign-in form
@@ -101,6 +102,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "core.setup.SetupRequiredMiddleware",  # new install: everything goes to /setup/
     "django.contrib.auth.middleware.LoginRequiredMiddleware",
+    "core.two_factor.RequireTwoFactorMiddleware",  # when Owners require two-step sign-in
     "core.modules.ModuleGuardMiddleware",  # 404 for modules that are switched off
     "core.audit.AuditContextMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",

@@ -71,6 +71,7 @@
             <li><a href="{% url 'backup' %}">{% icon "archive" %}Backup and export</a></li>
           {% endif %}
           {% if is_manager %}<li><a href="{% url 'audit_log' %}">{% icon "scroll-text" %}Audit log</a></li>{% endif %}
+          <li><a href="{% url 'security' %}">{% icon "lock" %}Security</a></li>
           <li><hr></li>
           <li>
             <form method="post" action="{% url 'logout' %}" class="inline">

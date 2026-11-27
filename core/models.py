@@ -194,6 +194,11 @@ class BusinessProfile(Audited, AddressFields, BaseModel):
         validators=[validate_locale],
         help_text="Language and region for dates and numbers, like en-GB or pt-BR.",
     )
+    require_two_factor = models.BooleanField(
+        "require two-step sign-in",
+        default=False,
+        help_text="Everyone must set up an authenticator app before they can use the suite.",
+    )
 
     audit_exclude = frozenset({"singleton"})
 
@@ -229,3 +234,36 @@ class ModuleState(Audited, BaseModel):
 
     def __str__(self):
         return self.key
+
+
+class TwoFactor(Audited, BaseModel):
+    """Two-step sign-in for one person: the authenticator app's secret.
+    `confirmed_at` is empty until they've typed a code from the app."""
+
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="two_factor")
+    secret = models.CharField(max_length=64)  # base32, as authenticator apps expect
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    last_step = models.BigIntegerField(default=0)  # the last 30-second step used: no replays
+
+    audit_redact = frozenset({"secret"})
+    audit_exclude = frozenset({"last_step"})
+
+    def __str__(self):
+        return f"Two-step sign-in for {self.user}"
+
+    @property
+    def is_on(self) -> bool:
+        return self.confirmed_at is not None
+
+
+class BackupCode(Audited, BaseModel):
+    """A one-time code for when the phone is lost. Only its hash is stored."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="backup_codes")
+    code_hash = models.CharField(max_length=255)
+    used_at = models.DateTimeField(null=True, blank=True)
+
+    audit_redact = frozenset({"code_hash"})
+
+    def __str__(self):
+        return f"Backup code for {self.user}"

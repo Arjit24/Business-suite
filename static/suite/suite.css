@@ -501,6 +501,13 @@ table.totals th, table.totals td { padding: 0.35rem 0.5rem; border: 0; }
 .widget .timer-bar { box-shadow: none; }
 table.timesheet td, table.timesheet th { padding-inline: 0.6rem; }
 
+/* Security */
+.setup-2fa { display: flex; gap: 1.5rem; align-items: flex-start; flex-wrap: wrap; }
+.setup-2fa .qr svg { width: 12rem; height: 12rem; border: 1px solid var(--rule); border-radius: var(--radius-s); }
+.setup-2fa ol { flex: 1; min-width: 16rem; display: grid; gap: 0.75rem; margin: 0; }
+.backup-codes { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 0.5rem; }
+.backup-codes li { padding: 0.5rem 0.75rem; border: 1px dashed var(--rule-strong); border-radius: var(--radius-s); text-align: center; font-size: 1rem; }
+
 /* ---------- small screens ---------- */
 
 @media (max-width: 960px) {
