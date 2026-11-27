@@ -247,6 +247,8 @@ Modules talk to each other through **service functions and Django signals**, not
 ### Phase 4: Projects (3–4 weeks)
 - Projects, tasks, kanban/list, time tracking; billable time → invoice
 
+**Status (2026-11-27): built.** Projects with customer, status, deadline, hourly rate and hour budget; tasks on a board (to do, in progress, waiting, done) and a "My tasks" list; a timer and a weekly timesheet; billable hours to a draft Orders invoice. The whole app was also restyled after Orvin's look, with a download website in `website/`.
+
 ### Phase 5+: pick from "Next"
 Plugin system (first: CSV export, India GST/Tally pack), Expenses, Appointments, Dashboards, Employee directory, Leave, PWA, encrypted cloud backups, 2FA.
 

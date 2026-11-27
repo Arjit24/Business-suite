@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Business Suite: contacts, sales, stock and deals for small businesses</title>
-  <meta name="description" content="Business Suite is a free, open-source app for small businesses: contacts, CRM, quotes and invoices, purchases and stock, in one place. It runs on your own computer or server and works offline.">
+  <title>Business Suite: contacts, sales, stock, deals and projects for small businesses</title>
+  <meta name="description" content="Business Suite is a free, open-source app for small businesses: contacts, CRM, quotes and invoices, purchases, stock, projects and time tracking, in one place. It runs on your own computer or server and works offline.">
   <meta name="theme-color" content="#12141C">
   <link rel="icon" href="img/icon-32.png" sizes="32x32">
   <link rel="apple-touch-icon" href="img/icon-180.png">
@@ -34,7 +34,7 @@
         <div class="hero-text">
           <p class="eyebrow"><span class="dot"></span>Free and open source · version {{version}}</p>
           <h1>Run the whole business <em>from one app</em>.</h1>
-          <p class="lead">Contacts, deals, quotes, invoices, purchases and stock, all connected. A won deal becomes a quote, an invoice takes the goods out of stock, and the dashboard shows what you're owed. It runs on your own computer.</p>
+          <p class="lead">Contacts, deals, quotes, invoices, purchases, stock and projects, all connected. A won deal becomes a quote, an invoice takes the goods out of stock, and the dashboard shows what you're owed. It runs on your own computer.</p>
           <div class="actions">
             <a class="btn" href="{{windows_url}}"><svg class="icon"><use href="img/icons.svg#download"></use></svg>Download for Windows</a>
             <a class="btn btn-quiet" href="{{mac_arm_url}}"><svg class="icon"><use href="img/icons.svg#download"></use></svg>Download for Mac</a>
@@ -124,7 +124,7 @@
           <li><span class="module-icon"><svg class="icon"><use href="img/icons.svg#receipt"></use></svg></span><h3>Sales</h3><p>Quotes, sales orders and invoices with your own numbering and tax rates. Payments, overdue tracking and PDFs.</p></li>
           <li><span class="module-icon"><svg class="icon"><use href="img/icons.svg#shopping-cart"></use></svg></span><h3>Purchases</h3><p>Purchase orders to suppliers, goods received in parts, and bills to pay.</p></li>
           <li><span class="module-icon"><svg class="icon"><use href="img/icons.svg#package"></use></svg></span><h3>Inventory</h3><p>Products with pictures, stock at several locations, a full history of every change, and low-stock alerts.</p></li>
-          <li class="soon"><span class="module-icon"><svg class="icon"><use href="img/icons.svg#folder-kanban"></use></svg></span><h3>Projects <span class="badge">Next</span></h3><p>Projects, tasks and time tracking. Being built now.</p></li>
+          <li><span class="module-icon"><svg class="icon"><use href="img/icons.svg#folder-kanban"></use></svg></span><h3>Projects</h3><p>Projects with a task board, a timer and weekly timesheets. Billable hours become an invoice in one click.</p></li>
         </ul>
         <ul class="extras">
           <li><svg class="icon"><use href="img/icons.svg#upload"></use></svg>Import from CSV or Excel</li>
@@ -148,12 +148,16 @@
             <button type="button" role="tab" id="tab-invoices" aria-controls="pane-invoices" aria-selected="false" tabindex="-1"><strong>Who owes you</strong><span>Unpaid and overdue invoices at a glance.</span></button>
             <button type="button" role="tab" id="tab-stock" aria-controls="pane-stock" aria-selected="false" tabindex="-1"><strong>Stock on hand</strong><span>Every product with its count, searchable, with low stock marked.</span></button>
             <button type="button" role="tab" id="tab-pipeline" aria-controls="pane-pipeline" aria-selected="false" tabindex="-1"><strong>The pipeline</strong><span>Deals by stage, with their value and who's on them.</span></button>
+            <button type="button" role="tab" id="tab-project" aria-controls="pane-project" aria-selected="false" tabindex="-1"><strong>A project</strong><span>Its tasks on a board, hours against the budget, and time ready to invoice.</span></button>
+            <button type="button" role="tab" id="tab-timesheet" aria-controls="pane-timesheet" aria-selected="false" tabindex="-1"><strong>Your timesheet</strong><span>A timer, and your week by project and day.</span></button>
           </div>
           <div class="tour-panes">
             <section role="tabpanel" id="pane-invoice" aria-labelledby="tab-invoice"><figure class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/invoice.jpg" width="2000" height="1250" loading="lazy" alt="An invoice: a flow chart from quote to sales order to invoice to partly paid, the seller and customer, two lines, VAT, the total and what's still owed."></figure></section>
             <section role="tabpanel" id="pane-invoices" aria-labelledby="tab-invoices"><figure class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/invoices.jpg" width="2000" height="1250" loading="lazy" alt="The invoice list: money owed and overdue counts, status tabs, and each invoice with a coloured status."></figure></section>
             <section role="tabpanel" id="pane-stock" aria-labelledby="tab-stock"><figure class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/stock.jpg" width="2000" height="1250" loading="lazy" alt="Products and stock: each product's code, name, category, quantity on hand with low stock marked, and price."></figure></section>
             <section role="tabpanel" id="pane-pipeline" aria-labelledby="tab-pipeline"><figure class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/pipeline.jpg" width="2000" height="1250" loading="lazy" alt="The pipeline board: columns for New, Qualified, Proposal and Negotiation, each with deal cards showing the customer, value and owner."></figure></section>
+            <section role="tabpanel" id="pane-project" aria-labelledby="tab-project"><figure class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/project.jpg" width="2000" height="1250" loading="lazy" alt="A project: tasks done, hours logged against the budget, hours not yet invoiced with an Invoice this time button, the deadline, and a task board with To do, In progress, Waiting and Done columns."></figure></section>
+            <section role="tabpanel" id="pane-timesheet" aria-labelledby="tab-timesheet"><figure class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/timesheet.jpg" width="2000" height="1250" loading="lazy" alt="The timesheet: a running timer, hours per project for each day of the week, a small chart of hours per day, and the list of entries."></figure></section>
           </div>
         </div>
       </div>

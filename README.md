@@ -4,7 +4,7 @@ Open-source tools to run a small business (CRM, orders, inventory, projects and 
 
 **Status:** 0.1.0, early. Contacts, Inventory, Orders and CRM work; Projects is a placeholder. Runs as a desktop app (macOS, Windows), on a server with Docker, or from source. See [`docs/BUSINESS_SUITE_PLAN.md`](docs/BUSINESS_SUITE_PLAN.md).
 
-![The contacts list](docs/screenshots/contacts.jpg)
+![The dashboard](website/img/dashboard.jpg)
 
 ## Features
 
@@ -13,6 +13,8 @@ Open-source tools to run a small business (CRM, orders, inventory, projects and 
 - **Inventory.** Products (SKU, prices, units, pictures, reorder level), stock at several locations, every change kept in the stock history, stock counts and moves, low-stock alerts, import of products and opening stock.
 - **Orders.** Quotes, sales orders, invoices, purchase orders and bills, numbered your way, with your tax rates. A quote becomes an order and an invoice in one click; a purchase order is received in parts. Stock goes out when you fulfil or invoice and comes in when goods arrive. Payments, what's owed and overdue, and printable PDFs.
 - **CRM.** Leads, a pipeline board of deals, calls, meetings, notes and follow-ups with due dates. A won deal makes the contact a customer and can become a quote.
+- **Projects.** Projects for customers with a task board, deadlines, hour budgets, a timer and weekly timesheets. Billable hours go on a draft invoice in one click (when Orders is on).
+- **A dashboard that shows the flow.** What's owed and overdue, invoiced per month, top customers, the pipeline, low stock, your tasks and hours, and a chart of how a sale moves from quote to paid. Every document shows where it is in that flow.
 - **Backup and export.** Download a backup any time and restore it here or on a new install. The desktop app also keeps a daily backup and one before every update. Export everything as spreadsheets.
 - **First-run setup.** A fresh install asks for your business name, currency, timezone and an Owner account, then you're in.
 - **Roles.** Owner, Manager and Staff, plus per-module permissions. Owners decide who can see and change what.
@@ -21,9 +23,9 @@ Open-source tools to run a small business (CRM, orders, inventory, projects and 
 - **Yours to run.** Works offline with no external services. SQLite by default, Postgres if you prefer. The database and secret key live in a data folder outside the code.
 - **Not tied to a country.** The core has no country-, tax- or industry-specific rules; those will come as plugins.
 
-| Switch modules on and off | Read the audit log |
+| An invoice and where it is in the flow | A project with its tasks and hours |
 |---|---|
-| ![Module settings](docs/screenshots/modules.jpg) | ![Audit log](docs/screenshots/audit-log.jpg) |
+| ![An invoice](website/img/invoice.jpg) | ![A project](website/img/project.jpg) |
 
 ## Download
 
