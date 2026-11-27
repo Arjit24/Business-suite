@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{% if employee %}Edit {{ employee.name }}{% else %}Add employee{% endif %}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="{% url 'people:index' %}">People</a></li><li>{% if employee %}{{ employee.name }}{% else %}Add employee{% endif %}</li></ul></nav>
+<article class="narrow wide">
+  <h1>{% if employee %}Edit {{ employee.name }}{% else %}Add employee{% endif %}</h1>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <fieldset><legend>Work</legend>
+      {% for field in form.work_fields %}<div>{{ field.label_tag }}{{ field.errors }}{{ field }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}</div>{% endfor %}
+    </fieldset>
+    <fieldset><legend>Private: only Managers and the person see these</legend>
+      {% for field in form.private_fields %}<div>{{ field.label_tag }}{{ field.errors }}{{ field }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}</div>{% endfor %}
+    </fieldset>
+    <div class="actions">
+      <button type="submit">Save</button>
+      <a role="button" class="secondary" href="{% if employee %}{{ employee.get_absolute_url }}{% else %}{% url 'people:index' %}{% endif %}">Cancel</a>
+    </div>
+  </form>
+</article>
+{% endblock %}

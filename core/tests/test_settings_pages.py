@@ -72,6 +72,7 @@ def test_page_lists_every_module_with_dependencies(client):
         "projects",
         "expenses",
         "appointments",
+        "people",
         "india_gst",
     }
     assert rows["orders"]["depends_on"] == ["Contacts"]

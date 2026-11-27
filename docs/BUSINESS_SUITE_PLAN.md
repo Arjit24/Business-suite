@@ -81,7 +81,7 @@ Effort: **S** = weeks, **M** = 1–2 months, **L** = several months.
 
 | Tool | What it does | Effort | Verdict |
 |---|---|---|---|
-| Employee directory | Staff records, documents | S | **Next** |
+| Employee directory | Staff records, documents | S | **Built** (Phase 5, People) |
 | Leave and attendance | Requests, approvals, balances | S–M | **Next** |
 | Shift scheduling | Rosters | M | **Later** |
 | Recruiting | Applicants, stages | M | **Skip for now** |
