@@ -38,7 +38,7 @@ On first start the app asks where to keep your data. It opens in its own window 
 
 **Servers, NAS and VPS:** run it with Docker and Postgres; see [`docker/README.md`](docker/README.md).
 
-**Download page:** [`website/`](website/) is the public landing page (features, a flow chart, screenshots and the download buttons). `.venv/bin/python website/build.py` writes it to `website/_build/`; the *Website* workflow publishes it with GitHub Pages once Pages is turned on (*Settings → Pages → Source: GitHub Actions*). The download buttons point at the release for the current version, so publish that release first. While the repository is private, visitors can't download the files.
+**Download page:** [`website/`](website/) is the public landing page (features, a flow chart, screenshots and the download buttons). `.venv/bin/python website/build.py` writes it to `website/_build/`; the *Website* workflow publishes it with GitHub Pages once Pages is turned on (*Settings → Pages → Source: GitHub Actions*). For now it runs only when started by hand (*Actions → Website → Run workflow*); the comment at the top of `.github/workflows/site.yml` says how to make it publish on every change. The download buttons point at the release for the current version, so publish that release first. While the repository is private, visitors can't download the files.
 
 ## Development
 

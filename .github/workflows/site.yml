@@ -2,10 +2,14 @@ name: Website
 
 # Builds website/ (the download page) and publishes it with GitHub Pages.
 # Turn Pages on once: Settings → Pages → Source: GitHub Actions.
+#
+# Started by hand for now (Actions → Website → Run workflow): Pages can't be
+# turned on while the repository is private on the current plan. Once it
+# is on, add this back to publish on every change:
+#   push:
+#     branches: [main]
+#     paths: ["website/**", "static/vendor/**", "static/suite/icon-*.png", "suite/__init__.py"]
 on:
-  push:
-    branches: [main]
-    paths: ["website/**", "static/vendor/**", "static/suite/icon-*.png", "suite/__init__.py"]
   workflow_dispatch:
 
 permissions:
