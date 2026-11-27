@@ -14,7 +14,7 @@
         <li>{% icon "shield-check" %}Every change recorded in the audit log</li>
       </ul>
     </div>
-    <small style="color:#6E7489">Business Suite {{ suite_version }} · open source</small>
+    <small style="color:#6E7489">{% if suite_website %}<a href="{{ suite_website }}" target="_blank" rel="noopener" style="color:inherit">Business Suite</a>{% else %}Business Suite{% endif %} {{ suite_version }} · open source</small>
   </aside>
   <main class="auth-main" id="main">
     <div class="auth-card{% block card_class %}{% endblock %}">
