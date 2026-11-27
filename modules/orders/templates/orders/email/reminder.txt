@@ -1,0 +1,9 @@
+{% autoescape off %}Hello,
+
+This is a friendly reminder that invoice {{ document.number }} for {{ document.total }} {{ document.currency }} was due on {{ document.due_date|date:"j F Y" }} ({{ days }} day{{ days|pluralize }} ago). {{ document.balance }} {{ document.currency }} is still to be paid.
+
+The invoice is attached. If you've paid it already, thank you, and please ignore this message.
+
+{{ business.name }}{% if business.phone %}
+{{ business.phone }}{% endif %}
+{% endautoescape %}

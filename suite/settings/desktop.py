@@ -12,6 +12,8 @@ SECRET_KEY = load_or_create_secret_key(DATA_DIR)
 MEDIA_ROOT = DATA_DIR / "media"
 SUITE_BACKUP_DIR = DATA_DIR / "backups"
 SUITE_CLOUD_BACKUP_CONFIG = DATA_DIR / "cloud-backup.json"  # holds storage keys: 0600
+SUITE_EMAIL_CONFIG = DATA_DIR / "email.json"  # holds the mail password: 0600
+SUITE_DAILY_STATE = DATA_DIR / "daily.json"  # when the daily jobs last ran
 DEBUG = env_bool("SUITE_DEBUG", default=False)
 
 # The desktop app is only ever reached from this computer.

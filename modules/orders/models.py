@@ -168,6 +168,8 @@ class Document(Audited, BaseModel):
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
+    emailed_at = models.DateTimeField("last emailed", null=True, blank=True)
+    reminded_at = models.DateTimeField("last reminder", null=True, blank=True)
 
     audit_exclude = frozenset({"subtotal", "tax_total", "total"})
 

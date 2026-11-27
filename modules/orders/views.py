@@ -454,3 +454,36 @@ def document_pdf(request, pk):
     disposition = "attachment" if request.GET.get("download") else "inline"
     response["Content-Disposition"] = f'{disposition}; filename="{document.number}.pdf"'
     return response
+
+
+@permission_required(MANAGE, raise_exception=True)
+@require_http_methods(["GET", "POST"])
+def email_document(request, pk):
+    """Email the document as a PDF to the customer (or supplier)."""
+    from core import mailer
+    from modules.orders import emails
+
+    document = get_object_or_404(Document, pk=pk)
+    _in_menu(request, document.kind)
+    reason = emails.can_email(document)
+    start = emails.defaults(document)
+    values = {key: request.POST.get(key, start[key]) for key in ("to", "subject", "message")}
+    if request.method == "POST" and not reason:
+        try:
+            emails.send_document(document, user=request.user, **values)
+        except emails.EmailError as error:
+            messages.error(request, str(error))
+        else:
+            messages.success(request, f"{document} emailed to {values['to']}.")
+            return redirect(document)
+    return render(
+        request,
+        "orders/email.html",
+        {
+            "document": document,
+            "values": values,
+            "reason": reason,
+            "set_up": mailer.is_set_up(),
+            "sender": mailer.sender(),
+        },
+    )

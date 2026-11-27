@@ -14,6 +14,7 @@ urlpatterns = [
     path("<uuid:pk>/", views.detail, name="detail"),
     path("<uuid:pk>/edit/", views.edit, name="edit"),
     path("<uuid:pk>/pdf/", views.document_pdf, name="pdf"),
+    path("<uuid:pk>/email/", views.email_document, name="email"),
     path("<uuid:pk>/delete/", views.delete, name="delete"),
     path("<uuid:pk>/do/<str:name>/", views.action, name="action"),
     path("<uuid:pk>/make/<str:kind>/", views.convert, name="convert"),

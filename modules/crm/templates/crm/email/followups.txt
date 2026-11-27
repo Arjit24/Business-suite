@@ -1,0 +1,8 @@
+{% autoescape off %}Good morning {{ person.get_short_name|default:person.get_username }},
+
+Here's what's due today in {{ business }}:
+{% for a in items %}
+- {{ a.get_kind_display }}: {{ a.subject }}{% if a.deal %} ({{ a.deal }}){% elif a.contact %} ({{ a.contact.name }}){% endif %}, {% if a.due_at < now %}overdue since {% else %}at {% endif %}{{ a.due_at|date:"j M, H:i" }}{% endfor %}
+
+Mark them done in CRM → Follow-ups.
+{% endautoescape %}

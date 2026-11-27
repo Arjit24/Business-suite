@@ -30,3 +30,6 @@ MEDIA_ROOT = Path(tempfile.mkdtemp(prefix="suite-test-media-"))
 STATIC_ROOT = None
 SUITE_BACKUP_DIR = Path(tempfile.mkdtemp(prefix="suite-test-backups-"))
 SUITE_CLOUD_BACKUP_CONFIG = SUITE_BACKUP_DIR / "cloud-backup.json"
+SUITE_EMAIL_CONFIG = SUITE_BACKUP_DIR / "email.json"
+SUITE_DAILY_STATE = SUITE_BACKUP_DIR / "daily.json"
+SUITE_EMAIL_USE_DJANGO_BACKEND = True  # Django's test runner keeps mail in memory

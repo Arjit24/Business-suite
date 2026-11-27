@@ -43,6 +43,7 @@ manifest = ModuleManifest(
         ModulePermission("manage_order_settings", "Can change tax rates and numbering", Role.OWNER),
     ),
     dashboard_widget="orders/_widget.html",
+    hooks={"daily.tasks": "modules.orders.daily.run"},
     dashboard_stats="orders/_stats.html",
     quick_actions=(
         MenuItem("New invoice", "orders:create", "manage_orders", "receipt", ("invoices",)),

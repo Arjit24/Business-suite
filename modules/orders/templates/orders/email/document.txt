@@ -1,0 +1,9 @@
+{% autoescape off %}Hello,
+
+Please find {{ what }} {{ document.number }} attached{% if document.total %}, for {{ document.total }} {{ document.currency }}{% endif %}.{% if document.due_date %}
+{% if document.kind == "quote" %}It's valid until{% else %}It's due on{% endif %} {{ document.due_date|date:"j F Y" }}.{% endif %}
+
+Thank you,
+{{ business.name }}{% if business.phone %}
+{{ business.phone }}{% endif %}
+{% endautoescape %}

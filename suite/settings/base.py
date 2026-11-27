@@ -180,6 +180,8 @@ MEDIA_ROOT = BASE_DIR / "media"
 SUITE_BACKUP_DIR = BASE_DIR / "backups"
 SUITE_BACKUP_KEEP = 7  # automatic backups kept
 SUITE_CLOUD_BACKUP_CONFIG = BASE_DIR / "cloud-backup.json"  # set in desktop/server settings
+SUITE_EMAIL_CONFIG = BASE_DIR / "email.json"  # set in desktop/server settings
+SUITE_DAILY_STATE = BASE_DIR / "daily.json"  # set in desktop/server settings
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
