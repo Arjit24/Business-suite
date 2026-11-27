@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Ask for leave{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="{% url 'leave:index' %}">Leave</a></li><li>Ask for leave</li></ul></nav>
+<article class="narrow wide">
+  <h1>Ask for leave</h1>
+  <p class="muted">Weekends and public holidays in between don't count.</p>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.as_div }}
+    <div class="actions">
+      <button type="submit">Send</button>
+      <a role="button" class="secondary" href="{% url 'leave:index' %}">Cancel</a>
+    </div>
+  </form>
+</article>
+{% endblock %}

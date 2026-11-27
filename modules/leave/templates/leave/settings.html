@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load suite_ui leave_tags %}
+{% block title %}Leave settings{% endblock %}
+{% block content %}
+<div class="page-head"><hgroup><h1>Leave settings</h1><p>Kinds of leave, working days and public holidays.</p></hgroup></div>
+<div class="two-col">
+  <div>
+  <article>
+    <header><h3>Kinds of leave</h3><a href="{% url 'leave:type_create' %}">{% icon "plus" "icon-sm" %}Add</a></header>
+    <div class="table-wrap"><table><thead><tr><th>Name</th><th class="num">Days a year</th><th>Paid</th><th>Approval</th><th></th></tr></thead><tbody>
+    {% for t in types %}<tr><td>{{ t.name }}{% if not t.is_active %} {% badge "Off" "grey" %}{% endif %}</td><td class="num">{% if t.is_counted %}{{ t.allowance|days }}{% else %}<span class="muted">not counted</span>{% endif %}</td><td>{{ t.paid|yesno:"Paid,Unpaid" }}</td><td>{{ t.needs_approval|yesno:"Needed,Not needed" }}</td><td class="num"><a href="{% url 'leave:type_edit' t.pk %}">Edit</a></td></tr>{% endfor %}
+    </tbody></table></div>
+  </article>
+  <article>
+    <header><h3>Public holidays</h3></header>
+    {% if holidays %}<ul class="plain-list">{% for h in holidays %}<li>{{ h.date|date:"D j M Y" }} <strong>{{ h.name }}</strong>
+      <form method="post" action="{% url 'leave:holiday_delete' h.pk %}" class="inline">{% csrf_token %}<button type="submit" class="link" aria-label="Remove {{ h.name }}">{% icon "x" "icon-sm" %}</button></form></li>{% endfor %}</ul>
+    {% else %}<p class="muted">No holidays added. They don't count as days of leave.</p>{% endif %}
+    <form method="post" class="filters">
+      {% csrf_token %}<input type="hidden" name="form" value="holiday">
+      {% for field in holiday_form %}<div><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field.errors }}{{ field }}</div>{% endfor %}
+      <div class="actions"><button type="submit">{% icon "plus" %}Add</button></div>
+    </form>
+  </article>
+  </div>
+  <article>
+    <header><h3>Working days and year</h3></header>
+    <form method="post">
+      {% csrf_token %}<input type="hidden" name="form" value="settings">
+      {{ form.as_div }}
+      <button type="submit">Save</button>
+    </form>
+  </article>
+</div>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load suite_ui leave_tags %}
+{% block title %}Days left{% endblock %}
+{% block content %}
+<div class="page-head"><hgroup><h1>Days left</h1><p>Each person's days left of each kind of leave in {{ table.label }}, after approved and waiting requests.</p></hgroup></div>
+{% include "leave/_year_nav.html" %}
+{% if table.rows and table.kinds %}
+<div class="table-wrap"><table>
+  <thead><tr><th>Who</th>{% for k in table.kinds %}<th class="num">{{ k.name }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for row in table.rows %}
+    <tr><td><a href="{{ row.employee.get_absolute_url }}">{{ row.employee.name }}</a></td>
+      {% for c in row.cells %}<td class="num"><span{% if c.left <= 0 %} class="warn"{% endif %}>{{ c.left|days }}</span> <span class="muted">of {{ c.total|days }}</span></td>{% endfor %}</tr>
+  {% endfor %}</tbody>
+</table></div>
+{% else %}<div class="empty">{% icon "users" %}<strong>Nothing to show</strong><p>Add staff in People and a kind of leave with days a year.</p></div>{% endif %}
+{% if form %}
+<article class="narrow wide">
+  <header><h3>Change someone's allowance for {{ table.label }}</h3></header>
+  <form method="post" action="{% url 'leave:adjust' %}?year={{ year.start|date:'Y-m-d' }}">
+    {% csrf_token %}
+    {{ form.as_div }}
+    <button type="submit" class="secondary">{% icon "plus" %}Save</button>
+  </form>
+</article>
+{% endif %}
+{% endblock %}

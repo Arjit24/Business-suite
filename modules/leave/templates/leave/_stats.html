@@ -1,0 +1,7 @@
+{% load leave_tags suite_ui %}{% if perms.leave.request_leave %}{% leave_summary as ls %}
+<a class="stat" href="{% if ls.to_decide %}{% url 'leave:approvals' %}{% else %}{% url 'leave:team' %}{% endif %}">
+  <span class="stat-label">{% icon "calendar-check" "icon-sm" %}Off today</span>
+  <span class="stat-value">{{ ls.off_today }}</span>
+  <span class="stat-note">{% if ls.to_decide %}<span class="warn">{{ ls.to_decide }} leave request{{ ls.to_decide|pluralize }} to approve</span>{% else %}on approved leave{% endif %}</span>
+</a>
+{% endif %}

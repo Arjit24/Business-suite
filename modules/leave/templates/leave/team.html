@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}Who's off{% endblock %}
+{% block content %}
+<div class="page-head"><hgroup><h1>Who's off</h1><p>Approved leave from {{ start|date:"j M" }}, two weeks at a time.</p></hgroup>
+  <div class="actions"><a role="button" href="{% url 'leave:create' %}">{% icon "plus" %}Ask for leave</a></div></div>
+<div class="week-nav">
+  <a role="button" class="secondary" href="?from={{ previous|date:'Y-m-d' }}" aria-label="Earlier">{% icon "arrow-left" %}</a>
+  {% if start != today %}<a role="button" class="secondary" href="?">Today</a>{% endif %}
+  <a role="button" class="secondary" href="?from={{ next|date:'Y-m-d' }}" aria-label="Later">{% icon "arrow-right" %}</a>
+</div>
+<div class="agenda">
+{% for d in days %}
+  <section class="agenda-day{% if d.day == today %} is-today{% endif %}{% if not d.working %} is-closed{% endif %}">
+    <header><strong>{{ d.day|date:"D" }}</strong> <span class="muted">{{ d.day|date:"j M" }}</span>{% if d.holiday %} {% badge d.holiday "violet" %}{% endif %}</header>
+    {% for r in d.off %}<div class="agenda-item"><span class="agenda-what"><strong>{{ r.employee_name }}</strong>{% if show_kind %}<span class="muted">{{ r.leave_type.name }}{% if r.half_day %}, half day{% endif %}</span>{% elif r.half_day %}<span class="muted">half day</span>{% endif %}</span></div>
+    {% empty %}{% if d.working %}<p class="muted agenda-none">Everyone in</p>{% endif %}{% endfor %}
+  </section>
+{% endfor %}
+</div>
+{% endblock %}

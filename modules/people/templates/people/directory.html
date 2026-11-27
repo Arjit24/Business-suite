@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}People{% endblock %}
+{% block content %}
+<div class="page-head">
+  <hgroup><h1>{% if former %}Former staff{% else %}People{% endif %}</h1><p>{% if former %}People who have left. Their records and documents are kept.{% else %}Who works here, what they do and how to reach them.{% endif %}</p></hgroup>
+  {% if perms.people.manage_people %}<div class="actions">
+    <a role="button" href="{% url 'people:create' %}">{% icon "user-plus" %}Add employee</a>
+    <a role="button" class="secondary" href="{% url 'people:export' %}">{% icon "download" %}Download CSV</a>
+  </div>{% endif %}
+</div>
+{% if summary and not former %}
+<div class="stats">
+  <div class="stat"><span class="stat-label">{% icon "users" "icon-sm" %}Staff</span><span class="stat-value">{{ summary.headcount }}</span><span class="stat-note">{{ summary.joined_this_year }} joined this year</span></div>
+  <div class="stat"><span class="stat-label">{% icon "calendar" "icon-sm" %}Starting soon</span><span class="stat-value">{{ summary.starting_soon }}</span><span class="stat-note">with a start date ahead</span></div>
+  <div class="stat"><span class="stat-label">{% icon "file-text" "icon-sm" %}Documents running out</span><span class="stat-value{% if summary.expiring %} warn{% endif %}">{{ summary.expiring }}</span><span class="stat-note">within 30 days</span></div>
+</div>
+{% if expiring %}<article>
+  <header><h3>Documents running out</h3></header>
+  <ul class="plain-list">{% for d in expiring %}<li><a href="{{ d.employee.get_absolute_url }}">{{ d.employee.name }}</a>: {{ d.title }} <span class="muted">{% if d.expires_on < today %}ran out{% else %}runs out{% endif %} {{ d.expires_on|date:"j M Y" }}</span></li>{% endfor %}</ul>
+</article>{% endif %}
+{% endif %}
+<form method="get" class="filters">
+  {% if former %}<input type="hidden" name="former" value="1">{% endif %}
+  <div style="flex:2 1 14rem"><label for="f-q">Search</label><input id="f-q" type="search" name="q" value="{{ q }}" placeholder="Name, job, department, email or phone"></div>
+  {% if departments %}<div><label for="f-dept">Department</label><select id="f-dept" name="department"><option value="">All</option>{% for d in departments %}<option value="{{ d.pk }}"{% if department and d.pk == department.pk %} selected{% endif %}>{{ d.name }}</option>{% endfor %}</select></div>{% endif %}
+  <div class="actions"><button type="submit">{% icon "search" %}Search</button></div>
+</form>
+{% if employees %}
+<div class="table-wrap"><table>
+  <thead><tr><th>Name</th><th>Job</th><th>Department</th><th>Reports to</th><th>Work email</th><th>Work phone</th></tr></thead>
+  <tbody>{% for e in employees %}
+    <tr><td><a href="{{ e.get_absolute_url }}"><strong>{{ e.name }}</strong></a>{% if e.user_id == user.pk %} {% badge "You" "blue" %}{% endif %}</td>
+      <td>{{ e.job_title }}</td><td>{{ e.department.name|default:"" }}</td><td>{{ e.manager.name|default:"" }}</td>
+      <td>{% if e.work_email %}<a href="mailto:{{ e.work_email }}">{{ e.work_email }}</a>{% endif %}</td>
+      <td>{% if e.work_phone %}<a href="tel:{{ e.work_phone }}">{{ e.work_phone }}</a>{% endif %}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% else %}
+<div class="empty">{% icon "users" %}<strong>{% if q or department %}Nobody matches{% elif former %}Nobody has left{% else %}No staff records yet{% endif %}</strong>{% if not q and not department and not former and perms.people.manage_people %}<p>Add the people who work here: their job, who they report to and how to reach them.</p><div class="actions"><a role="button" href="{% url 'people:create' %}">{% icon "user-plus" %}Add employee</a></div>{% endif %}</div>
+{% endif %}
+{% if perms.people.manage_people %}<p class="muted">{% if former %}<a href="{% url 'people:index' %}">Back to current staff</a>{% else %}<a href="?former=1">Show former staff</a>{% endif %}</p>{% endif %}
+{% endblock %}

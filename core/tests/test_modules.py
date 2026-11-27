@@ -19,6 +19,8 @@ STUBS = {
     "projects",
     "expenses",
     "appointments",
+    "people",
+    "leave",
     "india_gst",
 }
 

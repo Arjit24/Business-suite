@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}{{ employee.name }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="{% url 'people:index' %}">People</a></li><li>{{ employee.name }}</li></ul></nav>
+<div class="page-head">
+  <hgroup><h1>{{ employee.name }}</h1><p>{{ employee.job_title|default:"" }}{% if employee.job_title and employee.department %} · {% endif %}{{ employee.department.name|default:"" }}{% if not employee.is_current %} {% badge "Left" "grey" %}{% endif %}{% if is_me %} {% badge "You" "blue" %}{% endif %}</p></hgroup>
+  {% if perms.people.manage_people %}<div class="actions">
+    <a role="button" class="secondary" href="{% url 'people:edit' employee.pk %}">{% icon "pencil" %}Edit</a>
+    <form method="post" action="{% url 'people:delete' employee.pk %}" class="inline" onsubmit="return confirm('Delete {{ employee.name|escapejs }}\'s record and documents? To keep them, set the day they left instead.')">{% csrf_token %}<button type="submit" class="danger-outline">{% icon "trash-2" %}Delete</button></form>
+  </div>{% endif %}
+</div>
+<div class="two-col">
+  <div>
+  <article>
+    <header><h3>Work</h3></header>
+    <dl>
+      {% if employee.work_email %}<dt>Email</dt><dd><a href="mailto:{{ employee.work_email }}">{{ employee.work_email }}</a></dd>{% endif %}
+      {% if employee.work_phone %}<dt>Phone</dt><dd><a href="tel:{{ employee.work_phone }}">{{ employee.work_phone }}</a></dd>{% endif %}
+      {% if employee.manager %}<dt>Reports to</dt><dd><a href="{{ employee.manager.get_absolute_url }}">{{ employee.manager.name }}</a></dd>{% endif %}
+      {% if reports %}<dt>Team</dt><dd>{% for r in reports %}<a href="{{ r.get_absolute_url }}">{{ r.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
+      {% if private %}
+      <dt>Employment</dt><dd>{{ employee.get_employment_display }}</dd>
+      {% if employee.starts_on %}<dt>Started</dt><dd>{{ employee.starts_on|date:"j F Y" }}</dd>{% endif %}
+      {% if employee.ends_on %}<dt>Left</dt><dd>{{ employee.ends_on|date:"j F Y" }}</dd>{% endif %}
+      {% if perms.people.manage_people %}<dt>Signs in as</dt><dd>{{ employee.user.get_username|default:"—" }}</dd>{% endif %}
+      {% endif %}
+      {% extra_rows "people.employee" employee as rows %}{% for label, value in rows %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
+    </dl>
+  </article>
+  {% if private %}
+  <article>
+    <header><h3>Personal</h3><span class="muted">{% icon "lock" "icon-sm" %}Managers{% if is_me %} and you{% endif %} only</span></header>
+    <dl>
+      <dt>Email</dt><dd>{{ employee.personal_email|default:"—" }}</dd>
+      <dt>Phone</dt><dd>{{ employee.personal_phone|default:"—" }}</dd>
+      {% if employee.birthday %}<dt>Birthday</dt><dd>{{ employee.birthday|date:"j F Y" }}</dd>{% endif %}
+      {% if employee.address_line1 or employee.city %}<dt>Address</dt><dd>{% if employee.address_line1 %}{{ employee.address_line1 }}<br>{% endif %}{% if employee.address_line2 %}{{ employee.address_line2 }}<br>{% endif %}{{ employee.postal_code }} {{ employee.city }}{% if employee.region %}, {{ employee.region }}{% endif %} {{ employee.country }}</dd>{% endif %}
+      <dt>In an emergency</dt><dd>{% if employee.emergency_name or employee.emergency_phone %}{{ employee.emergency_name }}{% if employee.emergency_phone %} · <a href="tel:{{ employee.emergency_phone }}">{{ employee.emergency_phone }}</a>{% endif %}{% else %}—{% endif %}</dd>
+    </dl>
+    {% if employee.notes and perms.people.manage_people %}<p>{{ employee.notes|linebreaksbr }}</p>{% endif %}
+  </article>
+  {% endif %}
+  </div>
+  {% if private %}
+  <article>
+    <header><h3>Documents</h3></header>
+    {% if documents %}<ul class="plain-list">{% for d in documents %}
+      <li><a href="{% url 'people:document' d.pk %}" target="_blank" rel="noopener">{% icon "file-text" "icon-sm" %} {{ d.title }}</a> <span class="muted">{{ d.get_kind_display }}</span>
+        {% if d.expires_on %}<br>{% if d.expires_soon %}{% badge "Runs out" "amber" %}{% endif %} <span class="muted">until {{ d.expires_on|date:"j M Y" }}</span>{% endif %}
+        {% if perms.people.manage_people %}<form method="post" action="{% url 'people:document_delete' d.pk %}" class="inline" onsubmit="return confirm('Delete this document?')">{% csrf_token %}<button type="submit" class="link danger" aria-label="Delete {{ d.title }}">{% icon "trash-2" "icon-sm" %}</button></form>{% endif %}</li>
+    {% endfor %}</ul>{% else %}<p class="muted">No documents.</p>{% endif %}
+    {% if document_form %}
+    <form method="post" action="{% url 'people:document_add' employee.pk %}" enctype="multipart/form-data">
+      {% csrf_token %}
+      {{ document_form.as_div }}
+      <button type="submit" class="secondary">{% icon "upload" %}Add document</button>
+    </form>
+    {% endif %}
+  </article>
+  {% endif %}
+</div>
+{% endblock %}

@@ -27,7 +27,8 @@ HOOKS = {
     ),
     "page.extra_rows": (
         "(page_key, instance) → list of (label, value). Adds facts to a page: "
-        "'contacts.contact', 'inventory.product' or 'orders.document'."
+        "'contacts.contact', 'inventory.product', 'orders.document' or 'people.employee'. "
+        "Anyone who may see the page sees the rows, so add nothing private."
     ),
     "orders.document_taxes": (
         "pipe(taxes, document=…) → taxes. `taxes` is a list of TaxLine; return "

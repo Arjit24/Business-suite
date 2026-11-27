@@ -1,0 +1,7 @@
+{% load people_tags suite_ui %}{% if perms.people.manage_people %}{% people_summary as ps %}
+<a class="stat" href="{% url 'people:index' %}">
+  <span class="stat-label">{% icon "users" "icon-sm" %}Staff</span>
+  <span class="stat-value">{{ ps.headcount }}</span>
+  <span class="stat-note">{% if ps.expiring %}{{ ps.expiring }} document{{ ps.expiring|pluralize }} running out{% elif ps.starting_soon %}{{ ps.starting_soon }} starting soon{% else %}{{ ps.joined_this_year }} joined this year{% endif %}</span>
+</a>
+{% endif %}
