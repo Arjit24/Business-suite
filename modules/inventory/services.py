@@ -361,3 +361,17 @@ def stock_summary() -> dict:
         "low": low_stock().count(),
         "locations": StockLocation.objects.filter(is_active=True).count(),
     }
+
+
+def stock_value_by_category() -> list[dict]:
+    """Stock on hand at cost, per product category, biggest first."""
+    totals = defaultdict(lambda: {"units": ZERO, "value": ZERO})
+    for product in search_products().filter(track_stock=True).only("category", "cost_price"):
+        on_hand = product.on_hand or ZERO
+        row = totals[product.category.strip() or "No category"]
+        row["units"] += on_hand
+        row["value"] += on_hand * (product.cost_price or ZERO)
+    rows = [{"category": name, **values} for name, values in totals.items()]
+    for row in rows:
+        row["value"] = row["value"].quantize(Decimal("0.01"))
+    return sorted(rows, key=lambda r: r["value"], reverse=True)

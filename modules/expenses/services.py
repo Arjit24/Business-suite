@@ -205,3 +205,15 @@ def invoice_expenses(customer_id, *, user=None) -> dict:
         expense.invoice_label = made["label"][:60]
         expense.save(update_fields=["invoice_id", "invoice_label", "updated_at"])
     return made
+
+
+def report(start, end) -> dict:
+    """Everything spent from `start` up to, not including, `end`."""
+    found = expenses(start=start, end=end)
+    totals = found.aggregate(total=Sum("amount"), tax=Sum("tax_amount"))
+    return {
+        "count": found.count(),
+        "total": totals["total"] or ZERO,
+        "tax": totals["tax"] or ZERO,
+        "by_category": by_category(start, end),
+    }

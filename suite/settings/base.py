@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "modules.appointments",
     "modules.people",
     "modules.leave",
+    "modules.reports",
     # Plugins: country- or trade-specific add-ons, switched on the same way
     "plugins.india_gst",
 ]

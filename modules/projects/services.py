@@ -407,3 +407,24 @@ def invoice_time(project: Project, *, user=None) -> dict:
         entry.invoice_label = made["label"]
         entry.save(update_fields=["invoice_id", "invoice_label", "updated_at"])
     return made
+
+
+def hours_report(start, end) -> list[dict]:
+    """Hours logged per project from `start` up to, not including, `end`."""
+    rows = (
+        time_entries(start=start, end=end - timedelta(days=1))
+        .values("project__name")
+        .annotate(
+            total=Sum("hours"),
+            billable_total=Sum("hours", filter=Q(billable=True)),
+        )
+        .order_by("-total")
+    )
+    return [
+        {
+            "project": row["project__name"],
+            "hours": _hours(row["total"]),
+            "billable": _hours(row["billable_total"]),
+        }
+        for row in rows
+    ]
