@@ -115,7 +115,12 @@ jobs:
           NAME="Business-Suite-${{ steps.version.outputs.version }}-${{ matrix.label }}"
           ditto -c -k --keepParent "dist/Business Suite.app" "dist/$NAME.zip"
           mkdir dmg && cp -R "dist/Business Suite.app" dmg/ && ln -s /Applications dmg/Applications
-          hdiutil create -volname "Business Suite" -srcfolder dmg -ov -format UDZO "dist/$NAME.dmg"
+          # hdiutil sometimes fails with "Resource busy" on hosted runners; try again.
+          for attempt in 1 2 3 4 5; do
+            hdiutil create -volname "Business Suite" -srcfolder dmg -ov -format UDZO "dist/$NAME.dmg" && break
+            [ "$attempt" = 5 ] && exit 1
+            echo "hdiutil failed (attempt $attempt), retrying"; sleep $((attempt * 10))
+          done
 
       - name: Wrap for Windows (installer and .zip)
         if: runner.os == 'Windows'

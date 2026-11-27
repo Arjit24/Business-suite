@@ -387,7 +387,7 @@ def invoice_time(project: Project, *, user=None) -> dict:
         raise ProjectError("Switch on Orders to invoice time.")
     if project.contact_id is None:
         raise ProjectError("Choose the customer on the project first.")
-    entries = list(unbilled(project).select_for_update())
+    entries = list(unbilled(project).select_for_update(of=("self",)))
     if not entries:
         raise ProjectError("There are no unbilled hours on this project.")
     from modules.orders import services as orders
