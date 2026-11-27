@@ -48,6 +48,8 @@ INSTALLED_APPS = [
     "modules.orders",
     "modules.inventory",
     "modules.projects",
+    # Plugins: country- or trade-specific add-ons, switched on the same way
+    "plugins.india_gst",
 ]
 
 AUTH_USER_MODEL = "core.User"

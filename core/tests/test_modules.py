@@ -11,7 +11,7 @@ from core.roles import Role, assign_role
 
 pytestmark = pytest.mark.django_db
 
-STUBS = {"contacts", "crm", "orders", "inventory", "projects"}
+STUBS = {"contacts", "crm", "orders", "inventory", "projects", "india_gst"}
 
 
 # --- discovery --------------------------------------------------------------
