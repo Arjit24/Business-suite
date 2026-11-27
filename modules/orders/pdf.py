@@ -1,21 +1,20 @@
 """A printable PDF of a document (quote, invoice, purchase order…), made with ReportLab.
 
-Uses the PDF standard fonts, so it needs nothing installed and works offline.
-Those fonts cover Western European text; other scripts need an embedded font
-(a later plugin can register one).
+Uses the fonts embedded in core/fonts (core.pdf), so it needs nothing
+installed, works offline, and prints ₹ and the main Indian scripts.
 """
 
 import io
 from decimal import Decimal
-from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_RIGHT
 from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from core import pdf as fonts
 from core.models import BusinessProfile
 from modules.orders.models import Kind
 
@@ -33,8 +32,8 @@ def _qty(value: Decimal) -> str:
 
 
 def _text(value) -> str:
-    """Escape for ReportLab's mini-markup and keep line breaks."""
-    return escape(str(value or "")).replace("\n", "<br/>")
+    """Escape for ReportLab's mini-markup, keep line breaks, pick script fonts."""
+    return fonts.text(value)
 
 
 def _business_block(profile) -> str:
@@ -52,7 +51,25 @@ def _business_block(profile) -> str:
 
 
 def render(document) -> bytes:
+    return fonts.build(lambda styles: _render(document, styles))
+
+
+def _extras(document) -> dict:
+    """What plugins add to the PDF (hook "orders.pdf"), merged."""
+    from core.hooks import collect
+
+    merged = {"title": "", "seller_lines": [], "buyer_lines": [], "columns": [], "notes": []}
+    for extra in collect("orders.pdf", document):
+        merged["title"] = extra.get("title") or merged["title"]
+        for key in ("seller_lines", "buyer_lines", "columns", "notes"):
+            merged[key] += list(extra.get(key, []))
+    return merged
+
+
+def _render(document, styles) -> bytes:
     profile = BusinessProfile.get()
+    extras = _extras(document)
+    heading = extras["title"] or TITLES[document.kind]
     buffer = io.BytesIO()
     pdf = SimpleDocTemplate(
         buffer,
@@ -61,23 +78,25 @@ def render(document) -> bytes:
         rightMargin=18 * mm,
         topMargin=18 * mm,
         bottomMargin=18 * mm,
-        title=f"{TITLES[document.kind]} {document.number}",
+        title=f"{heading} {document.number}",
         author=profile.name,
     )
-    styles = getSampleStyleSheet()
-    body = styles["BodyText"]
-    small = ParagraphStyle("small", parent=body, fontSize=8.5, leading=11)
+    body = styles["body"]
+    small = styles["small"]
     right = ParagraphStyle("right", parent=body, alignment=TA_RIGHT)
-    title = ParagraphStyle("title", parent=styles["Title"], alignment=TA_RIGHT, fontSize=20)
+    title = ParagraphStyle("title-right", parent=styles["title"], alignment=TA_RIGHT)
     currency = document.currency
 
     story = []
     head = Table(
         [
             [
-                Paragraph(_business_block(profile), body),
                 Paragraph(
-                    f"{TITLES[document.kind]}<br/><font size=12>{_text(document.number)}</font>",
+                    "<br/>".join([_business_block(profile), *map(_text, extras["seller_lines"])]),
+                    body,
+                ),
+                Paragraph(
+                    f"{_text(heading)}<br/><font size=12>{_text(document.number)}</font>",
                     title,
                 ),
             ]
@@ -100,7 +119,8 @@ def render(document) -> bytes:
             [
                 Paragraph(
                     f"<b>{party}</b><br/>{_text(document.contact_name)}<br/>"
-                    f"{_text(document.contact_address)}",
+                    f"{_text(document.contact_address)}"
+                    + "".join(f"<br/>{_text(line)}" for line in extras["buyer_lines"]),
                     body,
                 ),
                 Paragraph("<br/>".join(facts), right),
@@ -111,7 +131,17 @@ def render(document) -> bytes:
     who.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP")]))
     story += [who, Spacer(1, 6 * mm)]
 
-    rows = [["Item", "Qty", "Price", "Disc.", f"Amount ({currency})" if currency else "Amount"]]
+    extra_columns = extras["columns"]
+    rows = [
+        [
+            "Item",
+            *(heading for heading, _ in extra_columns),
+            "Qty",
+            "Price",
+            "Disc.",
+            f"Amount ({currency})" if currency else "Amount",
+        ]
+    ]
     for line in document.lines.all():
         item = _text(line.description)
         if line.sku:
@@ -119,6 +149,7 @@ def render(document) -> bytes:
         rows.append(
             [
                 Paragraph(item, body),
+                *(value(line) or "" for _, value in extra_columns),
                 f"{_qty(line.quantity)} {line.unit}".strip(),
                 f"{line.unit_price}",
                 f"{_qty(line.discount_percent)}%" if line.discount_percent else "",
@@ -126,25 +157,29 @@ def render(document) -> bytes:
             ]
         )
     first_total = len(rows)
-    rows.append(["", "", "", "Subtotal", f"{document.subtotal}"])
+    pad = [""] * (3 + len(extra_columns))
+    label = len(pad)  # the column the total labels are in
+    rows.append([*pad, "Subtotal", f"{document.subtotal}"])
     for tax in document.taxes.all():
-        rows.append(["", "", "", f"{tax.name} {_qty(tax.rate)}%", f"{tax.amount}"])
-    rows.append(["", "", "", "Total", f"{document.total} {currency}".strip()])
+        rows.append([*pad, f"{tax.name} {_qty(tax.rate)}%", f"{tax.amount}"])
+    rows.append([*pad, "Total", f"{document.total} {currency}".strip()])
     if document.is_payable and document.amount_paid:
-        rows.append(["", "", "", "Paid", f"{document.amount_paid}"])
-        rows.append(["", "", "", "Still owed", f"{document.balance} {currency}".strip()])
+        rows.append([*pad, "Paid", f"{document.amount_paid}"])
+        rows.append([*pad, "Still owed", f"{document.balance} {currency}".strip()])
 
-    table = Table(rows, colWidths=[None, 22 * mm, 24 * mm, 26 * mm, 30 * mm], repeatRows=1)
+    widths = [None, *([20 * mm] * len(extra_columns)), 20 * mm, 22 * mm, 24 * mm, 30 * mm]
+    table = Table(rows, colWidths=widths, repeatRows=1)
     table.setStyle(
         TableStyle(
             [
-                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("FONTNAME", (0, 0), (-1, -1), fonts.BASE),
+                ("FONTNAME", (0, 0), (-1, 0), fonts.BOLD),
                 ("LINEBELOW", (0, 0), (-1, 0), 0.8, colors.black),
                 ("LINEBELOW", (0, 1), (-1, first_total - 1), 0.25, colors.lightgrey),
                 ("ALIGN", (1, 0), (-1, -1), "RIGHT"),
                 ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ("LINEABOVE", (3, first_total), (-1, first_total), 0.8, colors.black),
-                ("FONTNAME", (3, -1), (-1, -1), "Helvetica-Bold"),
+                ("LINEABOVE", (label, first_total), (-1, first_total), 0.8, colors.black),
+                ("FONTNAME", (label, -1), (-1, -1), fonts.BOLD),
             ]
         )
     )
@@ -154,6 +189,8 @@ def render(document) -> bytes:
         story += [Paragraph(f"<b>Terms</b><br/>{_text(document.terms)}", body), Spacer(1, 3 * mm)]
     if document.notes:
         story += [Paragraph(_text(document.notes), body)]
+    for note in extras["notes"]:
+        story += [Spacer(1, 2 * mm), Paragraph(_text(note), body)]
     story += [Spacer(1, 6 * mm), Paragraph(f"{_text(profile.name)} · {document}", small)]
 
     pdf.build(story)

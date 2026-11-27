@@ -1,9 +1,12 @@
 from django import forms
 
 from contacts.models import Contact
+from core.hooks import ExtraFieldsMixin
 
 
-class ContactForm(forms.ModelForm):
+class ContactForm(ExtraFieldsMixin, forms.ModelForm):
+    extra_fields_key = "contacts.contact"
+
     class Meta:
         model = Contact
         fields = [

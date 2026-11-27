@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}India GST{% endblock %}
+{% block content %}
+<div class="page-head"><hgroup><h1>India GST</h1><p>Your registration, the GST rates, and how tax is worked out on each document.</p></hgroup></div>
+<div class="grid">
+  <article>
+    <header><h3>{% icon "building-2" %} Your registration</h3></header>
+    <form method="post" novalidate>
+      {% csrf_token %}<input type="hidden" name="action" value="save">
+      {{ form.as_div }}
+      <button type="submit">Save</button>
+    </form>
+  </article>
+  <article>
+    <header><h3>{% icon "percent" %} GST rates</h3></header>
+    <p>Add the standard rates ({% for r in rates %}{{ r.normalize }}%{% if not forloop.last %}, {% endif %}{% endfor %}) as tax rates. Pick one on a quote or invoice and it's split for you.</p>
+    {% if orders_on %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="rates"><button type="submit" class="secondary">{% icon "plus" %}Add the GST rates</button></form>
+    {% else %}<p class="muted">Switch on Orders first.</p>{% endif %}
+  </article>
+</div>
+<section class="flow" aria-label="How GST is worked out">
+  <p class="flow-title">How GST is worked out on a document</p>
+  <ol class="flow-steps">
+    <li style="display:contents"><div class="flow-step">{% icon "percent" %}<strong>Pick a GST rate</strong><small>For example “GST 18%” on the quote or invoice.</small></div></li>
+    <li class="flow-arrow" aria-hidden="true">{% icon "arrow-right" %}</li>
+    <li style="display:contents"><div class="flow-step">{% icon "map-pin" %}<strong>Place of supply</strong><small>The customer's state (from their GSTIN or chosen state), else yours.</small></div></li>
+    <li class="flow-arrow" aria-hidden="true">{% icon "arrow-right" %}</li>
+    <li style="display:contents"><div class="flow-step">{% icon "building-2" %}<strong>Same state</strong><small>CGST 9% + SGST 9% (UTGST in Chandigarh, Ladakh and other union territories without a legislature).</small></div></li>
+    <li class="flow-arrow" aria-hidden="true">{% icon "arrow-right" %}</li>
+    <li style="display:contents"><div class="flow-step">{% icon "truck" %}<strong>Another state</strong><small>IGST 18%.</small></div></li>
+  </ol>
+</section>
+<article>
+  <header><h3>{% icon "file-text" %} On tax invoices</h3></header>
+  <ul>
+    <li>The title reads “Tax invoice” once your GSTIN is saved.</li>
+    <li>Your GSTIN and the customer's, and the place of supply.</li>
+    <li>An HSN/SAC column for products that have a code (set it on the product).</li>
+    <li>The total in words, in rupees, with lakh and crore.</li>
+  </ul>
+  <p class="muted">GST returns (GSTR-1, GSTR-3B) and e-invoicing aren't covered yet.</p>
+</article>
+{% endblock %}

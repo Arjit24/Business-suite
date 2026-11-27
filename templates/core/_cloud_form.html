@@ -1,0 +1,31 @@
+{% load suite_ui %}<form method="post" class="cloud-form" data-cloud-form>
+  {% csrf_token %}<input type="hidden" name="action" value="cloud_setup">
+  <fieldset>
+    <legend>Where to</legend>
+    <label class="checkbox"><input type="radio" name="kind" value="folder"{% if cloud.kind != "s3" %} checked{% endif %}>A folder: Google Drive, Dropbox or OneDrive on this computer, a USB disk or a network drive</label>
+    <label class="checkbox"><input type="radio" name="kind" value="s3"{% if cloud.kind == "s3" %} checked{% endif %}>Cloud storage that speaks S3: AWS S3, Backblaze B2, Cloudflare R2, Wasabi, MinIO</label>
+  </fieldset>
+  <div data-for="folder">
+    <label for="c-folder">Folder</label>
+    <input id="c-folder" name="folder" value="{{ cloud.folder|default:'' }}" placeholder="/Users/you/Library/CloudStorage/GoogleDrive-you/My Drive/Business backups">
+    <small class="helptext">The full path. Its sync app sends the files on; the suite checks it can write there.</small>
+  </div>
+  <div data-for="s3">
+    <div class="grid" style="margin:0">
+      <div><label for="c-endpoint">Endpoint</label><input id="c-endpoint" name="endpoint" value="{{ cloud.endpoint|default:'' }}" placeholder="s3.eu-central-003.backblazeb2.com"></div>
+      <div><label for="c-region">Region</label><input id="c-region" name="region" value="{{ cloud.region|default:'' }}" placeholder="eu-central-003"></div>
+      <div><label for="c-bucket">Bucket</label><input id="c-bucket" name="bucket" value="{{ cloud.bucket|default:'' }}"></div>
+      <div><label for="c-prefix">Folder in the bucket</label><input id="c-prefix" name="prefix" value="{{ cloud.prefix|default:'' }}" placeholder="business-suite"></div>
+      <div><label for="c-access">Access key</label><input id="c-access" name="access_key" value="{{ cloud.access_key|default:'' }}" autocomplete="off"></div>
+      <div><label for="c-secret">Secret key</label><input id="c-secret" type="password" name="secret_key" autocomplete="off" placeholder="{% if cloud.secret_key %}Leave empty to keep the saved one{% endif %}"></div>
+    </div>
+    <small class="helptext">Make a key that can only read and write this bucket. It's kept in your data folder, not in the backups.</small>
+  </div>
+  <div class="grid" style="margin:0">
+    <div><label for="c-pass">Passphrase</label><input id="c-pass" type="password" name="passphrase" minlength="{{ min_passphrase }}" autocomplete="new-password" required></div>
+    <div><label for="c-pass2">Passphrase again</label><input id="c-pass2" type="password" name="passphrase2" minlength="{{ min_passphrase }}" autocomplete="new-password" required></div>
+    <div><label for="c-keep">Copies to keep</label><input id="c-keep" type="number" name="keep" min="1" max="365" value="{{ cloud.keep|default:30 }}"></div>
+  </div>
+  <p class="flash flash-warning">{% icon "triangle-alert" %}<span>At least {{ min_passphrase }} characters. <strong>Write it down somewhere safe</strong>: you need it to restore on another computer, and nobody can recover it for you.</span></p>
+  <button type="submit">{% icon "lock" %}Check and save</button>
+</form>

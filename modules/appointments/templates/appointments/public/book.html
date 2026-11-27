@@ -1,0 +1,14 @@
+{% extends "appointments/public/base.html" %}
+{% load suite_ui %}
+{% block content %}
+<article>
+  <h1>Book an appointment</h1>
+  {% if settings.message %}<p>{{ settings.message|linebreaksbr }}</p>{% endif %}
+  {% if services %}
+  <p class="muted">Choose what you'd like to book.</p>
+  <ul class="choice-list">{% for s in services %}
+    <li><a href="{% url 'appointments:book_service' s.pk %}"><span><strong>{{ s.name }}</strong>{% if s.description %}<br><span class="muted">{{ s.description|truncatechars:160 }}</span>{% endif %}</span><span class="muted">{{ s.duration }} min{% if s.price is not None %} · {% money s.price %}{% endif %}</span></a></li>
+  {% endfor %}</ul>
+  {% else %}<p class="muted">Nothing can be booked online at the moment.</p>{% endif %}
+</article>
+{% endblock %}

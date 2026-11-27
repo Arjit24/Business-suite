@@ -14,12 +14,13 @@ Open-source tools to run a small business (CRM, orders, inventory, projects and 
 - **Orders.** Quotes, sales orders, invoices, purchase orders and bills, numbered your way, with your tax rates. A quote becomes an order and an invoice in one click; a purchase order is received in parts. Stock goes out when you fulfil or invoice and comes in when goods arrive. Payments, what's owed and overdue, and printable PDFs.
 - **CRM.** Leads, a pipeline board of deals, calls, meetings, notes and follow-ups with due dates. A won deal makes the contact a customer and can become a quote.
 - **Projects.** Projects for customers with a task board, deadlines, hour budgets, a timer and weekly timesheets. Billable hours go on a draft invoice in one click (when Orders is on).
+- **Appointments.** Services with their length and price, opening hours with breaks and days off, and a week calendar. An optional booking page lets customers pick a free time without an account; you confirm requests (or let them confirm themselves), and customers can cancel with the link they get. An appointment goes on an invoice in one click (when Orders is on).
 - **A dashboard that shows the flow.** What's owed and overdue, invoiced per month, top customers, the pipeline, low stock, your tasks and hours, and a chart of how a sale moves from quote to paid. Every document shows where it is in that flow.
 - **Backup and export.** Download a backup any time and restore it here or on a new install. The desktop app also keeps a daily backup and one before every update. Export everything as spreadsheets.
 - **First-run setup.** A fresh install asks for your business name, currency, timezone and an Owner account, then you're in.
 - **Roles.** Owner, Manager and Staff, plus per-module permissions. Owners decide who can see and change what.
 - **Audit log.** Every create, change and delete, every sign-in, import, backup and restore is recorded with who, when and what changed. Entries can't be edited or removed.
-- **Secure by default.** Every page needs sign-in, passwords are hashed with Argon2, repeated wrong passwords lock the account for a while, and idle sessions expire.
+- **Secure by default.** Every page needs sign-in (except the booking page, if you switch it on), passwords are hashed with Argon2, repeated wrong passwords lock the account for a while, and idle sessions expire.
 - **Yours to run.** Works offline with no external services. SQLite by default, Postgres if you prefer. The database and secret key live in a data folder outside the code.
 - **Not tied to a country.** The core has no country-, tax- or industry-specific rules; those will come as plugins.
 

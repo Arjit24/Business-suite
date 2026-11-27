@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}Expenses{% endblock %}
+{% block content %}
+<div class="page-head">
+  <hgroup><h1>Expenses</h1><p>{% if mine %}The expenses you've recorded.{% else %}What the business spends, by category, with the receipts.{% endif %}</p></hgroup>
+  <div class="actions">
+    <a role="button" href="{% url 'expenses:create' %}">{% icon "plus" %}Add expense</a>
+    <a role="button" class="secondary" href="{% url 'expenses:export' %}?{{ query }}">{% icon "download" %}Download CSV</a>
+  </div>
+</div>
+<div class="stats">
+  <div class="stat"><span class="stat-label">{% icon "wallet" "icon-sm" %}This month</span><span class="stat-value">{% money summary.this_month %}</span><span class="stat-note">{% money summary.last_month %} last month{% if summary.change is not None %} ({% if summary.change >= 0 %}+{% endif %}{{ summary.change }}%){% endif %}</span></div>
+  {% if summary.unbilled_count and perms.expenses.manage_expenses %}<a class="stat" href="{% url 'expenses:to_invoice' %}"><span class="stat-label">{% icon "receipt" "icon-sm" %}To charge to customers</span><span class="stat-value warn">{% money summary.unbilled %}</span><span class="stat-note">{{ summary.unbilled_count }} expense{{ summary.unbilled_count|pluralize }} not invoiced</span></a>{% endif %}
+  <div class="stat"><span class="stat-label">{% icon "filter" "icon-sm" %}Shown below</span><span class="stat-value">{% money total %}</span><span class="stat-note">{{ page.paginator.count }} expense{{ page.paginator.count|pluralize }}</span></div>
+</div>
+<div class="widgets" style="margin-bottom:1.25rem">
+  <article class="widget">
+    <header><h3>Spent per month</h3></header>
+    <div class="columns-chart" role="img" aria-label="Spent per month">
+      {% for m in months %}<a class="col" href="?month={{ m.start|date:'Y-m' }}" title="{{ m.label }}: {% money m.total %}"><span style="height: {{ m.total|percent_of:month_max }}%"></span>{{ m.label }}</a>{% endfor %}
+    </div>
+  </article>
+  <article class="widget">
+    <header><h3>By category, {{ chart_month|date:"F" }}</h3></header>
+    {% if split %}{% with top=split.0.total %}
+    <ul class="bars">{% for c in split %}<li><span>{{ c.name }}</span><span class="bar"><span style="width: {{ c.total|percent_of:top }}%"></span></span><span class="num">{% money c.total %}</span></li>{% endfor %}</ul>
+    {% endwith %}{% else %}<p class="muted">Nothing spent this month yet.</p>{% endif %}
+  </article>
+</div>
+<form method="get" class="filters">
+  <div style="flex:2 1 14rem"><label for="f-q">Search</label><input id="f-q" type="search" name="q" value="{{ q }}" placeholder="Description, supplier or reference"></div>
+  <div><label for="f-month">Month</label><select id="f-month" name="month"><option value="">Any time</option>{% for m in month_choices %}<option value="{{ m|date:'Y-m' }}"{% if month == m %} selected{% endif %}>{{ m|date:"F Y" }}</option>{% endfor %}</select></div>
+  <div><label for="f-cat">Category</label><select id="f-cat" name="category"><option value="">All</option>{% for c in categories %}<option value="{{ c.pk }}"{% if category and c.pk == category.pk %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+  <div class="actions"><button type="submit">{% icon "filter" %}Show</button></div>
+</form>
+{% if page.object_list %}
+<div class="table-wrap"><table>
+  <thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Paid to</th><th class="num">Amount</th><th></th></tr></thead>
+  <tbody>{% for e in page.object_list %}
+    <tr><td class="muted">{{ e.date|date:"j M Y" }}</td>
+      <td><a href="{{ e.get_absolute_url }}">{{ e.description }}</a>{% if e.receipt %} {% icon "file-text" "icon-sm" %}{% endif %}</td>
+      <td>{% badge e.category.name "blue" %}</td>
+      <td>{{ e.vendor.name|default:"" }}</td>
+      <td class="num">{% money e.amount %}</td>
+      <td>{% if e.is_invoiced %}{% badge "Invoiced" "green" %}{% elif e.billable %}{% badge "To invoice" "amber" %}{% endif %}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% include "core/_pager.html" %}
+{% else %}
+<div class="empty">{% icon "wallet" %}<strong>No expenses here</strong><p>Record what you spend, with a photo of the receipt.</p><div class="actions"><a role="button" href="{% url 'expenses:create' %}">{% icon "plus" %}Add expense</a></div></div>
+{% endif %}
+{% endblock %}

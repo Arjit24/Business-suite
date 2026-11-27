@@ -48,6 +48,10 @@ INSTALLED_APPS = [
     "modules.orders",
     "modules.inventory",
     "modules.projects",
+    "modules.expenses",
+    "modules.appointments",
+    # Plugins: country- or trade-specific add-ons, switched on the same way
+    "plugins.india_gst",
 ]
 
 AUTH_USER_MODEL = "core.User"
@@ -58,9 +62,16 @@ AUTH_USER_MODEL = "core.User"
 # @login_not_required AND listed here. The core.E002 system check enforces both.
 PUBLIC_URL_NAMES = [
     "login",
+    "two_factor",  # the code step of signing in (core.two_factor)
     "setup",  # first run only; answers 404 once setup is complete (core.setup)
     "healthz",
     "admin:login",  # Django marks it public; it shows the same sign-in form
+    # The booking page for customers (modules.appointments.public): 404 while the
+    # module or online booking is off; a booking is reached only by its secret link.
+    "appointments:book",
+    "appointments:book_service",
+    "appointments:booking",
+    "appointments:booking_cancel",
 ]
 
 # Until a business and an Owner exist, every page redirects to the setup wizard.
@@ -98,6 +109,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "core.setup.SetupRequiredMiddleware",  # new install: everything goes to /setup/
     "django.contrib.auth.middleware.LoginRequiredMiddleware",
+    "core.two_factor.RequireTwoFactorMiddleware",  # when Owners require two-step sign-in
     "core.modules.ModuleGuardMiddleware",  # 404 for modules that are switched off
     "core.audit.AuditContextMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
@@ -161,6 +173,7 @@ MEDIA_ROOT = BASE_DIR / "media"
 # Backups (core.backup). Desktop and server settings put them in the data folder.
 SUITE_BACKUP_DIR = BASE_DIR / "backups"
 SUITE_BACKUP_KEEP = 7  # automatic backups kept
+SUITE_CLOUD_BACKUP_CONFIG = BASE_DIR / "cloud-backup.json"  # set in desktop/server settings
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

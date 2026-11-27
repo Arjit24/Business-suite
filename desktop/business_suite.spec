@@ -14,14 +14,14 @@ ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))  # noqa: F821 (set by PyIns
 sys.path.insert(0, ROOT)
 from suite import APP_NAME, __version__  # noqa: E402
 
-APPS = ["suite", "core", "contacts", "modules", "desktop"]
+APPS = ["suite", "core", "contacts", "modules", "plugins", "desktop"]
 
 # Django finds apps, middleware, URLs, template tags and migrations by name
 # at run time, so PyInstaller can't see them by following imports.
 hiddenimports = []
 for package in [*APPS, "django", "axes", "whitenoise", "waitress", "webview", "argon2",
                 "reportlab", "openpyxl", "defusedxml", "PIL", "platformdirs",
-                "dj_database_url"]:
+                "dj_database_url", "uharfbuzz"]:
     hiddenimports += collect_submodules(package)
 hiddenimports = [
     name for name in hiddenimports
@@ -41,7 +41,7 @@ datas = [
 for folder, _dirs, _files in os.walk(ROOT):
     relative = os.path.relpath(folder, ROOT)
     top = relative.split(os.sep)[0]
-    if top in APPS and os.path.basename(folder) == "templates":
+    if top in APPS and os.path.basename(folder) in ("templates", "fonts"):
         datas.append((folder, relative))
 datas += [
     (source, dest) for source, dest in collect_data_files("django")

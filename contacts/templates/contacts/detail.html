@@ -29,6 +29,7 @@
       </dd>
       {% endif %}
       {% if contact.notes %}<dt>{% icon "sticky-note" "icon-sm" %} Notes</dt><dd>{{ contact.notes|linebreaksbr }}</dd>{% endif %}
+      {% extra_rows "contacts.contact" contact as rows %}{% for label, value in rows %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
     </dl>
   </article>
   {% if contact.kind == "company" %}

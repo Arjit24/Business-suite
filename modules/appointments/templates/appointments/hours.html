@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}Opening hours{% endblock %}
+{% block content %}
+<div class="page-head"><hgroup><h1>Opening hours</h1><p>When you take appointments. A day can have more than one stretch, for a lunch break; a day with none is closed.</p></hgroup></div>
+<div class="two-col">
+  <article>
+    <header><h3>Each week</h3></header>
+    <div class="table-wrap"><table><tbody>
+    {% for d in week %}<tr><th scope="row">{{ d.name }}</th><td>{% for r in d.rows %}<span class="hours-range">{{ r.opens|time:"H:i" }}–{{ r.closes|time:"H:i" }}<form method="post" action="{% url 'appointments:hours_delete' r.pk %}" class="inline">{% csrf_token %}<button type="submit" class="link" aria-label="Remove {{ r }}">{% icon "x" "icon-sm" %}</button></form></span>{% empty %}<span class="muted">Closed</span>{% endfor %}</td></tr>{% endfor %}
+    </tbody></table></div>
+    <form method="post" class="filters">
+      {% csrf_token %}
+      {% for field in form %}<div><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}
+      <div class="actions"><button type="submit">{% icon "plus" %}Add</button></div>
+    </form>
+    {{ form.non_field_errors }}
+  </article>
+  <article>
+    <header><h3>Time off</h3></header>
+    {% if time_off %}<ul class="plain-list">{% for t in time_off %}<li>{{ t.starts_on|date:"j M Y" }}{% if t.ends_on != t.starts_on %} – {{ t.ends_on|date:"j M Y" }}{% endif %}{% if t.reason %} <span class="muted">{{ t.reason }}</span>{% endif %}
+      <form method="post" action="{% url 'appointments:time_off_delete' t.pk %}" class="inline">{% csrf_token %}<button type="submit" class="link" aria-label="Remove">{% icon "x" "icon-sm" %}</button></form></li>{% endfor %}</ul>
+    {% else %}<p class="muted">No days off coming up.</p>{% endif %}
+    <form method="post" action="{% url 'appointments:time_off_create' %}">
+      {% csrf_token %}
+      {{ off_form.as_div }}
+      <button type="submit" class="secondary">{% icon "plus" %}Add time off</button>
+    </form>
+  </article>
+</div>
+{% endblock %}

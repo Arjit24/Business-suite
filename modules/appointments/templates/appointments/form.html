@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{% if appointment %}Edit appointment{% else %}New appointment{% endif %}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="{% url 'appointments:index' %}">Appointments</a></li><li>{% if appointment %}Edit{% else %}New appointment{% endif %}</li></ul></nav>
+<article class="narrow wide">
+  <h1>{% if appointment %}Edit appointment{% else %}New appointment{% endif %}</h1>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.as_div }}
+    <div class="actions">
+      <button type="submit">Save</button>
+      <a role="button" class="secondary" href="{% if appointment %}{{ appointment.get_absolute_url }}{% else %}{% url 'appointments:index' %}{% endif %}">Cancel</a>
+    </div>
+  </form>
+</article>
+{% endblock %}

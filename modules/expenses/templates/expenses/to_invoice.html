@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}Expenses to invoice{% endblock %}
+{% block content %}
+<div class="page-head"><hgroup><h1>Expenses to invoice</h1><p>Expenses marked “charge to a customer” that aren't on an invoice yet. Each customer's go on one draft invoice, at what they cost.</p></hgroup></div>
+{% if not orders_on %}<p class="flash flash-warning">{% icon "triangle-alert" %}<span>Switch on Orders to make invoices.</span></p>{% endif %}
+{% for group in groups %}
+<article>
+  <header><h3>{{ group.customer.name }}</h3><strong>{% money group.total %}</strong></header>
+  <ul class="list-plain">{% for e in group.expenses %}<li><a href="{{ e.get_absolute_url }}">{{ e.date|date:"j M" }} · {{ e.description }}</a><span>{% money e.amount %}</span></li>{% endfor %}</ul>
+  {% if orders_on %}<footer><form method="post">{% csrf_token %}<input type="hidden" name="customer" value="{{ group.customer.pk }}"><button type="submit" class="small">{% icon "receipt" "icon-sm" %}Make a draft invoice</button></form></footer>{% endif %}
+</article>
+{% empty %}
+<div class="empty">{% icon "circle-check" %}<strong>Nothing to invoice</strong><p>Every expense charged to a customer is on an invoice.</p></div>
+{% endfor %}
+{% endblock %}

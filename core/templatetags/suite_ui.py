@@ -141,3 +141,11 @@ def initials(name):
     if len(parts) > 1:
         return (parts[0][0] + parts[1][0]).upper()
     return str(name or "?")[:2].upper()
+
+
+@register.simple_tag
+def extra_rows(page_key, instance):
+    """Facts plugins add to a page: [(label, value)] (hook "page.extra_rows")."""
+    from core.hooks import collect
+
+    return collect("page.extra_rows", page_key, instance)

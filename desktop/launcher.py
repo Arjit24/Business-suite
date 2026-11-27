@@ -12,7 +12,8 @@ What it does, in order:
   3. brings the database up to date, saving a backup first whenever an update
      has changes to apply, and putting the database back if they fail
   4. serves the app on 127.0.0.1 only, on a free port, with waitress
-  5. saves a backup once a day while it runs (core.backup.auto_backup)
+  5. saves a backup once a day while it runs (core.backup.auto_backup), and
+     sends an encrypted copy off the computer if that's set up (core.cloud_backup)
   6. shows the app in a native window; closing the window quits the app
 
 This is also the entry point PyInstaller packages (desktop/business_suite.spec).
@@ -218,6 +219,11 @@ def keep_daily_backups() -> None:
                 made = backup.auto_backup()
                 if made:
                     log.info("Saved automatic backup %s", made.name)
+                from core import cloud_backup
+
+                sent = cloud_backup.auto_send()
+                if sent:
+                    log.info("Sent encrypted backup %s", sent)
             except Exception:
                 log.exception("Automatic backup failed")
             finally:

@@ -1,3 +1,6 @@
+import contextlib
+import datetime
+import io
 import tempfile
 
 from django.conf import settings
@@ -10,14 +13,16 @@ from django.db import IntegrityError, transaction
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.safestring import mark_safe
 from django.views.decorators.http import require_http_methods, require_safe
 from django.views.static import serve
 
-from core import audit, backup, modules, setup
+from core import audit, backup, cloud_backup, modules, setup, two_factor
 from core.forms import AuditFilterForm, BusinessProfileForm, SetupForm
 from core.models import AuditEntry, BusinessProfile, User
 from core.modules import ModuleError, enable, enabled_manifests, get_manifest, quick_actions_for
-from core.roles import Role, assign_role, role_required
+from core.roles import Role, assign_role, has_role, role_required
 
 
 def home(request):
@@ -38,6 +43,108 @@ def home(request):
 class LoginView(auth_views.LoginView):
     template_name = "registration/login.html"
     redirect_authenticated_user = True
+
+    def form_valid(self, form):
+        """Right password: sign in, or ask for the code first if the person
+        has two-step sign-in on."""
+        user = form.get_user()
+        if not two_factor.is_on(user):
+            return super().form_valid(form)
+        two_factor.remember_pending(self.request, user, user.backend, self.get_success_url())
+        return redirect("two_factor")
+
+
+@login_not_required
+@require_http_methods(["GET", "POST"])
+def two_factor_step(request):
+    """The second step of signing in: the code from the app, or a backup code."""
+    waiting = two_factor.pending(request)
+    if waiting is None:
+        messages.info(request, "Sign in again: that took too long.")
+        return redirect("login")
+    user = User.objects.filter(pk=waiting["user"], is_active=True).first()
+    if user is None:
+        return redirect("login")
+    error = ""
+    if request.method == "POST":
+        if two_factor.verify(user, request.POST.get("code", "")):
+            request.session.pop(two_factor.SESSION_KEY, None)
+            login(request, user, backend=waiting["backend"])
+            target = waiting.get("next") or "/"
+            if not url_has_allowed_host_and_scheme(target, {request.get_host()}):
+                target = "/"
+            return redirect(target)
+        if two_factor.failed(request, user) >= 5:
+            request.session.pop(two_factor.SESSION_KEY, None)
+            messages.error(request, "Too many wrong codes. Sign in again.")
+            return redirect("login")
+        error = "That code isn't right, or was used already. Try the newest one."
+    return render(request, "registration/two_factor.html", {"error": error})
+
+
+@require_http_methods(["GET", "POST"])
+def security(request):
+    """Each person turns their own two-step sign-in on or off; Owners can
+    require it for everyone."""
+    user = request.user
+    action = request.POST.get("action") if request.method == "POST" else ""
+    backup_codes = None
+    error = ""
+    if action == "start":
+        two_factor.start_setup(user)
+    elif action == "confirm":
+        backup_codes = two_factor.confirm_setup(user, request.POST.get("code", ""))
+        if backup_codes is None:
+            error = "That code isn't right. Type the 6 digits the app shows now."
+        else:
+            messages.success(request, "Two-step sign-in is on.")
+    elif action == "codes" and two_factor.is_on(user):
+        if two_factor.verify(user, request.POST.get("code", "")):
+            backup_codes = two_factor.new_backup_codes(user)
+            messages.success(request, "New backup codes made. The old ones no longer work.")
+        else:
+            error = "That code isn't right."
+    elif action == "off" and two_factor.is_on(user):
+        if two_factor.required() and not has_role(user, Role.OWNER):
+            error = "The Owner requires two-step sign-in, so it can't be turned off."
+        elif two_factor.verify(user, request.POST.get("code", "")):
+            two_factor.turn_off(user)
+            messages.success(request, "Two-step sign-in is off.")
+            return redirect("security")
+        else:
+            error = "That code isn't right."
+    elif action in ("require", "allow") and has_role(user, Role.OWNER):
+        if action == "require" and not two_factor.is_on(user):
+            error = "Turn it on for yourself first, so you aren't locked out."
+        else:
+            profile = BusinessProfile.get()
+            profile.require_two_factor = action == "require"
+            profile.save()
+            messages.success(
+                request,
+                "Everyone now needs two-step sign-in."
+                if profile.require_two_factor
+                else "Two-step sign-in is now up to each person.",
+            )
+            return redirect("security")
+    found = two_factor.status(user)
+    context = {
+        "found": found,
+        "backup_codes": backup_codes,
+        "error": error,
+        "left": two_factor.backup_codes_left(user) if found and found.is_on else 0,
+        "required": two_factor.required(),
+        "asked": request.GET.get("required") == "1",
+        "is_owner": has_role(user, Role.OWNER),
+    }
+    if found and not found.is_on:
+        issuer = BusinessProfile.get().name or "Business Suite"
+        uri = two_factor.setup_uri(found, issuer)
+        context["qr"] = mark_safe(two_factor.qr_svg(uri))  # noqa: S308 (made by segno)
+        context["secret_groups"] = " ".join(
+            found.secret[i : i + 4] for i in range(0, len(found.secret), 4)
+        )
+    return render(request, "core/security.html", context)
 
 
 @role_required(Role.OWNER)
@@ -158,7 +265,17 @@ def module_settings(request):
         }
         for m in modules.manifests()
     ]
-    return render(request, "core/module_settings.html", {"rows": rows})
+    sections = [("module", "Modules", "")]
+    if any(m.kind == "plugin" for m in modules.manifests()):
+        sections.append(
+            (
+                "plugin",
+                "Plugins",
+                "Add-ons for a country or a trade, such as local tax rules. "
+                "They change how the modules work, so switch on only the ones you need.",
+            )
+        )
+    return render(request, "core/module_settings.html", {"rows": rows, "sections": sections})
 
 
 AUDIT_PAGE_SIZE = 50
@@ -224,7 +341,20 @@ def backup_page(request):
             return response
         if action == "restore":
             return _restore(request)
+        if action.startswith("cloud_"):
+            return _cloud(request, action)
         return redirect("backup")
+    cloud = cloud_backup.load()
+    last_at = None
+    if cloud.get("last", {}).get("at"):
+        with contextlib.suppress(ValueError):
+            last_at = datetime.datetime.fromisoformat(cloud["last"]["at"])
+    remote, remote_error = [], ""
+    if cloud_backup.is_set_up() and request.GET.get("list") == "1":
+        try:
+            remote = cloud_backup.remote_backups()
+        except cloud_backup.CloudBackupError as error:
+            remote_error = str(error)
     return render(
         request,
         "core/backup.html",
@@ -232,8 +362,63 @@ def backup_page(request):
             "backups": backup.list_backups(),
             "folder": backup.backup_dir(),
             "keep": settings.SUITE_BACKUP_KEEP,
+            "cloud": cloud,
+            "cloud_on": cloud_backup.is_set_up(),
+            "cloud_where": cloud_backup.describe(cloud),
+            "cloud_last_at": last_at,
+            "remote": remote,
+            "remote_error": remote_error,
+            "listed": request.GET.get("list") == "1",
+            "min_passphrase": cloud_backup.MIN_PASSPHRASE,
         },
     )
+
+
+def _cloud(request, action):
+    """Set up, send, switch off or restore from the encrypted cloud backup."""
+    post = request.POST
+    try:
+        if action == "cloud_setup":
+            kind = post.get("kind")
+            options = (
+                {"folder": post.get("folder", "").strip()}
+                if kind == "folder"
+                else {
+                    key: post.get(key, "")
+                    for key in ("endpoint", "region", "bucket", "prefix", "access_key")
+                }
+                | {"secret_key": post.get("secret_key") or None}
+            )
+            if post.get("passphrase") != post.get("passphrase2"):
+                raise cloud_backup.CloudBackupError("The two passphrases aren't the same.")
+            cloud_backup.set_up(
+                kind=kind,
+                passphrase=post.get("passphrase", ""),
+                keep=post.get("keep") or cloud_backup.DEFAULT_KEEP,
+                user=request.user,
+                **options,
+            )
+            messages.success(request, "Cloud backup is set up. Keep the passphrase safe.")
+        elif action == "cloud_send":
+            name = cloud_backup.send(user=request.user)
+            messages.success(request, f"Encrypted backup {name} sent.")
+        elif action == "cloud_off":
+            cloud_backup.turn_off(user=request.user)
+            messages.success(request, "Cloud backup is off. The copies already sent are kept.")
+        elif action == "cloud_restore":
+            if post.get("confirm") != "yes":
+                raise cloud_backup.CloudBackupError(
+                    "Tick the box to confirm that everything will be replaced."
+                )
+            plain = cloud_backup.fetch(post.get("name", ""), post.get("passphrase", ""))
+            return _restore_from(request, plain)
+    except backup.BackupError as error:
+        if action == "cloud_send":
+            cloud_backup.note_failure(error)
+        messages.error(request, str(error))
+    except (OSError, ValueError) as error:
+        messages.error(request, f"That didn't work: {error}")
+    return redirect("backup")
 
 
 def _restore(request):
@@ -244,8 +429,23 @@ def _restore(request):
     if request.POST.get("confirm") != "yes":
         messages.error(request, "Tick the box to confirm that everything will be replaced.")
         return redirect("backup")
+    if upload.read(len(cloud_backup.MAGIC)) == cloud_backup.MAGIC:
+        upload.seek(0)
+        plain = io.BytesIO()
+        try:
+            cloud_backup.decrypt_with_passphrase(upload, plain, request.POST.get("passphrase", ""))
+        except backup.BackupError as error:
+            messages.error(request, str(error))
+            return redirect("backup")
+        plain.seek(0)
+        return _restore_from(request, plain)
+    upload.seek(0)
+    return _restore_from(request, upload)
+
+
+def _restore_from(request, fileobj):
     try:
-        safety = backup.restore(upload, user=request.user)
+        safety = backup.restore(fileobj, user=request.user)
     except backup.BackupError as error:
         messages.error(request, str(error))
         return redirect("backup")

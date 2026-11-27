@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}Security{% endblock %}
+{% block content %}
+<div class="page-head"><hgroup><h1>Security</h1><p>Two-step sign-in asks for a code from your phone after your password, so a stolen password isn't enough.</p></hgroup></div>
+{% if asked and not found.is_on %}<p class="flash flash-warning">{% icon "lock" %}<span>The Owner requires two-step sign-in. Set it up to carry on.</span></p>{% endif %}
+{% if error %}<p role="alert" class="flash flash-error">{% icon "circle-alert" %}<span>{{ error }}</span></p>{% endif %}
+
+{% if backup_codes %}
+<article style="border-color:#BFE6D2">
+  <header><h3>{% icon "shield-check" %} Your backup codes</h3></header>
+  <p><strong>Save these now</strong>: print them or keep them in a password manager. Each works once, if you lose your phone. They won't be shown again.</p>
+  <ul class="backup-codes">{% for code in backup_codes %}<li class="mono">{{ code }}</li>{% endfor %}</ul>
+  <p><button type="button" class="secondary" onclick="window.print()">{% icon "printer" %}Print</button></p>
+</article>
+{% endif %}
+
+<article>
+  <header><h3>{% icon "lock" %} Two-step sign-in</h3>{% if found.is_on %}{% badge "On" "green" %}{% else %}{% badge "Off" "grey" %}{% endif %}</header>
+  {% if found.is_on %}
+    <p>On since {{ found.confirmed_at|date:"j F Y" }}. You have {{ left }} unused backup code{{ left|pluralize }}.</p>
+    <div class="grid" style="margin:0">
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="codes">
+        <label for="codes-code">New backup codes</label>
+        <input id="codes-code" name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Code from your app" required>
+        <button type="submit" class="secondary">Make new backup codes</button>
+      </form>
+      {% if not required or is_owner %}
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="off">
+        <label for="off-code">Turn it off</label>
+        <input id="off-code" name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Code from your app" required>
+        <button type="submit" class="danger-outline">Turn off</button>
+      </form>
+      {% endif %}
+    </div>
+  {% elif found %}
+    <div class="setup-2fa">
+      <div class="qr">{{ qr }}</div>
+      <ol>
+        <li>Install an authenticator app on your phone: Google Authenticator, Microsoft Authenticator, 1Password or similar.</li>
+        <li>In the app, add an account and scan this QR code. Can't scan? Type this key: <code>{{ secret_groups }}</code></li>
+        <li>Type the 6-digit code the app shows:
+          <form method="post" style="margin-top:0.5rem">{% csrf_token %}<input type="hidden" name="action" value="confirm">
+            <input name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="123 456" required autofocus aria-label="Code from the app" style="max-width:12rem;display:inline-block;margin-right:0.5rem">
+            <button type="submit">Turn on</button>
+          </form>
+        </li>
+      </ol>
+    </div>
+  {% else %}
+    <p>You'll need an authenticator app on your phone. It takes a minute.</p>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="start"><button type="submit">{% icon "shield-check" %}Set up two-step sign-in</button></form>
+  {% endif %}
+</article>
+
+{% if is_owner %}
+<article>
+  <header><h3>{% icon "users" %} For everyone</h3>{% if required %}{% badge "Required" "green" %}{% endif %}</header>
+  {% if required %}
+    <p>Everyone must use two-step sign-in. People without it are asked to set it up when they next sign in.</p>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="allow"><button type="submit" class="secondary">Leave it to each person</button></form>
+  {% else %}
+    <p>Make everyone set up two-step sign-in. Recommended when more than one person uses the suite.</p>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="require"><button type="submit" class="secondary">Require it for everyone</button></form>
+  {% endif %}
+</article>
+{% endif %}
+{% endblock %}

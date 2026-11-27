@@ -90,7 +90,7 @@ Effort: **S** = weeks, **M** = 1–2 months, **L** = several months.
 
 | Tool | What it does | Effort | Verdict |
 |---|---|---|---|
-| Appointments | Public booking page, availability | M | **Next** |
+| Appointments | Public booking page, availability | M | **Built** (Phase 5) |
 | Helpdesk | Tickets from email or a form | M | **Later** |
 | Forms and surveys | Forms that feed CRM or tickets | S | **Later** |
 

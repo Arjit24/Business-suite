@@ -10,6 +10,7 @@ repos:
       - id: check-toml
       - id: check-merge-conflict
       - id: check-added-large-files
+        exclude: ^core/fonts/  # the PDF fonts (core/fonts/README.md) are 60–620 KB each
       - id: detect-private-key
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.6

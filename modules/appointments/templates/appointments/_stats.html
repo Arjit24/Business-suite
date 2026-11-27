@@ -1,0 +1,7 @@
+{% load appointments_tags suite_ui %}{% if perms.appointments.view_appointments %}{% appointments_summary as ap %}
+<a class="stat" href="{% url 'appointments:index' %}">
+  <span class="stat-label">{% icon "calendar" "icon-sm" %}Appointments today</span>
+  <span class="stat-value">{{ ap.today }}</span>
+  <span class="stat-note">{% if ap.requested %}{{ ap.requested }} waiting to be confirmed{% else %}{{ ap.next_week }} in the next 7 days{% endif %}</span>
+</a>
+{% endif %}

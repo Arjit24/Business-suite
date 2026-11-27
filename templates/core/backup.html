@@ -29,12 +29,46 @@
   {% else %}<p class="muted">None yet.</p>{% endif %}
 </article>
 
+<article id="cloud">
+  <header><h3>{% icon "lock" %} Encrypted cloud backup</h3>{% if cloud_on %}{% badge "On" "green" %}{% else %}{% badge "Off" "grey" %}{% endif %}</header>
+  {% if cloud_on %}
+    <p>Every day, a backup is encrypted on this computer and sent to <strong>{{ cloud_where }}</strong>. The newest {{ cloud.keep }} are kept there.</p>
+    {% if cloud.last %}<p class="flash {% if cloud.last.ok %}flash-success{% else %}flash-error{% endif %}">{% if cloud.last.ok %}{% icon "circle-check" %}<span>Last sent {{ cloud_last_at|date:"j M Y, H:i" }}: {{ cloud.last.name }} ({{ cloud.last.size|filesizeformat }}).</span>{% else %}{% icon "circle-alert" %}<span>The last try failed: {{ cloud.last.error }}</span>{% endif %}</p>{% endif %}
+    <div class="actions">
+      <form method="post" class="inline">{% csrf_token %}<input type="hidden" name="action" value="cloud_send"><button type="submit">{% icon "upload" %}Send a backup now</button></form>
+      <a role="button" class="secondary" href="?list=1#cloud">{% icon "list" %}Show the copies</a>
+      <form method="post" class="inline" onsubmit="return confirm('Stop sending backups? The copies already sent are kept.')">{% csrf_token %}<input type="hidden" name="action" value="cloud_off"><button type="submit" class="danger-outline">Turn off</button></form>
+    </div>
+    {% if listed %}
+      {% if remote_error %}<p class="flash flash-error">{% icon "circle-alert" %}<span>{{ remote_error }}</span></p>
+      {% elif remote %}
+      <div class="table-wrap"><table><thead><tr><th>Copy</th><th>Sent</th><th class="num">Size</th></tr></thead><tbody>
+        {% for r in remote %}<tr><td class="mono">{{ r.name }}</td><td class="muted">{{ r.modified|date:"Y-m-d H:i" }}</td><td class="num">{{ r.size|filesizeformat }}</td></tr>{% endfor %}
+      </tbody></table></div>
+      <details><summary>Restore from one of these copies</summary>
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="cloud_restore">
+          <label for="cr-name">Copy</label><select id="cr-name" name="name">{% for r in remote %}<option>{{ r.name }}</option>{% endfor %}</select>
+          <label for="cr-pass">Passphrase</label><input id="cr-pass" type="password" name="passphrase" autocomplete="off" required>
+          <label class="checkbox"><input type="checkbox" name="confirm" value="yes" required>I understand that everything will be replaced</label>
+          <button type="submit" class="contrast">{% icon "rotate-ccw" %}Restore</button>
+        </form>
+      </details>
+      {% else %}<p class="muted">No copies there yet.</p>{% endif %}
+    {% endif %}
+    <details><summary>Change where backups go, or the passphrase</summary>{% include "core/_cloud_form.html" %}</details>
+  {% else %}
+    <p>Keep a copy away from this computer, in case it's lost or broken. Backups are encrypted here with your passphrase before they leave, so the storage can't read them.</p>
+    {% include "core/_cloud_form.html" %}
+  {% endif %}
+</article>
+
 <article style="border-color:#F5C2BD">
   <header><h3>{% icon "rotate-ccw" %} Restore a backup</h3></header>
   <p class="flash flash-warning">{% icon "triangle-alert" %}<span><strong>Everything in the app is replaced by what's in the backup.</strong> Your current data is saved in the backup folder first, so you can go back. Everyone is signed out.</span></p>
   <form method="post" enctype="multipart/form-data">
     {% csrf_token %}<input type="hidden" name="action" value="restore">
-    <label for="restore-file">Backup file (.zip)</label><input id="restore-file" type="file" name="file" accept=".zip,application/zip" required>
+    <label for="restore-file">Backup file (.zip, or an encrypted .suitebak)</label><input id="restore-file" type="file" name="file" accept=".zip,.suitebak,application/zip" required>
+    <label for="restore-pass">Passphrase <small class="muted">(only for an encrypted backup)</small></label><input id="restore-pass" type="password" name="passphrase" autocomplete="off">
     <label class="checkbox"><input type="checkbox" name="confirm" value="yes" required>I understand that everything will be replaced</label>
     <button type="submit" class="contrast">{% icon "rotate-ccw" %}Restore</button>
   </form>

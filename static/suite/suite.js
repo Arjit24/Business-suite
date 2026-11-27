@@ -21,6 +21,15 @@
     el.textContent = minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min`;
   });
   if (since.length) { tick(); setInterval(tick, 30000); }
+  // Cloud backup form: show the fields for the kind of storage chosen.
+  document.querySelectorAll("[data-cloud-form]").forEach((form) => {
+    const show = () => {
+      const kind = (form.querySelector("input[name=kind]:checked") || {}).value;
+      form.querySelectorAll("[data-for]").forEach((part) => { part.hidden = part.dataset.for !== kind; });
+    };
+    form.addEventListener("change", show);
+    show();
+  });
   // Close the user menu and other dropdowns when clicking elsewhere.
   document.addEventListener("click", (event) => {
     document.querySelectorAll("details.user-menu[open], details.dropdown[open]").forEach((menu) => {

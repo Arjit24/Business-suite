@@ -17,6 +17,7 @@ DATA_DIR = data_dir()
 SECRET_KEY = load_or_create_secret_key(DATA_DIR)
 MEDIA_ROOT = DATA_DIR / "media"
 SUITE_BACKUP_DIR = DATA_DIR / "backups"
+SUITE_CLOUD_BACKUP_CONFIG = DATA_DIR / "cloud-backup.json"  # holds storage keys: 0600
 DEBUG = env_bool("SUITE_DEBUG", default=False)
 ALLOWED_HOSTS = env_list("SUITE_ALLOWED_HOSTS")
 CSRF_TRUSTED_ORIGINS = env_list("SUITE_CSRF_TRUSTED_ORIGINS")

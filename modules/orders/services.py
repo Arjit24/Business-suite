@@ -228,13 +228,27 @@ def _replace_lines(document, lines):
 
 
 def _replace_taxes(document, rates):
+    """Store the taxes on the document. Plugins can change them first (hook
+    "orders.document_taxes"), e.g. to split GST into CGST and SGST."""
+    from core.hooks import TaxLine, pipe
+
+    lines = [
+        TaxLine(
+            rate.name,
+            rate.rate,
+            # a TaxRate, or a tax kept from the document (or its source): its TaxRate
+            rate if isinstance(rate, TaxRate) else getattr(rate, "tax_rate", None),
+        )
+        for rate in rates
+    ]
+    lines = pipe("orders.document_taxes", lines, document=document)
     document.taxes.all().delete()
-    for position, rate in enumerate(rates):
+    for position, line in enumerate(lines):
         DocumentTax.objects.create(
             document=document,
-            tax_rate=rate if isinstance(rate, TaxRate) else None,
-            name=rate.name,
-            rate=rate.rate,
+            tax_rate=line.tax_rate,
+            name=line.name[:50],
+            rate=line.rate,
             position=position,
         )
 
@@ -659,6 +673,15 @@ def create_quote(contact_id, lines, *, user=None, **fields) -> Document:
     if contact is None:
         raise OrderError("That contact no longer exists.")
     return create_document(Kind.QUOTE, contact=contact, lines=lines, user=user, **fields)
+
+
+def ensure_tax_rate(name: str, rate) -> tuple[TaxRate, bool]:
+    """The tax rate with this name, made if missing: (rate, created). Used by
+    plugins that set up a country's standard rates."""
+    found = TaxRate.objects.filter(name__iexact=name).first()
+    if found is not None:
+        return found, False
+    return TaxRate.objects.create(name=name, rate=Decimal(rate)), True
 
 
 def create_invoice(contact_id, lines, *, user=None, **fields) -> Document:

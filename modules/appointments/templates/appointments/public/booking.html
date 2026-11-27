@@ -1,0 +1,22 @@
+{% extends "appointments/public/base.html" %}
+{% load suite_ui appointments_tags %}
+{% block title %}Your appointment · {{ business_name }}{% endblock %}
+{% block content %}
+<article>
+  {% if appointment.status == "requested" %}<h1>Thank you, we've got your request</h1><p>We'll confirm it soon. Keep this page's address to check or cancel it.</p>
+  {% elif appointment.status == "confirmed" %}<h1>Your appointment is booked</h1><p>Keep this page's address to check or cancel it.</p>
+  {% elif appointment.status == "cancelled" %}<h1>This appointment is cancelled</h1>
+  {% else %}<h1>Your appointment</h1>{% endif %}
+  <dl>
+    <dt>What</dt><dd>{{ appointment.service.name }}</dd>
+    <dt>When</dt><dd><strong>{{ appointment.starts_at|date:"l j F Y, H:i" }}</strong>–{{ appointment.ends_at|date:"H:i" }}</dd>
+    <dt>Name</dt><dd>{{ appointment.name }}</dd>
+    <dt>Status</dt><dd>{% badge appointment.get_status_display appointment|status_tone %}</dd>
+  </dl>
+  {% if settings.message %}<p class="muted">{{ settings.message|linebreaksbr }}</p>{% endif %}
+  <div class="actions">
+    {% if can_cancel %}<form method="post" action="{% url 'appointments:booking_cancel' appointment.token %}" class="inline" onsubmit="return confirm('Cancel this appointment?')">{% csrf_token %}<button type="submit" class="danger-outline">{% icon "x" %}Cancel the appointment</button></form>{% endif %}
+    {% if settings.online %}<a role="button" class="secondary" href="{% url 'appointments:book' %}">Book another</a>{% endif %}
+  </div>
+</article>
+{% endblock %}
