@@ -66,7 +66,7 @@ def test_page_lists_every_module_with_dependencies(client):
     rows = {r["manifest"].key: r for r in client.get(MODULES).context["rows"]}
     assert set(rows) == {"contacts", "crm", "orders", "inventory", "projects"}
     assert rows["orders"]["depends_on"] == ["Contacts"]
-    assert set(rows["contacts"]["needed_by"]) == {"CRM", "Orders"}
+    assert set(rows["contacts"]["needed_by"]) == {"CRM", "Orders", "Projects"}
 
 
 def test_switch_on_and_off_through_the_page(client):

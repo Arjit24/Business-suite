@@ -1,0 +1,16 @@
+{% load suite_ui %}{% if timer %}
+<div class="timer-bar is-running">
+  <span class="timer-dot" aria-hidden="true"></span>
+  <div><strong>Timer running</strong> on <a href="{{ timer.project.get_absolute_url }}">{{ timer.project.name }}</a>{% if timer.task %} · {{ timer.task.title }}{% endif %}<br>
+    <small class="muted">Since {{ timer.started_at|time:"H:i" }} · <span data-since="{{ timer.started_at|date:'c' }}"></span></small></div>
+  <form method="post" action="{% url 'projects:timer_stop' %}" class="inline">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" class="contrast">{% icon "clock" %}Stop and log</button></form>
+</div>
+{% elif timer_form %}
+<form method="post" action="{% url 'projects:timer_start' %}" class="timer-bar">
+  {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <span class="module-icon">{% icon "clock" %}</span>
+  <select name="project" aria-label="Project" required><option value="">Project…</option>{% for p in timer_form.fields.project.queryset %}<option value="{{ p.pk }}">{{ p }}</option>{% endfor %}</select>
+  <input type="text" name="note" placeholder="What are you working on?" aria-label="Note" maxlength="255">
+  <button type="submit">{% icon "clock" %}Start timer</button>
+</form>
+{% endif %}

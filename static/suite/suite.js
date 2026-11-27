@@ -14,6 +14,13 @@
     });
     document.addEventListener("keydown", (event) => { if (event.key === "Escape") setOpen(false); });
   }
+  // Running timers: show how long they have been going.
+  const since = document.querySelectorAll("[data-since]");
+  const tick = () => since.forEach((el) => {
+    const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(el.dataset.since)) / 60000));
+    el.textContent = minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min`;
+  });
+  if (since.length) { tick(); setInterval(tick, 30000); }
   // Close the user menu and other dropdowns when clicking elsewhere.
   document.addEventListener("click", (event) => {
     document.querySelectorAll("details.user-menu[open], details.dropdown[open]").forEach((menu) => {

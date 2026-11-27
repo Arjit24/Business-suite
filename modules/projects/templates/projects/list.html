@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}Projects{% endblock %}
+{% block content %}
+<div class="page-head">
+  <hgroup><h1>Projects</h1><p>Work for your customers, with its tasks and the time spent on it.</p></hgroup>
+  <div class="actions">
+    {% if perms.projects.manage_projects %}<a role="button" href="{% url 'projects:project_create' %}">{% icon "plus" %}New project</a>{% endif %}
+    <a role="button" class="secondary" href="{% url 'projects:board' %}">{% icon "kanban" %}Task board</a>
+  </div>
+</div>
+<nav class="tabs" aria-label="Filter by status">
+  {% for value, label in statuses %}<a href="?status={{ value }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}"{% if value == status %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>
+<form method="get" role="search"><input type="hidden" name="status" value="{{ status }}"><input type="search" name="q" value="{{ q }}" placeholder="Search name, code or customer" aria-label="Search projects"><button type="submit" class="secondary">Search</button></form>
+{% if rows %}
+<div class="project-grid">
+  {% for row in rows %}{% with p=row.project %}
+  <a class="project-card" href="{{ p.get_absolute_url }}">
+    <div class="project-card-head">
+      <span class="module-icon">{% icon "folder-kanban" %}</span>
+      <div><strong>{{ p.name }}</strong><small class="muted">{% if p.code %}{{ p.code }} · {% endif %}{{ p.contact.name|default:"No customer" }}</small></div>
+      {% if p.is_late %}{% badge "Late" "red" %}{% else %}{% badge p.get_status_display %}{% endif %}
+    </div>
+    <div class="progress" role="img" aria-label="{{ row.progress }}% of tasks done"><span style="width: {{ row.progress }}%"></span></div>
+    <div class="project-card-meta">
+      <span>{% icon "circle-check" "icon-sm" %} {{ p.done_count }}/{{ p.task_count }} tasks</span>
+      <span>{% icon "clock" "icon-sm" %} {{ row.hours|qty }} h{% if p.budget_hours %} of {{ p.budget_hours|qty }}{% endif %}</span>
+      {% if p.due_date %}<span>{% icon "calendar" "icon-sm" %} {{ p.due_date|date:"j M" }}</span>{% endif %}
+      {% if p.owner %}<span class="avatar" style="width:1.5rem;height:1.5rem;font-size:0.6rem;margin-left:auto" title="{{ p.owner.get_username }}">{{ p.owner.get_username|initials }}</span>{% endif %}
+    </div>
+  </a>
+  {% endwith %}{% endfor %}
+</div>
+{% else %}
+<div class="empty">{% icon "folder-kanban" %}<strong>{% if q %}No projects match{% else %}No projects here yet{% endif %}</strong>
+  {% if perms.projects.manage_projects and not q %}<p>Start one for a customer, then add its tasks and log time against it.</p><div class="actions"><a role="button" href="{% url 'projects:project_create' %}">{% icon "plus" %}New project</a></div>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}{{ project.name }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="{% url 'projects:index' %}">Projects</a></li><li>{{ project.name }}</li></ul></nav>
+<div class="page-head">
+  <hgroup>
+    <h1>{{ project.name }}</h1>
+    <p>{% if project.code %}<span class="mono">{{ project.code }}</span> · {% endif %}{% if project.contact %}{% if perms.contacts.view_contacts %}<a href="{{ project.contact.get_absolute_url }}">{{ project.contact.name }}</a>{% else %}{{ project.contact.name }}{% endif %} · {% endif %}{% if project.is_late %}{% badge "Late" "red" %}{% else %}{% badge project.get_status_display %}{% endif %}</p>
+  </hgroup>
+  <div class="actions">
+    {% if perms.projects.log_time and project.is_open %}
+      {% if timer %}
+        {% if timer.project_id == project.pk %}<form method="post" action="{% url 'projects:timer_stop' %}" class="inline">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button type="submit" class="contrast">{% icon "clock" %}Stop timer</button></form>{% endif %}
+      {% else %}
+        <form method="post" action="{% url 'projects:timer_start' %}" class="inline">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}"><input type="hidden" name="next" value="{{ request.path }}"><button type="submit">{% icon "clock" %}Start timer</button></form>
+      {% endif %}
+      <a role="button" class="secondary" href="{% url 'projects:time_create' %}?project={{ project.pk }}&amp;next={{ request.path|urlencode }}">{% icon "plus" %}Log time</a>
+    {% endif %}
+    {% if perms.projects.manage_projects %}<a role="button" class="secondary" href="{% url 'projects:project_edit' project.pk %}">{% icon "pencil" %}Edit</a>{% endif %}
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat"><span class="stat-label">{% icon "circle-check" "icon-sm" %}Tasks done</span><span class="stat-value">{{ summary.done }} <small class="muted">/ {{ summary.tasks }}</small></span>
+    <div class="progress" style="margin-top:0.5rem"><span style="width: {{ summary.progress }}%"></span></div>
+    {% if summary.overdue %}<span class="stat-note" style="color:var(--red)">{{ summary.overdue }} overdue</span>{% endif %}</div>
+  <div class="stat"><span class="stat-label">{% icon "clock" "icon-sm" %}Hours logged</span><span class="stat-value{% if summary.budget_used and summary.budget_used > 100 %} bad{% endif %}">{{ summary.hours|qty }}</span>
+    {% if project.budget_hours %}<div class="progress{% if summary.budget_used > 100 %} over{% endif %}" style="margin-top:0.5rem"><span style="width: {{ summary.budget_used|default:0|percent_of:100 }}%"></span></div><span class="stat-note">{{ summary.budget_used }}% of {{ project.budget_hours|qty }} h budgeted</span>{% else %}<span class="stat-note">{{ summary.billable|qty }} h billable</span>{% endif %}</div>
+  <div class="stat"><span class="stat-label">{% icon "wallet" "icon-sm" %}Not yet invoiced</span><span class="stat-value{% if summary.unbilled %} warn{% endif %}">{{ summary.unbilled|qty }} h</span>
+    <span class="stat-note">{% if summary.unbilled_value is not None %}{% money summary.unbilled_value %} at {% money project.hourly_rate %}/h{% else %}No hourly rate set{% endif %}</span>
+    {% if summary.unbilled and perms.projects.invoice_time and orders_on %}<a role="button" class="small" style="margin-top:0.6rem" href="{% url 'projects:project_invoice' project.pk %}">{% icon "receipt" "icon-sm" %}Invoice this time</a>{% endif %}</div>
+  <div class="stat"><span class="stat-label">{% icon "calendar" "icon-sm" %}Deadline</span><span class="stat-value" style="font-size:1.2rem">{{ project.due_date|date:"j M Y"|default:"—" }}</span><span class="stat-note">{% if project.start_date %}Started {{ project.start_date|date:"j M Y" }}{% endif %}{% if project.owner %} · Lead: {{ project.owner.get_username }}{% endif %}</span></div>
+</div>
+
+<div class="page-head" style="margin-bottom:0.75rem"><h2 style="margin:0">Tasks</h2>{% if perms.projects.manage_tasks %}<a role="button" class="secondary small" href="{% url 'projects:task_create' %}?project={{ project.pk }}">{% icon "plus" "icon-sm" %}New task</a>{% endif %}</div>
+<div id="board">{% include "projects/_board.html" %}</div>
+
+<div class="two-col" style="margin-top:1rem">
+  <article>
+    <header><h3>Recent time</h3>{% if perms.projects.log_time %}<a href="{% url 'projects:timesheet' %}">Timesheet</a>{% endif %}</header>
+    {% if entries %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Date</th><th>Who</th><th>Task</th><th>Note</th><th class="num">Hours</th><th></th></tr></thead>
+      <tbody>{% for e in entries %}
+        <tr><td class="muted">{{ e.date|date:"j M" }}</td><td>{{ e.user.get_username }}</td><td>{{ e.task.title|default:"" }}</td><td>{{ e.note }}</td><td class="num">{{ e.hours|qty }}</td>
+          <td>{% if e.is_invoiced %}{% badge "Invoiced" "green" %}{% elif not e.billable %}{% badge "Not billable" "grey" %}{% endif %}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="muted">No time logged yet.</p>{% endif %}
+  </article>
+  <div>
+    {% if project.description %}<article><header><h3>About</h3></header><p>{{ project.description|linebreaksbr }}</p></article>{% endif %}
+    {% if perms.projects.manage_projects %}<p><a href="{% url 'projects:project_delete' project.pk %}" class="muted">{% icon "trash-2" "icon-sm" %} Delete this project</a></p>{% endif %}
+  </div>
+</div>
+{% endblock %}

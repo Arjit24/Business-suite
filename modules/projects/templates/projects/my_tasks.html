@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}My tasks{% endblock %}
+{% block content %}
+<div class="page-head"><hgroup><h1>My tasks</h1><p>Everything assigned to you, the soonest due first.</p></hgroup></div>
+<nav class="tabs" aria-label="Which tasks"><a href="?show=open"{% if show == "open" %} aria-current="page"{% endif %}>Open</a><a href="?show=all"{% if show != "open" %} aria-current="page"{% endif %}>All</a></nav>
+{% if page.object_list %}
+<div class="table-wrap"><table>
+  <thead><tr><th>Task</th><th>Project</th><th>Status</th><th>Due</th><th>Priority</th></tr></thead>
+  <tbody>{% for t in page.object_list %}
+    <tr><td><a href="{{ t.get_absolute_url }}">{{ t.title }}</a></td><td>{{ t.project.name }}</td>
+      <td>{% if t.is_done %}{% badge "Done" "green" %}{% elif t.status == "doing" %}{% badge t.get_status_display "blue" %}{% elif t.status == "waiting" %}{% badge t.get_status_display "amber" %}{% else %}{% badge t.get_status_display "grey" %}{% endif %}</td>
+      <td{% if t.is_overdue %} style="color:var(--red);font-weight:600"{% endif %}>{{ t.due_date|date:"j M Y"|default:"" }}</td>
+      <td>{% if t.priority == "high" %}{% badge "High" "red" %}{% elif t.priority == "low" %}<span class="muted">Low</span>{% endif %}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% include "core/_pager.html" %}
+{% else %}<div class="empty">{% icon "circle-check" %}<strong>Nothing assigned to you</strong></div>{% endif %}
+{% endblock %}

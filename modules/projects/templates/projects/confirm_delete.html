@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Delete {{ object }}{% endblock %}
+{% block content %}
+<article class="narrow">
+  <h1>Delete {{ object }}?</h1>
+  {% if has_time %}
+    <p>Time has been logged on it, so it can't be deleted. Mark it done or cancelled instead.</p>
+    <p><a role="button" class="secondary" href="{{ back.get_absolute_url }}">Back</a></p>
+  {% else %}
+    <p>This can't be undone.</p>
+    <form method="post">{% csrf_token %}<div class="actions"><button type="submit" class="contrast">Delete</button><a role="button" class="secondary" href="{{ back.get_absolute_url }}">Cancel</a></div></form>
+  {% endif %}
+</article>
+{% endblock %}

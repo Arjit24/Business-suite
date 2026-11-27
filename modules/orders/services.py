@@ -661,6 +661,14 @@ def create_quote(contact_id, lines, *, user=None, **fields) -> Document:
     return create_document(Kind.QUOTE, contact=contact, lines=lines, user=user, **fields)
 
 
+def create_invoice(contact_id, lines, *, user=None, **fields) -> Document:
+    """Make a draft invoice for a contact. Used by Projects for billable time."""
+    contact = contacts.get_contact(contact_id)
+    if contact is None:
+        raise OrderError("That contact no longer exists.")
+    return create_document(Kind.INVOICE, contact=contact, lines=lines, user=user, **fields)
+
+
 def summary(document_id) -> dict | None:
     """A plain description of a document, for links from other modules."""
     document = get_document(document_id)

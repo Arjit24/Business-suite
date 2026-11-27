@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{% if task %}Edit {{ task.title }}{% else %}New task{% endif %}{% endblock %}
+{% block content %}
+<article class="narrow wide">
+  <h1>{% if task %}Edit task{% else %}New task{% endif %}</h1>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.as_div }}
+    <input type="hidden" name="next" value="{{ request.GET.next }}">
+    <div class="actions"><button type="submit">Save</button><a role="button" class="secondary" href="{% if task %}{{ task.get_absolute_url }}{% else %}{% url 'projects:board' %}{% endif %}">Cancel</a></div>
+  </form>
+</article>
+{% endblock %}
