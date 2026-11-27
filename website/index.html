@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Business Suite: contacts, sales, stock, deals and projects for small businesses</title>
-  <meta name="description" content="Business Suite is a free, open-source app for small businesses: contacts, CRM, quotes and invoices, purchases, stock, projects and time tracking, in one place. It runs on your own computer or server and works offline.">
+  <title>Business Suite: contacts, sales, stock, projects, appointments and staff for small businesses</title>
+  <meta name="description" content="Business Suite is a free, open-source app for small businesses: contacts, CRM, quotes and invoices, purchases, stock, projects and time tracking, expenses, appointments with online booking, a staff directory and leave, in one place. It runs on your own computer or server and works offline.">
   <meta name="theme-color" content="#12141C">
   <link rel="icon" href="img/icon-32.png" sizes="32x32">
   <link rel="apple-touch-icon" href="img/icon-180.png">
@@ -125,12 +125,16 @@
           <li><span class="module-icon"><svg class="icon"><use href="img/icons.svg#shopping-cart"></use></svg></span><h3>Purchases</h3><p>Purchase orders to suppliers, goods received in parts, and bills to pay.</p></li>
           <li><span class="module-icon"><svg class="icon"><use href="img/icons.svg#package"></use></svg></span><h3>Inventory</h3><p>Products with pictures, stock at several locations, a full history of every change, and low-stock alerts.</p></li>
           <li><span class="module-icon"><svg class="icon"><use href="img/icons.svg#folder-kanban"></use></svg></span><h3>Projects</h3><p>Projects with a task board, a timer and weekly timesheets. Billable hours become an invoice in one click.</p></li>
+          <li><span class="module-icon"><svg class="icon"><use href="img/icons.svg#wallet"></use></svg></span><h3>Expenses</h3><p>What you spend, by category, with a photo of each receipt. Costs for a customer go on their invoice.</p></li>
+          <li><span class="module-icon"><svg class="icon"><use href="img/icons.svg#calendar"></use></svg></span><h3>Appointments</h3><p>Your services, opening hours and a week calendar, plus a booking page where customers pick a free time.</p></li>
+          <li><span class="module-icon"><svg class="icon"><use href="img/icons.svg#contact"></use></svg></span><h3>People and Leave</h3><p>A staff directory with private records only Managers see, leave requests and approvals, days left, and who's off when.</p></li>
         </ul>
         <ul class="extras">
           <li><svg class="icon"><use href="img/icons.svg#upload"></use></svg>Import from CSV or Excel</li>
           <li><svg class="icon"><use href="img/icons.svg#file-spreadsheet"></use></svg>Export everything to spreadsheets</li>
           <li><svg class="icon"><use href="img/icons.svg#shield-check"></use></svg>Owner, Manager and Staff roles</li>
           <li><svg class="icon"><use href="img/icons.svg#scroll-text"></use></svg>Every change in an audit log</li>
+          <li><svg class="icon"><use href="img/icons.svg#percent"></use></svg>Plugins for local rules, starting with India GST</li>
         </ul>
       </div>
     </section>
@@ -169,20 +173,21 @@
           <div class="head">
             <p class="eyebrow">Your data</p>
             <h2>Your records stay with you.</h2>
-            <p class="lead">Nothing is uploaded and there's no account to make. The app keeps your business in one folder you choose.</p>
+            <p class="lead">Nothing is uploaded unless you choose to, and there's no account to make. The app keeps your business in one folder you choose.</p>
           </div>
           <ul class="tree" aria-label="What is in the app's data folder">
             <li><b>Your data folder</b></li>
             <li><i>suite.sqlite3</i><span>every record, in one file</span></li>
             <li><i>backups/</i><span>a copy every day, and before each update</span></li>
-            <li><i>media/</i><span>product pictures</span></li>
+            <li><i>media/</i><span>product pictures, receipts and staff documents</span></li>
           </ul>
         </div>
         <dl class="rows">
           <div><dt><svg class="icon"><use href="img/icons.svg#archive"></use></svg>A copy every day</dt><dd>The app saves a backup by itself and keeps the last seven, plus one before every update.</dd></div>
           <div><dt><svg class="icon"><use href="img/icons.svg#download"></use></svg>A backup you can carry</dt><dd>Download everything as one file and restore it on any computer.</dd></div>
+          <div><dt><svg class="icon"><use href="img/icons.svg#hard-drive"></use></svg>An off-site copy, if you want one</dt><dd>Send a daily backup to your own cloud folder or storage, encrypted on your computer first with a passphrase only you know.</dd></div>
           <div><dt><svg class="icon"><use href="img/icons.svg#file-spreadsheet"></use></svg>Never locked in</dt><dd>Export every record as spreadsheets whenever you like.</dd></div>
-          <div><dt><svg class="icon"><use href="img/icons.svg#lock"></use></svg>Private by design</dt><dd>Passwords are stored with Argon2, sign-in attempts are limited, and every change is logged.</dd></div>
+          <div><dt><svg class="icon"><use href="img/icons.svg#lock"></use></svg>Private by design</dt><dd>Passwords are stored with Argon2, sign-in attempts are limited, two-step sign-in with an authenticator app is built in, and every change is logged.</dd></div>
         </dl>
       </div>
     </section>
