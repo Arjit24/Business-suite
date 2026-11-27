@@ -29,3 +29,4 @@ MEDIA_ROOT = Path(tempfile.mkdtemp(prefix="suite-test-media-"))
 # Static files are served from the source folders (whitenoise finders); no collectstatic.
 STATIC_ROOT = None
 SUITE_BACKUP_DIR = Path(tempfile.mkdtemp(prefix="suite-test-backups-"))
+SUITE_CLOUD_BACKUP_CONFIG = SUITE_BACKUP_DIR / "cloud-backup.json"

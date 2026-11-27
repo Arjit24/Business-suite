@@ -166,6 +166,7 @@ MEDIA_ROOT = BASE_DIR / "media"
 # Backups (core.backup). Desktop and server settings put them in the data folder.
 SUITE_BACKUP_DIR = BASE_DIR / "backups"
 SUITE_BACKUP_KEEP = 7  # automatic backups kept
+SUITE_CLOUD_BACKUP_CONFIG = BASE_DIR / "cloud-backup.json"  # set in desktop/server settings
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

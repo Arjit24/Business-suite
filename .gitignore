@@ -14,3 +14,4 @@ dist/
 htmlcov/
 .DS_Store
 website/_build/
+cloud-backup.json

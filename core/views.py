@@ -1,3 +1,6 @@
+import contextlib
+import datetime
+import io
 import tempfile
 
 from django.conf import settings
@@ -15,7 +18,7 @@ from django.utils.safestring import mark_safe
 from django.views.decorators.http import require_http_methods, require_safe
 from django.views.static import serve
 
-from core import audit, backup, modules, setup, two_factor
+from core import audit, backup, cloud_backup, modules, setup, two_factor
 from core.forms import AuditFilterForm, BusinessProfileForm, SetupForm
 from core.models import AuditEntry, BusinessProfile, User
 from core.modules import ModuleError, enable, enabled_manifests, get_manifest, quick_actions_for
@@ -338,7 +341,20 @@ def backup_page(request):
             return response
         if action == "restore":
             return _restore(request)
+        if action.startswith("cloud_"):
+            return _cloud(request, action)
         return redirect("backup")
+    cloud = cloud_backup.load()
+    last_at = None
+    if cloud.get("last", {}).get("at"):
+        with contextlib.suppress(ValueError):
+            last_at = datetime.datetime.fromisoformat(cloud["last"]["at"])
+    remote, remote_error = [], ""
+    if cloud_backup.is_set_up() and request.GET.get("list") == "1":
+        try:
+            remote = cloud_backup.remote_backups()
+        except cloud_backup.CloudBackupError as error:
+            remote_error = str(error)
     return render(
         request,
         "core/backup.html",
@@ -346,8 +362,63 @@ def backup_page(request):
             "backups": backup.list_backups(),
             "folder": backup.backup_dir(),
             "keep": settings.SUITE_BACKUP_KEEP,
+            "cloud": cloud,
+            "cloud_on": cloud_backup.is_set_up(),
+            "cloud_where": cloud_backup.describe(cloud),
+            "cloud_last_at": last_at,
+            "remote": remote,
+            "remote_error": remote_error,
+            "listed": request.GET.get("list") == "1",
+            "min_passphrase": cloud_backup.MIN_PASSPHRASE,
         },
     )
+
+
+def _cloud(request, action):
+    """Set up, send, switch off or restore from the encrypted cloud backup."""
+    post = request.POST
+    try:
+        if action == "cloud_setup":
+            kind = post.get("kind")
+            options = (
+                {"folder": post.get("folder", "").strip()}
+                if kind == "folder"
+                else {
+                    key: post.get(key, "")
+                    for key in ("endpoint", "region", "bucket", "prefix", "access_key")
+                }
+                | {"secret_key": post.get("secret_key") or None}
+            )
+            if post.get("passphrase") != post.get("passphrase2"):
+                raise cloud_backup.CloudBackupError("The two passphrases aren't the same.")
+            cloud_backup.set_up(
+                kind=kind,
+                passphrase=post.get("passphrase", ""),
+                keep=post.get("keep") or cloud_backup.DEFAULT_KEEP,
+                user=request.user,
+                **options,
+            )
+            messages.success(request, "Cloud backup is set up. Keep the passphrase safe.")
+        elif action == "cloud_send":
+            name = cloud_backup.send(user=request.user)
+            messages.success(request, f"Encrypted backup {name} sent.")
+        elif action == "cloud_off":
+            cloud_backup.turn_off(user=request.user)
+            messages.success(request, "Cloud backup is off. The copies already sent are kept.")
+        elif action == "cloud_restore":
+            if post.get("confirm") != "yes":
+                raise cloud_backup.CloudBackupError(
+                    "Tick the box to confirm that everything will be replaced."
+                )
+            plain = cloud_backup.fetch(post.get("name", ""), post.get("passphrase", ""))
+            return _restore_from(request, plain)
+    except backup.BackupError as error:
+        if action == "cloud_send":
+            cloud_backup.note_failure(error)
+        messages.error(request, str(error))
+    except (OSError, ValueError) as error:
+        messages.error(request, f"That didn't work: {error}")
+    return redirect("backup")
 
 
 def _restore(request):
@@ -358,8 +429,23 @@ def _restore(request):
     if request.POST.get("confirm") != "yes":
         messages.error(request, "Tick the box to confirm that everything will be replaced.")
         return redirect("backup")
+    if upload.read(len(cloud_backup.MAGIC)) == cloud_backup.MAGIC:
+        upload.seek(0)
+        plain = io.BytesIO()
+        try:
+            cloud_backup.decrypt_with_passphrase(upload, plain, request.POST.get("passphrase", ""))
+        except backup.BackupError as error:
+            messages.error(request, str(error))
+            return redirect("backup")
+        plain.seek(0)
+        return _restore_from(request, plain)
+    upload.seek(0)
+    return _restore_from(request, upload)
+
+
+def _restore_from(request, fileobj):
     try:
-        safety = backup.restore(upload, user=request.user)
+        safety = backup.restore(fileobj, user=request.user)
     except backup.BackupError as error:
         messages.error(request, str(error))
         return redirect("backup")
