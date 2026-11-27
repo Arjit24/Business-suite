@@ -2,7 +2,7 @@
 <a class="stat" href="{% url 'inventory:index' %}">
   <span class="stat-label">{% icon "package" "icon-sm" %}Products</span>
   <span class="stat-value">{{ s.products }}</span>
-  <span class="stat-note">{{ s.units|qty }} units, worth {% money s.value %} at cost</span>
+  <span class="stat-note">{{ s.units|qty }} units, worth {% money s.value compact=True %} at cost</span>
 </a>
 <a class="stat" href="{% url 'inventory:index' %}?low=1">
   <span class="stat-label">{% icon "triangle-alert" "icon-sm" %}Low on stock</span>

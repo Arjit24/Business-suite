@@ -35,6 +35,7 @@ manifest = ModuleManifest(
         ),
     ),
     dashboard_stats="leave/_stats.html",
+    dashboard_widget="leave/_widget.html",
     quick_actions=(MenuItem("Ask for leave", "leave:create", "request_leave", "calendar"),),
     hooks={"page.extra_rows": "modules.leave.services.employee_rows"},
 )

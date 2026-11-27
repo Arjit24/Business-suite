@@ -3,7 +3,7 @@
   <header><h3>Pipeline</h3><a href="{% url 'crm:board' %}">Open the board</a></header>
   {% if p.columns %}
   <ul class="bars">
-    {% for c in p.columns %}<li><span>{{ c.stage.name }} <small class="muted">({{ c.deals|length }})</small></span><span class="bar green"><span style="width: {{ c.total|percent_of:p.max }}%"></span></span><span class="num">{% money c.total %}</span></li>{% endfor %}
+    {% for c in p.columns %}<li><span>{{ c.stage.name }} <small class="muted">({{ c.deals|length }})</small></span><span class="bar green"><span style="width: {{ c.total|percent_of:p.max }}%"></span></span><span class="num">{% money c.total compact=True %}</span></li>{% endfor %}
   </ul>
   {% else %}<p class="muted">Add a lead to start your pipeline.</p>{% endif %}
 </article>

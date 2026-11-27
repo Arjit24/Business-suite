@@ -66,7 +66,7 @@
   {% if payments %}
   <div class="table-wrap"><table><thead><tr><th>Date</th><th>Method</th><th>Reference</th><th class="num">Amount</th>{% if perms.orders.record_payments %}<th></th>{% endif %}</tr></thead><tbody>
   {% for p in payments %}
-    <tr><td>{{ p.date|date:"Y-m-d" }}</td><td>{{ p.get_method_display }}</td><td>{{ p.reference }}{% if p.note %} <small class="muted">{{ p.note }}</small>{% endif %}</td><td class="num">{% money p.amount document.currency %}</td>
+    <tr><td>{{ p.date|date:"j M Y" }}</td><td>{{ p.get_method_display }}</td><td>{{ p.reference }}{% if p.note %} <small class="muted">{{ p.note }}</small>{% endif %}</td><td class="num">{% money p.amount document.currency %}</td>
     {% if perms.orders.record_payments %}<td class="num"><form method="post" action="{% url 'orders:payment_delete' p.pk %}" class="inline">{% csrf_token %}<button type="submit" class="link danger">Remove</button></form></td>{% endif %}</tr>
   {% endfor %}
   </tbody></table></div>

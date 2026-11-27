@@ -34,7 +34,7 @@
   {% for d in page.object_list %}
     <tr>
       <td><a href="{{ d.get_absolute_url }}" class="mono">{{ d.number }}</a></td>
-      <td class="muted">{{ d.issue_date|date:"Y-m-d" }}</td>
+      <td class="muted">{{ d.issue_date|date:"j M Y" }}</td>
       <td>{{ d.contact_name }}</td>
       <td>{% doc_status d %}</td>
       <td class="num">{% money d.total d.currency %}</td>

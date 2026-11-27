@@ -36,6 +36,7 @@ def home(request):
             "stats": [m for m in enabled if m.dashboard_stats],
             "quick_actions": quick_actions_for(request.user),
             "hour": timezone.localtime().hour,
+            "today": timezone.localdate(),
         },
     )
 

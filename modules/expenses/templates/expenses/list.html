@@ -18,7 +18,7 @@
   <article class="widget">
     <header><h3>Spent per month</h3></header>
     <div class="columns-chart" role="img" aria-label="Spent per month">
-      {% for m in months %}<a class="col" href="?month={{ m.start|date:'Y-m' }}" title="{{ m.label }}: {% money m.total %}"><span style="height: {{ m.total|percent_of:month_max }}%"></span>{{ m.label }}</a>{% endfor %}
+      {% for m in months %}<a class="col{% if m.start == chart_month %} is-current{% endif %}" href="?month={{ m.start|date:'Y-m' }}" title="{{ m.label }}: {% money m.total %}"><b class="col-value">{% if m.total %}{% money m.total compact=True %}{% endif %}</b><div class="col-track"><span style="height: {{ m.total|percent_of:month_max }}%"></span></div><small>{{ m.label }}</small></a>{% endfor %}
     </div>
   </article>
   <article class="widget">

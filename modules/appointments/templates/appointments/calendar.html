@@ -35,10 +35,10 @@
 <div class="agenda">
 {% for d in days %}
   <section class="agenda-day{% if d.day == today %} is-today{% endif %}{% if not d.open %} is-closed{% endif %}">
-    <header><strong>{{ d.day|date:"l" }}</strong> <span class="muted">{{ d.day|date:"j M" }}</span>{% if not d.open %} {% badge "Closed" "grey" %}{% endif %}
+    <header><span class="agenda-date"><strong>{{ d.day|date:"l" }}</strong> <span class="muted">{{ d.day|date:"j M" }}</span>{% if not d.open %} {% badge "Closed" "grey" %}{% endif %}</span>
       {% if perms.appointments.book_appointments %}<a class="agenda-add" href="{% url 'appointments:create' %}?start={{ d.day|date:'Y-m-d' }}T09:00" aria-label="Add on {{ d.day|date:'l j M' }}">{% icon "plus" "icon-sm" %}</a>{% endif %}</header>
     {% for a in d.appointments %}
-      <a class="agenda-item{% if not a.is_active and a.status != 'done' %} is-off{% endif %}" href="{{ a.get_absolute_url }}">
+      <a class="agenda-item{% if a.status == 'cancelled' %} is-off{% elif a.status == 'no_show' %} is-missed{% endif %}" href="{{ a.get_absolute_url }}">
         <span class="agenda-time">{{ a.starts_at|date:"H:i" }}–{{ a.ends_at|date:"H:i" }}</span>
         <span class="agenda-what"><strong>{{ a.name }}</strong><span class="muted">{{ a.service.name }}{% if a.staff %} · {{ a.staff }}{% endif %}</span></span>
         {% badge a.get_status_display a|status_tone %}

@@ -18,7 +18,7 @@
   <thead><tr><th>Deal</th><th>Contact</th><th>Stage</th><th class="num">Value</th><th>Expected</th><th>Owner</th></tr></thead>
   <tbody>
   {% for d in page.object_list %}
-    <tr><td><a href="{{ d.get_absolute_url }}">{{ d.title }}</a></td><td>{{ d.contact.name }}</td><td>{% if d.stage.outcome == "won" %}{% badge d.stage "green" %}{% elif d.stage.outcome == "lost" %}{% badge d.stage "red" %}{% else %}{% badge d.stage "blue" %}{% endif %}</td><td class="num">{% money d.value %}</td><td>{{ d.expected_close|date:"Y-m-d" }}</td><td>{{ d.owner.get_username|default:"" }}</td></tr>
+    <tr><td><a href="{{ d.get_absolute_url }}">{{ d.title }}</a></td><td>{{ d.contact.name }}</td><td>{% if d.stage.outcome == "won" %}{% badge d.stage "green" %}{% elif d.stage.outcome == "lost" %}{% badge d.stage "red" %}{% else %}{% badge d.stage "blue" %}{% endif %}</td><td class="num">{% money d.value %}</td><td>{{ d.expected_close|date:"j M Y" }}</td><td>{{ d.owner.get_username|default:"" }}</td></tr>
   {% endfor %}
   </tbody>
 </table></div>

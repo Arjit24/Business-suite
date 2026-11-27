@@ -34,6 +34,7 @@ manifest = ModuleManifest(
         ),
     ),
     dashboard_stats="appointments/_stats.html",
+    dashboard_widget="appointments/_widget.html",
     quick_actions=(
         MenuItem("New appointment", "appointments:create", "book_appointments", "calendar-check"),
     ),

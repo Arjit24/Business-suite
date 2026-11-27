@@ -1,8 +1,8 @@
 {% load crm_tags suite_ui %}{% if perms.crm.view_crm %}{% crm_summary as crm %}
 <a class="stat" href="{% url 'crm:board' %}">
   <span class="stat-label">{% icon "handshake" "icon-sm" %}Open deals</span>
-  <span class="stat-value">{% money crm.total %}</span>
-  <span class="stat-note">{{ crm.count }} deal{{ crm.count|pluralize }}, {% money crm.weighted %} weighted</span>
+  <span class="stat-value">{% money crm.total compact=True %}</span>
+  <span class="stat-note">{{ crm.count }} deal{{ crm.count|pluralize }}, {% money crm.weighted compact=True %} weighted</span>
 </a>
 <a class="stat" href="{% url 'crm:follow_ups' %}">
   <span class="stat-label">{% icon "calendar-check" "icon-sm" %}Follow-ups due</span>

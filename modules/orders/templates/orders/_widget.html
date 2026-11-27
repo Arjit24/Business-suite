@@ -6,15 +6,15 @@
     <li class="flow-arrow" aria-hidden="true">{% icon "arrow-right" %}</li>
     <li style="display:contents"><a class="flow-step" href="{% url 'orders:list' 'sales-orders' %}?status=open">{% icon "package-check" %}<strong>Sales orders</strong><span class="flow-value">{{ o.orders }} to fulfil</span><small>Fulfilling takes stock out</small></a></li>
     <li class="flow-arrow" aria-hidden="true">{% icon "arrow-right" %}</li>
-    <li style="display:contents"><a class="flow-step" href="{% url 'orders:list' 'invoices' %}?status=unpaid">{% icon "receipt" %}<strong>Invoices</strong><span class="flow-value">{{ o.invoices_unpaid }} unpaid</span><small>{% money o.owed %} owed{% if o.overdue %}, {{ o.overdue }} overdue{% endif %}</small></a></li>
+    <li style="display:contents"><a class="flow-step" href="{% url 'orders:list' 'invoices' %}?status=unpaid">{% icon "receipt" %}<strong>Invoices</strong><span class="flow-value">{{ o.invoices_unpaid }} unpaid</span><small>{% money o.owed compact=True %} owed{% if o.overdue %}, {{ o.overdue }} overdue{% endif %}</small></a></li>
     <li class="flow-arrow" aria-hidden="true">{% icon "arrow-right" %}</li>
-    <li style="display:contents"><a class="flow-step" href="{% url 'orders:list' 'invoices' %}?status=issued">{% icon "circle-dollar-sign" %}<strong>Paid</strong><span class="flow-value">{% money o.paid_this_month %}</span><small>Received this month</small></a></li>
+    <li style="display:contents"><a class="flow-step" href="{% url 'orders:list' 'invoices' %}?status=issued">{% icon "circle-dollar-sign" %}<strong>Paid</strong><span class="flow-value">{% money o.paid_this_month compact=True %}</span><small>Received this month</small></a></li>
   </ol>
 </section>
 <article class="widget">
   <header><h3>Invoiced per month</h3><a href="{% url 'orders:list' 'invoices' %}">All invoices</a></header>
   <div class="columns-chart" role="img" aria-label="Invoiced per month">
-    {% for m in o.by_month %}<div class="col" title="{{ m.label }}: {% money m.total %}"><span style="height: {{ m.total|percent_of:o.month_max }}%"></span>{{ m.label }}</div>{% endfor %}
+    {% for m in o.by_month %}<div class="col{% if forloop.last %} is-current{% endif %}" title="{{ m.label }}: {% money m.total compact=True %}"><b class="col-value">{% if m.total %}{% money m.total compact=True %}{% endif %}</b><div class="col-track"><span style="height: {{ m.total|percent_of:o.month_max }}%"></span></div><small>{{ m.label }}</small></div>{% endfor %}
   </div>
 </article>
 <article class="widget">
@@ -22,7 +22,7 @@
   {% if o.top_customers %}
     {% with top=o.top_customers.0.total %}
     <ul class="bars">
-      {% for c in o.top_customers %}<li><span>{{ c.contact_name }}</span><span class="bar"><span style="width: {{ c.total|percent_of:top }}%"></span></span><span class="num">{% money c.total %}</span></li>{% endfor %}
+      {% for c in o.top_customers %}<li><span>{{ c.contact_name }}</span><span class="bar"><span style="width: {{ c.total|percent_of:top }}%"></span></span><span class="num">{% money c.total compact=True %}</span></li>{% endfor %}
     </ul>
     {% endwith %}
   {% else %}<p class="muted">Issued invoices will show here.</p>{% endif %}

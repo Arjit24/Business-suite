@@ -1,7 +1,7 @@
 {% load expenses_tags suite_ui %}{% if perms.expenses.record_expenses %}{% expenses_summary as ex %}
 <a class="stat" href="{% url 'expenses:index' %}">
   <span class="stat-label">{% icon "wallet" "icon-sm" %}{% if perms.expenses.view_expenses %}Spent this month{% else %}Your expenses this month{% endif %}</span>
-  <span class="stat-value">{% money ex.this_month %}</span>
-  <span class="stat-note">{% if ex.change is not None %}{% if ex.change >= 0 %}+{% endif %}{{ ex.change }}% on last month{% else %}{% money ex.last_month %} last month{% endif %}</span>
+  <span class="stat-value">{% money ex.this_month compact=True %}</span>
+  <span class="stat-note">{% if ex.change is not None %}{% if ex.change >= 0 %}+{% endif %}{{ ex.change }}% on last month{% else %}{% money ex.last_month compact=True %} last month{% endif %}</span>
 </a>
 {% endif %}
