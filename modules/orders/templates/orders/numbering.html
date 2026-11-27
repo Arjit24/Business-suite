@@ -1,12 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Numbering{% endblock %}
 {% block content %}
-<h1>Numbering</h1>
+<h1>Taxes and numbering</h1>
+<nav class="tabs" aria-label="Order settings"><a href="{% url 'orders:tax_rates' %}"{% if request.resolver_match.url_name == "tax_rates" %} aria-current="page"{% endif %}>Tax rates</a><a href="{% url 'orders:numbering' %}"{% if request.resolver_match.url_name == "numbering" %} aria-current="page"{% endif %}>Numbering</a></nav>
 <p class="muted">Each kind of document is numbered in its own series. Numbers already used are skipped.</p>
 <form method="post" novalidate>
   {% csrf_token %}
   {{ formset.management_form }}
-  <table><thead><tr><th>Document</th><th>Prefix</th><th>Next number</th><th>Digits</th><th>Next one</th></tr></thead><tbody>
+  <div class="table-wrap"><table><thead><tr><th>Document</th><th>Prefix</th><th>Next number</th><th>Digits</th><th>Next one</th></tr></thead><tbody>
   {% for f in formset %}
     <tr>
       <td>{{ f.id }}{{ f.instance.get_kind_display }}</td>
@@ -16,7 +17,7 @@
       <td class="muted">{{ f.instance }}</td>
     </tr>
   {% endfor %}
-  </tbody></table>
-  <div class="actions"><button type="submit">Save</button><a href="{% url 'orders:tax_rates' %}">Back</a></div>
+  </tbody></table></div>
+  <div class="actions"><button type="submit">Save</button></div>
 </form>
 {% endblock %}

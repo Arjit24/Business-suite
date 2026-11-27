@@ -25,6 +25,7 @@ from modules.orders.models import (
     FIRST_STATUS,
     PAYABLE_KINDS,
     PURCHASE_KINDS,
+    SALES_KINDS,
     ZERO,
     Document,
     DocumentLine,
@@ -673,3 +674,127 @@ def summary(document_id) -> dict | None:
         "currency": document.currency,
         "url": document.get_absolute_url(),
     }
+
+
+# --- dashboard ----------------------------------------------------------------
+
+
+def _month_starts(count: int, today) -> list:
+    starts, year, month = [], today.year, today.month
+    for _ in range(count):
+        starts.append(today.replace(year=year, month=month, day=1))
+        year, month = (year - 1, 12) if month == 1 else (year, month - 1)
+    return list(reversed(starts))
+
+
+def dashboard(months: int = 6) -> dict:
+    """Numbers for the dashboard: how many documents sit at each step of the
+    sales and purchase flow, invoiced per month, and the biggest customers."""
+    today = timezone.localdate()
+    issued = Document.objects.filter(kind=Kind.INVOICE, status=Status.ISSUED)
+    starts = _month_starts(months, today)
+    by_month = []
+    for i, start in enumerate(starts):
+        end = starts[i + 1] if i + 1 < len(starts) else None
+        found = issued.filter(issue_date__gte=start)
+        if end:
+            found = found.filter(issue_date__lt=end)
+        by_month.append(
+            {"label": start.strftime("%b"), "total": found.aggregate(t=Sum("total"))["t"] or ZERO}
+        )
+    year_start = today.replace(month=1, day=1)
+    top = (
+        issued.filter(issue_date__gte=year_start)
+        .values("contact_name")
+        .annotate(total=Sum("total"))
+        .order_by("-total")[:5]
+    )
+    unpaid = unpaid_summary()
+    return {
+        "quotes": documents(Kind.QUOTE).filter(status__in=[Status.DRAFT, Status.SENT]).count(),
+        "orders": documents(Kind.ORDER, status=Status.OPEN).count(),
+        "invoices_unpaid": unpaid["count"],
+        "owed": unpaid["owed"],
+        "overdue": unpaid["overdue"],
+        "paid_this_month": Payment.objects.filter(
+            document__kind=Kind.INVOICE, date__gte=today.replace(day=1)
+        ).aggregate(t=Sum("amount"))["t"]
+        or ZERO,
+        "purchase_orders": documents(Kind.PURCHASE_ORDER)
+        .filter(status__in=[Status.ORDERED, Status.PARTIAL])
+        .count(),
+        "bills_unpaid": unpaid_summary(Kind.BILL)["count"],
+        "by_month": by_month,
+        "month_max": max((m["total"] for m in by_month), default=ZERO),
+        "top_customers": list(top),
+        "year_total": issued.filter(issue_date__gte=year_start).aggregate(t=Sum("total"))["t"]
+        or ZERO,
+    }
+
+
+def lifecycle(document) -> list[dict]:
+    """The steps a document's family goes through, for the flow chart on its
+    page: quote → sales order → invoice → paid, or purchase order → goods
+    received → bill → paid. Each step: label, icon, state ("done", "current",
+    "todo" or "skipped") and the document at that step, if any."""
+    family, seen = [], set()
+
+    def add(doc):
+        if doc is None or doc.pk in seen:
+            return
+        seen.add(doc.pk)
+        family.append(doc)
+        add(doc.source)
+        for child in doc.derived.all():
+            add(child)
+
+    add(document)
+    live = [d for d in family if d.status not in (Status.VOID, Status.CANCELLED, Status.DECLINED)]
+    by_kind = {}
+    for doc in sorted(live, key=lambda d: d.created_at):
+        by_kind.setdefault(doc.kind, doc)
+    by_kind[document.kind] = document
+
+    if document.kind in SALES_KINDS:
+        steps = [
+            ("Quote", "file-text", Kind.QUOTE),
+            ("Sales order", "package-check", Kind.ORDER),
+            ("Invoice", "receipt", Kind.INVOICE),
+        ]
+        paid_doc = by_kind.get(Kind.INVOICE)
+    else:
+        steps = [("Purchase order", "truck", Kind.PURCHASE_ORDER)]
+        steps.append(("Goods received", "package-plus", "received"))
+        steps.append(("Bill", "banknote", Kind.BILL))
+        paid_doc = by_kind.get(Kind.BILL)
+
+    order = [kind for _, _, kind in steps]
+    current_at = order.index(document.kind)
+    result = []
+    for position, (label, icon, kind) in enumerate(steps):
+        if kind == "received":
+            po = by_kind.get(Kind.PURCHASE_ORDER)
+            arrived = bool(po and po.status in (Status.RECEIVED, Status.PARTIAL))
+            done = arrived or Kind.BILL in by_kind
+            state = "done" if done else "todo"
+            result.append({"label": label, "icon": icon, "state": state, "document": None})
+            continue
+        doc = by_kind.get(kind)
+        if kind == document.kind:
+            state = "current"
+        elif doc is not None:
+            state = "done"
+        else:
+            state = "skipped" if position < current_at else "todo"
+        result.append({"label": label, "icon": icon, "state": state, "document": doc})
+    paid = bool(paid_doc and paid_doc.payment_state == "paid")
+    part = bool(paid_doc and paid_doc.payment_state == "partly paid")
+    result.append(
+        {
+            "label": "Paid" if not part else "Partly paid",
+            "icon": "circle-dollar-sign",
+            "state": "done" if paid else ("current" if part else "todo"),
+            "document": None,
+        }
+    )
+    return result

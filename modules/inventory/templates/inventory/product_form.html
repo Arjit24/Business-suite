@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{% if product %}Edit {{ product.sku }}{% else %}Add product{% endif %}{% endblock %}
 {% block content %}
-{% include "inventory/_nav.html" with section="products" %}
+<article class="narrow wide">
 <h1>{% if product %}Edit {{ product.sku }}{% else %}Add product{% endif %}</h1>
 <form method="post" enctype="multipart/form-data" novalidate>
   {% csrf_token %}
@@ -12,4 +12,5 @@
     <a href="{% if product %}{{ product.get_absolute_url }}{% else %}{% url 'inventory:index' %}{% endif %}">Cancel</a>
   </div>
 </form>
+</article>
 {% endblock %}

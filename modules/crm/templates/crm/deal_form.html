@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{% if deal %}Edit {{ deal.title }}{% else %}New deal{% endif %}{% endblock %}
 {% block content %}
-{% include "crm/_nav.html" %}
 <h1>{% if deal %}Edit {{ deal.title }}{% else %}New deal{% endif %}</h1>
 <form method="post" novalidate>
   {% csrf_token %}

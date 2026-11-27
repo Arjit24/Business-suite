@@ -1,50 +1,72 @@
 {% extends "base.html" %}
+{% load suite_ui %}
 {% block title %}{{ deal.title }}{% endblock %}
 {% block content %}
-{% include "crm/_nav.html" %}
+<nav aria-label="breadcrumb"><ul><li><a href="{% url 'crm:board' %}">Pipeline</a></li><li>{{ deal.title }}</li></ul></nav>
 <div class="page-head">
-  <hgroup><h1>{{ deal.title }}</h1><p>{{ deal.stage }}{% if deal.closed_on %} · closed {{ deal.closed_on|date:"Y-m-d" }}{% endif %}</p></hgroup>
-  {% if perms.crm.manage_crm %}<div class="actions"><a role="button" class="secondary outline" href="{% url 'crm:deal_edit' deal.pk %}">Edit</a></div>{% endif %}
+  <hgroup><h1>{{ deal.title }}</h1><p>{% if deal.stage.outcome == "won" %}{% badge deal.stage "green" %}{% elif deal.stage.outcome == "lost" %}{% badge deal.stage "red" %}{% else %}{% badge deal.stage "blue" %}{% endif %}{% if deal.closed_on %} · closed {{ deal.closed_on|date:"j M Y" }}{% endif %}</p></hgroup>
+  {% if perms.crm.manage_crm %}<div class="actions"><a role="button" class="secondary" href="{% url 'crm:deal_edit' deal.pk %}">{% icon "pencil" %}Edit</a></div>{% endif %}
 </div>
-<div class="grid">
-  <dl>
-    <dt>Contact</dt><dd>{% if perms.contacts.view_contacts %}<a href="{{ deal.contact.get_absolute_url }}">{{ deal.contact.name }}</a>{% else %}{{ deal.contact.name }}{% endif %}</dd>
-    <dt>Value</dt><dd>{{ deal.value }} {{ deal.currency }} <small class="muted">({{ deal.stage.probability }}% chance: {{ deal.weighted_value }})</small></dd>
-    {% if deal.expected_close %}<dt>Expected to close</dt><dd>{{ deal.expected_close|date:"Y-m-d" }}</dd>{% endif %}
-    <dt>Owner</dt><dd>{{ deal.owner.get_username|default:"Nobody" }}</dd>
-    {% if deal.lost_reason %}<dt>Why it was lost</dt><dd>{{ deal.lost_reason }}</dd>{% endif %}
-  </dl>
+{% if stages %}
+<section class="flow" aria-label="Stages">
+  <ol class="flow-steps compact">
+  {% for s in stages %}{% if s.outcome != "lost" or deal.stage_id == s.pk %}
+    {% if not forloop.first %}<li class="flow-arrow" aria-hidden="true">{% icon "chevron-right" %}</li>{% endif %}
+    <li style="display:contents"><span class="flow-step{% if s.pk == deal.stage_id %} is-current{% elif s.position < deal.stage.position %} is-done{% endif %}">{% if s.position < deal.stage.position %}{% icon "circle-check" %}{% elif s.outcome == "won" %}{% icon "badge-check" %}{% elif s.outcome == "lost" %}{% icon "ban" %}{% else %}{% icon "kanban" %}{% endif %}<span><strong>{{ s.name }}</strong><br><small>{{ s.probability }}%</small></span></span></li>
+  {% endif %}{% endfor %}
+  </ol>
+</section>
+{% endif %}
+<div class="stats">
+  <div class="stat"><span class="stat-label">{% icon "circle-dollar-sign" "icon-sm" %}Value</span><span class="stat-value">{% money deal.value deal.currency %}</span><span class="stat-note">{{ deal.stage.probability }}% chance: {% money deal.weighted_value deal.currency %}</span></div>
+  <div class="stat"><span class="stat-label">{% icon "contact" "icon-sm" %}Contact</span><span class="stat-value" style="font-size:1.15rem">{% if perms.contacts.view_contacts %}<a href="{{ deal.contact.get_absolute_url }}">{{ deal.contact.name }}</a>{% else %}{{ deal.contact.name }}{% endif %}</span></div>
+  <div class="stat"><span class="stat-label">{% icon "calendar" "icon-sm" %}Expected to close</span><span class="stat-value" style="font-size:1.15rem">{{ deal.expected_close|date:"j M Y"|default:"—" }}</span><span class="stat-note">Owner: {{ deal.owner.get_username|default:"nobody" }}</span></div>
+</div>
+<div class="two-col">
+  <div>
+    <article>
+      <header><h3>Activity</h3></header>
+      {% include "crm/_activities.html" with activities=activities show_deal=False %}
+      {% if perms.crm.manage_crm %}
+      <details style="margin-top:1rem">
+        <summary>{% icon "plus" "icon-sm" %} Log a call, meeting or note, or plan a follow-up</summary>
+        <form method="post" action="{% url 'crm:activity_create' %}" novalidate>
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ deal.get_absolute_url }}">
+          <input type="hidden" name="deal" value="{{ deal.pk }}">
+          <div class="grid" style="margin:0"><div>{{ activity_form.kind.as_field_group }}</div><div>{{ activity_form.due_at.as_field_group }}</div><div>{{ activity_form.assigned_to.as_field_group }}</div></div>
+          {{ activity_form.subject.as_field_group }}
+          {{ activity_form.notes.as_field_group }}
+          <button type="submit">Save</button>
+        </form>
+      </details>
+      {% endif %}
+    </article>
+    {% if deal.notes %}<article><header><h3>Notes</h3></header><p>{{ deal.notes|linebreaksbr }}</p></article>{% endif %}
+  </div>
   <div>
     {% if perms.crm.manage_crm %}
-    <form method="post" action="{% url 'crm:deal_move' deal.pk %}">
-      {% csrf_token %}
-      <label>Stage<select name="stage">{% for s in stages %}<option value="{{ s.pk }}"{% if s.pk == deal.stage_id %} selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></label>
-      <button type="submit" class="secondary">Move</button>
-    </form>
+    <article>
+      <header><h3>Move to a stage</h3></header>
+      <form method="post" action="{% url 'crm:deal_move' deal.pk %}">
+        {% csrf_token %}
+        <label for="move-stage" class="muted">Stage</label>
+        <select id="move-stage" name="stage">{% for s in stages %}<option value="{{ s.pk }}"{% if s.pk == deal.stage_id %} selected{% endif %}>{{ s.name }}</option>{% endfor %}</select>
+        <button type="submit" class="secondary">{% icon "arrow-right" %}Move</button>
+      </form>
+    </article>
     {% endif %}
-    {% if quote %}
-      <p>Quote: <a href="{{ quote.url }}">{{ quote.label }}</a> ({{ quote.status }}, {{ quote.total }} {{ quote.currency }})</p>
-    {% elif orders_on and perms.crm.manage_crm and perms.orders.manage_orders %}
-      <form method="post" action="{% url 'crm:deal_quote' deal.pk %}">{% csrf_token %}<button type="submit">Make a quote</button></form>
-    {% endif %}
+    <article>
+      <header><h3>Quote</h3></header>
+      {% if quote %}
+        <p><a href="{{ quote.url }}">{{ quote.label }}</a> {% badge quote.status %}<br><span class="muted">{% money quote.total quote.currency %}</span></p>
+      {% elif orders_on and perms.crm.manage_crm and perms.orders.manage_orders %}
+        <p class="muted">Turn this deal into a quote, ready to send.</p>
+        <form method="post" action="{% url 'crm:deal_quote' deal.pk %}">{% csrf_token %}<button type="submit">{% icon "file-text" %}Make a quote</button></form>
+      {% else %}<p class="muted">Switch on Orders to make quotes from deals.</p>{% endif %}
+    </article>
+    {% if deal.lost_reason %}<article><header><h3>Why it was lost</h3></header><p>{{ deal.lost_reason }}</p></article>{% endif %}
+    {% if perms.crm.manage_pipeline %}<p><a href="{% url 'crm:deal_delete' deal.pk %}" class="muted">{% icon "trash-2" "icon-sm" %} Delete this deal</a></p>{% endif %}
   </div>
 </div>
-{% if deal.notes %}<p>{{ deal.notes|linebreaksbr }}</p>{% endif %}
-<h2>Activity</h2>
-{% include "crm/_activities.html" with activities=activities show_deal=False %}
-{% if perms.crm.manage_crm %}
-<details>
-  <summary role="button" class="secondary outline">Log a call, meeting or note, or plan a follow-up</summary>
-  <form method="post" action="{% url 'crm:activity_create' %}" novalidate>
-    {% csrf_token %}
-    <input type="hidden" name="next" value="{{ deal.get_absolute_url }}">
-    <input type="hidden" name="deal" value="{{ deal.pk }}">
-    <div class="grid">{{ activity_form.kind.as_field_group }}{{ activity_form.due_at.as_field_group }}{{ activity_form.assigned_to.as_field_group }}</div>
-    {{ activity_form.subject.as_field_group }}
-    {{ activity_form.notes.as_field_group }}
-    <button type="submit">Save</button>
-  </form>
-</details>
-{% endif %}
-{% if perms.crm.manage_pipeline %}<p><a href="{% url 'crm:deal_delete' deal.pk %}">Delete this deal</a></p>{% endif %}
 {% endblock %}

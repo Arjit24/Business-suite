@@ -385,7 +385,7 @@ def test_create_invoice_page(client, customer, tea, vat):
     assert response["Location"] == invoice.get_absolute_url()
     assert invoice.total == D("30.00")
     page = client.get(invoice.get_absolute_url())
-    assert b"Assam tea" in page.content and b"30.00 EUR" in page.content
+    assert b"Assam tea" in page.content and "€30.00".encode() in page.content
 
 
 def test_recalculate_and_add_lines_do_not_save(client, customer, tea):
@@ -480,7 +480,9 @@ def test_dashboard_widget(client, customer):
     invoice = services.create_document(Kind.INVOICE, contact=customer, lines=[line()], taxes=[])
     services.issue(invoice)
     signed_in(client, Role.STAFF)
-    assert b"1 unpaid invoice, 100.00 owed" in client.get("/").content
+    content = client.get("/").content
+    assert '<span class="stat-value">€100.00</span>'.encode() in content  # owed to you
+    assert b"1 unpaid invoice<" in content
 
 
 def test_pdf(client, customer, vat):
@@ -502,3 +504,89 @@ def test_pdf(client, customer, vat):
     assert response.content.startswith(b"%PDF")
     download = client.get(f"/orders/{invoice.pk}/pdf/", {"download": "1"})
     assert download["Content-Disposition"].startswith("attachment")
+
+
+def states(document):
+    return [(step["label"], step["state"]) for step in services.lifecycle(document)]
+
+
+def test_lifecycle_of_a_sale(customer):
+    quote = services.create_document(Kind.QUOTE, contact=customer, lines=[line()], taxes=[])
+    assert states(quote) == [
+        ("Quote", "current"),
+        ("Sales order", "todo"),
+        ("Invoice", "todo"),
+        ("Paid", "todo"),
+    ]
+    services.mark_sent(quote)
+    order = services.convert(quote, Kind.ORDER)
+    invoice = services.convert(order, Kind.INVOICE)
+    services.issue(invoice)
+    services.record_payment(invoice, amount=D("40"))
+    invoice.refresh_from_db()
+    assert states(invoice) == [
+        ("Quote", "done"),
+        ("Sales order", "done"),
+        ("Invoice", "current"),
+        ("Partly paid", "current"),
+    ]
+    services.record_payment(invoice, amount=D("60"))
+    quote.refresh_from_db()
+    assert states(quote)[0] == ("Quote", "current") and states(quote)[-1] == ("Paid", "done")
+
+
+def test_lifecycle_of_an_invoice_made_directly(customer):
+    invoice = services.create_document(Kind.INVOICE, contact=customer, lines=[line()], taxes=[])
+    assert states(invoice)[:3] == [
+        ("Quote", "skipped"),
+        ("Sales order", "skipped"),
+        ("Invoice", "current"),
+    ]
+
+
+def test_lifecycle_of_a_purchase(supplier, tea):
+    po = services.create_document(
+        Kind.PURCHASE_ORDER, contact=supplier, lines=[{"product_id": tea.pk, "quantity": 2}]
+    )
+    assert states(po)[1] == ("Goods received", "todo")
+    services.mark_sent(po)
+    services.receive(po, {str(po.lines.get().pk): 2})
+    po.refresh_from_db()
+    assert states(po) == [
+        ("Purchase order", "current"),
+        ("Goods received", "done"),
+        ("Bill", "todo"),
+        ("Paid", "todo"),
+    ]
+
+
+def test_dashboard_numbers(customer):
+    today = timezone.localdate()
+    paid = services.create_document(Kind.INVOICE, contact=customer, lines=[line()], taxes=[])
+    services.issue(paid)
+    services.record_payment(paid, amount=D("100"))
+    owed = services.create_document(
+        Kind.INVOICE,
+        contact=customer,
+        lines=[line(unit_price="50")],
+        taxes=[],
+        due_date=today - timedelta(days=1),
+    )
+    services.issue(owed)
+    services.create_document(Kind.QUOTE, contact=customer, lines=[line()], taxes=[])
+    numbers = services.dashboard()
+    assert numbers["quotes"] == 1
+    assert numbers["invoices_unpaid"] == 1 and numbers["overdue"] == 1
+    assert numbers["owed"] == D("50.00")
+    assert numbers["paid_this_month"] == D("100.00")
+    assert numbers["year_total"] == D("150.00")
+    assert numbers["by_month"][-1]["total"] == D("150.00") and len(numbers["by_month"]) == 6
+    assert numbers["top_customers"] == [{"contact_name": "Acme Traders", "total": D("150.00")}]
+
+
+def test_document_page_shows_its_flow(client, customer):
+    quote = services.create_document(Kind.QUOTE, contact=customer, lines=[line()], taxes=[])
+    signed_in(client, Role.STAFF)
+    content = client.get(quote.get_absolute_url()).content.decode()
+    assert 'class="flow-step is-current" aria-current="step"' in content
+    assert "Sales order" in content and "Not yet" in content

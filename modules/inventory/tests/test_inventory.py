@@ -328,4 +328,18 @@ def test_not_an_image_is_refused(client, tea):
 def test_dashboard_widget_shows_low_stock(client):
     Product.objects.create(sku="SUGAR", name="Sugar", reorder_level=5)
     signed_in(client, Role.STAFF)
-    assert b"1 product low on stock" in client.get("/").content
+    content = client.get("/").content
+    assert b'<span class="stat-value bad">1</span>' in content
+    assert b"SUGAR \xc2\xb7 Sugar" in content
+
+
+def test_stock_summary(tea):
+    tea.cost_price = D("2.00")
+    tea.reorder_level = 10
+    tea.save()
+    services.receive(tea, 4)
+    Product.objects.create(sku="SVC", name="Tasting", track_stock=False)
+    summary = services.stock_summary()
+    assert summary["products"] == 2
+    assert summary["units"] == D("4") and summary["value"] == D("8.00")
+    assert summary["low"] == 1

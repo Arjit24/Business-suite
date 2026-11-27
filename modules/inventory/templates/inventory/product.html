@@ -1,48 +1,56 @@
 {% extends "base.html" %}
+{% load suite_ui %}
 {% block title %}{{ product.name }}{% endblock %}
 {% block content %}
-{% include "inventory/_nav.html" with section="products" %}
+<nav aria-label="breadcrumb"><ul><li><a href="{% url 'inventory:index' %}">Products and stock</a></li><li>{{ product.sku }}</li></ul></nav>
 <div class="page-head">
-  <hgroup><h1>{{ product.name }}</h1><p>{{ product.sku }}{% if product.alt_code %} · {{ product.alt_code }}{% endif %}{% if not product.is_active %} · inactive{% endif %}</p></hgroup>
+  <hgroup><h1>{{ product.name }}</h1><p><span class="mono">{{ product.sku }}</span>{% if product.alt_code %} · {{ product.alt_code }}{% endif %}{% if product.category %} · {{ product.category }}{% endif %}{% if not product.is_active %} · {% badge "Inactive" "grey" %}{% endif %}</p></hgroup>
   {% if perms.inventory.manage_inventory %}
   <div class="actions">
     {% if product.track_stock %}
-      <a role="button" href="{% url 'inventory:stock_change' product.pk %}">Change stock</a>
-      <a role="button" class="secondary" href="{% url 'inventory:stock_transfer' product.pk %}">Move stock</a>
+      <a role="button" href="{% url 'inventory:stock_change' product.pk %}">{% icon "sliders-horizontal" %}Change stock</a>
+      <a role="button" class="secondary" href="{% url 'inventory:stock_transfer' product.pk %}">{% icon "arrow-left-right" %}Move stock</a>
     {% endif %}
-    <a role="button" class="secondary outline" href="{% url 'inventory:product_edit' product.pk %}">Edit</a>
+    <a role="button" class="secondary" href="{% url 'inventory:product_edit' product.pk %}">{% icon "pencil" %}Edit</a>
   </div>
   {% endif %}
 </div>
-<div class="grid">
-  <div>
-    <dl>
-      {% if product.category %}<dt>Category</dt><dd>{{ product.category }}</dd>{% endif %}
-      <dt>Sale price</dt><dd>{{ product.sale_price }} per {{ product.unit }}</dd>
-      <dt>Cost price</dt><dd>{{ product.cost_price }}</dd>
-      {% if product.track_stock %}
-        <dt>On hand</dt><dd><strong>{{ product.on_hand|floatformat:"-3" }} {{ product.unit }}</strong>{% if product.reorder_level and product.on_hand <= product.reorder_level %} <mark>low: reorder at {{ product.reorder_level|floatformat:"-3" }}</mark>{% endif %}</dd>
-        {% if product.min_order_qty %}<dt>Minimum order</dt><dd>{{ product.min_order_qty|floatformat:"-3" }}</dd>{% endif %}
-      {% else %}
-        <dt>Stock</dt><dd>Not tracked</dd>
-      {% endif %}
-      {% if product.description %}<dt>Description</dt><dd>{{ product.description|linebreaksbr }}</dd>{% endif %}
-    </dl>
-  </div>
-  {% if product.image %}<div><img src="{{ product.image.url }}" alt="{{ product.name }}" class="product-image"></div>{% endif %}
+
+<div class="stats">
+  {% if product.track_stock %}
+  <div class="stat"><span class="stat-label">{% icon "boxes" "icon-sm" %}On hand</span>
+    <span class="stat-value{% if product.reorder_level and product.on_hand <= product.reorder_level %} bad{% endif %}">{{ product.on_hand|qty }} <small class="muted">{{ product.unit }}</small></span>
+    <span class="stat-note">{% if product.reorder_level %}Reorder at {{ product.reorder_level|qty }}{% else %}No reorder level{% endif %}</span></div>
+  {% endif %}
+  <div class="stat"><span class="stat-label">{% icon "receipt" "icon-sm" %}Sale price</span><span class="stat-value">{% money product.sale_price %}</span><span class="stat-note">per {{ product.unit }}</span></div>
+  <div class="stat"><span class="stat-label">{% icon "shopping-cart" "icon-sm" %}Cost price</span><span class="stat-value">{% money product.cost_price %}</span>{% if product.min_order_qty %}<span class="stat-note">Minimum order {{ product.min_order_qty|qty }}</span>{% endif %}</div>
 </div>
-{% if product.track_stock %}
-<h2>Stock by location</h2>
-{% if levels %}
-<table><thead><tr><th>Location</th><th class="num">Quantity</th></tr></thead><tbody>
-{% for level in levels %}<tr><td>{{ level.location }}</td><td class="num">{{ level.quantity|floatformat:"-3" }}</td></tr>{% endfor %}
-</tbody></table>
-{% else %}<p class="muted">None in stock.</p>{% endif %}
-<h2>Recent changes</h2>
-{% include "inventory/_movements.html" with movements=movements show_product=False %}
-{% if movements %}<p><a href="{% url 'inventory:movements' %}?q={{ product.sku|urlencode }}">All changes to {{ product.sku }}</a></p>{% endif %}
-{% endif %}
-{% if perms.inventory.manage_inventory and not has_history %}
-<p><a href="{% url 'inventory:product_delete' product.pk %}" class="secondary">Delete this product</a></p>
-{% endif %}
+
+<div class="two-col">
+  <div>
+    {% if product.track_stock %}
+    <article>
+      <header><h3>Stock by location</h3></header>
+      {% if levels %}
+      <ul class="bars">
+        {% for level in levels %}<li><span>{{ level.location }}</span><span class="bar"><span style="width: {{ level.quantity|percent_of:product.on_hand }}%"></span></span><span class="num">{{ level.quantity|qty }}</span></li>{% endfor %}
+      </ul>
+      {% else %}<p class="muted">None in stock.</p>{% endif %}
+    </article>
+    <article>
+      <header><h3>Recent changes</h3>{% if movements %}<a href="{% url 'inventory:movements' %}?q={{ product.sku|urlencode }}">All changes</a>{% endif %}</header>
+      {% include "inventory/_movements.html" with movements=movements show_product=False %}
+    </article>
+    {% else %}
+    <div class="empty">{% icon "package" %}<strong>Stock isn't tracked for this product</strong><p>Services and other items without stock can still go on quotes and invoices.</p></div>
+    {% endif %}
+  </div>
+  <div>
+    {% if product.image %}<article><img src="{{ product.image.url }}" alt="{{ product.name }}" class="product-image"></article>{% endif %}
+    {% if product.description %}<article><header><h3>Description</h3></header><p>{{ product.description|linebreaksbr }}</p></article>{% endif %}
+    {% if perms.inventory.manage_inventory and not has_history %}
+      <p><a href="{% url 'inventory:product_delete' product.pk %}" class="muted">{% icon "trash-2" "icon-sm" %} Delete this product</a></p>
+    {% endif %}
+  </div>
+</div>
 {% endblock %}

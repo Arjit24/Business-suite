@@ -1,42 +1,53 @@
 {% extends "base.html" %}
+{% load orders_tags suite_ui %}
 {% block title %}{{ kind_label }}s{% endblock %}
 {% block content %}
-{% include "orders/_nav.html" %}
 <div class="page-head">
-  <h1>{{ kind_label }}s</h1>
+  <hgroup>
+    <h1>{{ kind_label }}s</h1>
+    <p>{% if kind == "quote" %}Prices you've offered customers. An accepted quote becomes a sales order.{% elif kind == "order" %}What customers have ordered. Fulfilling an order takes the goods out of stock.{% elif kind == "invoice" %}What customers owe you. Record payments as they come in.{% elif kind == "purchase_order" %}What you've ordered from suppliers. Receive goods as they arrive to add them to stock.{% else %}What you owe suppliers.{% endif %}</p>
+  </hgroup>
   <div class="actions">
-    {% if perms.orders.manage_orders %}<a role="button" href="{% url 'orders:create' kind_slug %}">New {{ kind_label|lower }}</a>{% endif %}
-    <a href="{% url 'orders:export' kind_slug %}">Download CSV</a>
+    {% if perms.orders.manage_orders %}<a role="button" href="{% url 'orders:create' kind_slug %}">{% icon "plus" %}New {{ kind_label|lower }}</a>{% endif %}
+    <a role="button" class="secondary" href="{% url 'orders:export' kind_slug %}">{% icon "download" %}Download CSV</a>
   </div>
 </div>
 {% if summary and summary.count %}
-<p>{{ summary.count }} unpaid, {{ summary.owed }} owed{% if summary.overdue %}, <mark>{{ summary.overdue }} overdue</mark>{% endif %}.</p>
+<div class="stats">
+  <a class="stat" href="?status=unpaid"><span class="stat-label">{% icon "wallet" "icon-sm" %}{% if kind == "bill" %}You owe{% else %}Owed to you{% endif %}</span><span class="stat-value">{% money summary.owed %}</span><span class="stat-note">{{ summary.count }} unpaid</span></a>
+  <a class="stat" href="?status=overdue"><span class="stat-label">{% icon "triangle-alert" "icon-sm" %}Overdue</span><span class="stat-value{% if summary.overdue %} bad{% endif %}">{{ summary.overdue }}</span><span class="stat-note">Past their due date</span></a>
+</div>
 {% endif %}
-<form method="get" class="filters">
-  <label>Search<input type="search" name="q" value="{{ q }}" placeholder="Number, name or reference"></label>
-  <label>Status
-    <select name="status"><option value="">All</option>{% for value, label in statuses %}<option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-  </label>
-  <div class="actions"><button type="submit">Filter</button></div>
+<nav class="tabs" aria-label="Filter by status">
+  <a href="?{% if q %}q={{ q|urlencode }}{% endif %}"{% if not status %} aria-current="page"{% endif %}>All</a>
+  {% for value, label in statuses %}<a href="?status={{ value }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}"{% if value == status %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>
+<form method="get" role="search">
+  {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+  <input type="search" name="q" value="{{ q }}" placeholder="Search number, name or reference" aria-label="Search">
+  <button type="submit" class="secondary">Search</button>
 </form>
 {% if page.object_list %}
-<div class="table-wrap"><table class="striped">
-  <thead><tr><th>Number</th><th>Date</th><th>{% if kind == "purchase_order" or kind == "bill" %}Supplier{% else %}Customer{% endif %}</th><th>Status</th><th class="num">Total</th>{% if kind == "invoice" or kind == "bill" %}<th class="num">Owed</th>{% endif %}</tr></thead>
+<div class="table-wrap"><table>
+  <thead><tr><th>Number</th><th>Date</th><th>{% if kind == "purchase_order" or kind == "bill" %}Supplier{% else %}Customer{% endif %}</th><th>Status</th><th class="num">Total</th>{% if kind == "invoice" or kind == "bill" %}<th class="num">Owed</th>{% endif %}<th></th></tr></thead>
   <tbody>
   {% for d in page.object_list %}
     <tr>
-      <td><a href="{{ d.get_absolute_url }}">{{ d.number }}</a></td>
-      <td>{{ d.issue_date|date:"Y-m-d" }}</td>
+      <td><a href="{{ d.get_absolute_url }}" class="mono">{{ d.number }}</a></td>
+      <td class="muted">{{ d.issue_date|date:"Y-m-d" }}</td>
       <td>{{ d.contact_name }}</td>
-      <td>{{ d.status_label }}{% if d.is_overdue %} <mark>overdue</mark>{% endif %}</td>
-      <td class="num">{{ d.total }} {{ d.currency }}</td>
-      {% if kind == "invoice" or kind == "bill" %}<td class="num">{% if d.status == "issued" %}{{ d.balance }}{% endif %}</td>{% endif %}
+      <td>{% doc_status d %}</td>
+      <td class="num">{% money d.total d.currency %}</td>
+      {% if kind == "invoice" or kind == "bill" %}<td class="num">{% if d.status == "issued" and d.balance %}{% money d.balance d.currency %}{% endif %}</td>{% endif %}
+      <td class="num"><a href="{{ d.get_absolute_url }}" aria-label="Open {{ d.number }}">{% icon "chevron-right" %}</a></td>
     </tr>
   {% endfor %}
   </tbody>
 </table></div>
 {% include "core/_pager.html" %}
 {% else %}
-<p>Nothing here yet.</p>
+<div class="empty">{% icon "receipt" %}<strong>{% if q or status %}Nothing matches{% else %}No {{ kind_label|lower }}s yet{% endif %}</strong>
+  {% if perms.orders.manage_orders and not q and not status %}<div class="actions"><a role="button" href="{% url 'orders:create' kind_slug %}">{% icon "plus" %}New {{ kind_label|lower }}</a></div>{% endif %}
+</div>
 {% endif %}
 {% endblock %}

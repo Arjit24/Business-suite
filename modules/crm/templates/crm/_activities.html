@@ -1,13 +1,16 @@
-{% if activities %}
+{% load suite_ui %}{% if activities %}
 <ul class="activities">
 {% for a in activities %}
   <li class="{% if a.is_done %}done{% elif a.is_overdue %}overdue{% endif %}">
-    <strong>{{ a.get_kind_display }}</strong>: {{ a.subject }}
-    {% if a.due_at and not a.is_done %} · <span>{% if a.is_overdue %}<mark>overdue</mark> {% endif %}{{ a.due_at|date:"Y-m-d H:i" }}</span>{% endif %}
-    {% if a.assigned_to %} · {{ a.assigned_to.get_username }}{% endif %}
-    {% if show_deal and a.deal %} · <a href="{{ a.deal.get_absolute_url }}">{{ a.deal }}</a>{% elif show_deal and a.contact %} · {{ a.contact.name }}{% endif %}
-    {% if a.is_done and a.kind != "note" %} · <small class="muted">done {{ a.done_at|date:"Y-m-d" }}</small>{% endif %}
-    {% if a.notes %}<br><small>{{ a.notes|linebreaksbr }}</small>{% endif %}
+    <span class="icon-dot">{% if a.is_done %}{% icon "check" "icon-sm" %}{% elif a.kind == "call" %}{% icon "phone" "icon-sm" %}{% elif a.kind == "meeting" %}{% icon "users" "icon-sm" %}{% elif a.kind == "email" %}{% icon "mail" "icon-sm" %}{% elif a.kind == "note" %}{% icon "sticky-note" "icon-sm" %}{% else %}{% icon "calendar-check" "icon-sm" %}{% endif %}</span>
+    <div style="flex:1;min-width:0">
+      <strong>{{ a.get_kind_display }}</strong>: {{ a.subject }}
+      {% if a.due_at and not a.is_done %} · <span>{% if a.is_overdue %}{% badge "Overdue" "red" %} {% endif %}{{ a.due_at|date:"j M, H:i" }}</span>{% endif %}
+      {% if a.assigned_to %} · <span class="muted">{{ a.assigned_to.get_username }}</span>{% endif %}
+      {% if show_deal and a.deal %} · <a href="{{ a.deal.get_absolute_url }}">{{ a.deal }}</a>{% elif show_deal and a.contact %} · {{ a.contact.name }}{% endif %}
+      {% if a.is_done and a.kind != "note" %} · <small class="muted">done {{ a.done_at|date:"j M Y" }}</small>{% endif %}
+      {% if a.notes %}<br><small class="muted">{{ a.notes|linebreaksbr }}</small>{% endif %}
+    </div>
     {% if perms.crm.manage_crm %}
     <span class="actions inline-actions">
       {% if a.kind != "note" %}

@@ -1,29 +1,28 @@
-{% extends "base.html" %}
+{% extends "core/auth_base.html" %}
 {% block title %}Set up{% endblock %}
+{% block card_class %} wide{% endblock %}
 {% block content %}
-<article class="narrow wide">
-  <h1>Set up Business Suite</h1>
-  <p class="muted">This runs once. You can change everything later.</p>
-  {% if data_dir %}<p class="muted"><small>Your data is kept in <code>{{ data_dir }}</code>. Back it up from <em>Backup and export</em> once you're in.</small></p>{% endif %}
-  <form method="post" novalidate>
-    {% csrf_token %}
-    {{ form.non_field_errors }}
-    <fieldset>
-      <legend><strong>Your business</strong></legend>
-      {% for field in form %}{% if field.name in "business_name currency timezone" %}
-        <div>{{ field.label_tag }}{{ field }}{% if field.help_text %}<small class="helptext">{{ field.help_text }}</small>{% endif %}{{ field.errors }}</div>
-      {% endif %}{% endfor %}
-    </fieldset>
-    {% if with_account %}
-    <fieldset>
-      <legend><strong>Your Owner account</strong></legend>
-      <p class="muted">The Owner can do everything, including adding other users.</p>
-      {% for field in form %}{% if field.name not in "business_name currency timezone" %}
-        <div>{{ field.label_tag }}{{ field }}{% if field.help_text %}<small class="helptext">{{ field.help_text }}</small>{% endif %}{{ field.errors }}</div>
-      {% endif %}{% endfor %}
-    </fieldset>
-    {% endif %}
-    <button type="submit">Finish setup</button>
-  </form>
-</article>
+<h1>Set up Business Suite</h1>
+<p class="muted">This runs once. You can change everything later.</p>
+{% if data_dir %}<p class="flash flash-info"><span>Your data is kept in <code>{{ data_dir }}</code>. Back it up from <em>Backup and export</em> once you're in.</span></p>{% endif %}
+<form method="post" novalidate>
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  <fieldset>
+    <legend>Your business</legend>
+    {% for field in form %}{% if field.name in "business_name currency timezone" %}
+      <div>{{ field.label_tag }}{{ field }}{% if field.help_text %}<small class="helptext">{{ field.help_text }}</small>{% endif %}{{ field.errors }}</div>
+    {% endif %}{% endfor %}
+  </fieldset>
+  {% if with_account %}
+  <fieldset>
+    <legend>Your Owner account</legend>
+    <p class="muted">The Owner can do everything, including adding other users.</p>
+    {% for field in form %}{% if field.name not in "business_name currency timezone" %}
+      <div>{{ field.label_tag }}{{ field }}{% if field.help_text %}<small class="helptext">{{ field.help_text }}</small>{% endif %}{{ field.errors }}</div>
+    {% endif %}{% endfor %}
+  </fieldset>
+  {% endif %}
+  <button type="submit">Finish setup</button>
+</form>
 {% endblock %}

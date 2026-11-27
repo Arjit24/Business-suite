@@ -1,8 +1,37 @@
-{% load orders_tags %}{% if perms.orders.view_orders %}{% unpaid_invoices as unpaid %}
+{% load orders_tags suite_ui %}{% if perms.orders.view_orders %}{% orders_dashboard as o %}
+<section class="flow">
+  <p class="flow-title">How a sale moves through your business</p>
+  <ol class="flow-steps">
+    <li style="display:contents"><a class="flow-step" href="{% url 'orders:list' 'quotes' %}">{% icon "file-text" %}<strong>Quotes</strong><span class="flow-value">{{ o.quotes }} open</span><small>A price for the customer</small></a></li>
+    <li class="flow-arrow" aria-hidden="true">{% icon "arrow-right" %}</li>
+    <li style="display:contents"><a class="flow-step" href="{% url 'orders:list' 'sales-orders' %}?status=open">{% icon "package-check" %}<strong>Sales orders</strong><span class="flow-value">{{ o.orders }} to fulfil</span><small>Fulfilling takes stock out</small></a></li>
+    <li class="flow-arrow" aria-hidden="true">{% icon "arrow-right" %}</li>
+    <li style="display:contents"><a class="flow-step" href="{% url 'orders:list' 'invoices' %}?status=unpaid">{% icon "receipt" %}<strong>Invoices</strong><span class="flow-value">{{ o.invoices_unpaid }} unpaid</span><small>{% money o.owed %} owed{% if o.overdue %}, {{ o.overdue }} overdue{% endif %}</small></a></li>
+    <li class="flow-arrow" aria-hidden="true">{% icon "arrow-right" %}</li>
+    <li style="display:contents"><a class="flow-step" href="{% url 'orders:list' 'invoices' %}?status=issued">{% icon "circle-dollar-sign" %}<strong>Paid</strong><span class="flow-value">{% money o.paid_this_month %}</span><small>Received this month</small></a></li>
+  </ol>
+</section>
 <article class="widget">
-  <header><strong>Orders</strong></header>
-  {% if unpaid.count %}
-    <p><a href="{% url 'orders:list' 'invoices' %}?status=unpaid">{{ unpaid.count }} unpaid invoice{{ unpaid.count|pluralize }}, {{ unpaid.owed }} owed</a>{% if unpaid.overdue %} · <a href="{% url 'orders:list' 'invoices' %}?status=overdue"><mark>{{ unpaid.overdue }} overdue</mark></a>{% endif %}</p>
-  {% else %}<p class="muted">No unpaid invoices.</p>{% endif %}
+  <header><h3>Invoiced per month</h3><a href="{% url 'orders:list' 'invoices' %}">All invoices</a></header>
+  <div class="columns-chart" role="img" aria-label="Invoiced per month">
+    {% for m in o.by_month %}<div class="col" title="{{ m.label }}: {% money m.total %}"><span style="height: {{ m.total|percent_of:o.month_max }}%"></span>{{ m.label }}</div>{% endfor %}
+  </div>
+</article>
+<article class="widget">
+  <header><h3>Top customers this year</h3></header>
+  {% if o.top_customers %}
+    {% with top=o.top_customers.0.total %}
+    <ul class="bars">
+      {% for c in o.top_customers %}<li><span>{{ c.contact_name }}</span><span class="bar"><span style="width: {{ c.total|percent_of:top }}%"></span></span><span class="num">{% money c.total %}</span></li>{% endfor %}
+    </ul>
+    {% endwith %}
+  {% else %}<p class="muted">Issued invoices will show here.</p>{% endif %}
+</article>
+<article class="widget">
+  <header><h3>Purchases</h3><a href="{% url 'orders:list' 'purchase-orders' %}">Purchase orders</a></header>
+  <ul class="list-plain">
+    <li><a href="{% url 'orders:list' 'purchase-orders' %}?status=ordered">{% icon "truck" "icon-sm" %} Waiting for goods</a><strong>{{ o.purchase_orders }}</strong></li>
+    <li><a href="{% url 'orders:list' 'bills' %}?status=unpaid">{% icon "banknote" "icon-sm" %} Bills to pay</a><strong>{{ o.bills_unpaid }}</strong></li>
+  </ul>
 </article>
 {% endif %}

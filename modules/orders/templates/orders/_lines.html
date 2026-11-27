@@ -1,25 +1,27 @@
-{% load orders_tags %}
+{% load orders_tags suite_ui %}
 <div class="table-wrap"><table>
-  <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Discount</th><th class="num">Amount</th>{% if document.kind == "purchase_order" %}<th class="num">Received</th>{% endif %}</tr></thead>
+  <thead><tr><th>#</th><th>SKU</th><th>Item</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Discount</th><th class="num">Amount</th>{% if document.kind == "purchase_order" %}<th class="num">Received</th>{% endif %}</tr></thead>
   <tbody>
   {% for line in lines %}
     <tr>
-      <td>{% if line.sku %}<small class="muted">{{ line.sku }}</small><br>{% endif %}{{ line.description }}</td>
-      <td class="num">{{ line.quantity|qty }} {{ line.unit }}</td>
-      <td class="num">{{ line.unit_price }}</td>
+      <td class="muted">{{ forloop.counter }}</td>
+      <td class="mono">{{ line.sku }}</td>
+      <td>{{ line.description }}</td>
+      <td class="num">{{ line.quantity|qty }} <small class="muted">{{ line.unit }}</small></td>
+      <td class="num">{% money line.unit_price document.currency %}</td>
       <td class="num">{% if line.discount_percent %}{{ line.discount_percent|qty }}%{% endif %}</td>
-      <td class="num">{{ line.amount }}</td>
+      <td class="num">{% money line.amount document.currency %}</td>
       {% if document.kind == "purchase_order" %}<td class="num">{{ line.quantity_received|qty }}</td>{% endif %}
     </tr>
   {% endfor %}
   </tbody>
-  <tfoot>
-    <tr><th colspan="4" class="num">Subtotal</th><td class="num">{{ document.subtotal }}</td></tr>
-    {% for tax in taxes %}<tr><th colspan="4" class="num">{{ tax.name }} {{ tax.rate|qty }}%</th><td class="num">{{ tax.amount }}</td></tr>{% endfor %}
-    <tr><th colspan="4" class="num">Total</th><td class="num"><strong>{{ document.total }} {{ document.currency }}</strong></td></tr>
-    {% if document.is_payable and document.amount_paid %}
-      <tr><th colspan="4" class="num">Paid</th><td class="num">{{ document.amount_paid }}</td></tr>
-      <tr><th colspan="4" class="num">Still owed</th><td class="num"><strong>{{ document.balance }}</strong></td></tr>
-    {% endif %}
-  </tfoot>
 </table></div>
+<dl class="totals">
+  <dt>Subtotal</dt><dd>{% money document.subtotal document.currency %}</dd>
+  {% for tax in taxes %}<dt>{{ tax.name }} ({{ tax.rate|qty }}%)</dt><dd>{% money tax.amount document.currency %}</dd>{% endfor %}
+  <dt class="grand">Total</dt><dd class="grand">{% money document.total document.currency %}</dd>
+  {% if document.is_payable and document.amount_paid %}
+    <dt>Paid</dt><dd>{% money document.amount_paid document.currency %}</dd>
+    <dt><strong>Still owed</strong></dt><dd><strong>{% money document.balance document.currency %}</strong></dd>
+  {% endif %}
+</dl>

@@ -1,12 +1,16 @@
 {% extends "base.html" %}
+{% load suite_ui %}
 {% block title %}Follow-ups{% endblock %}
 {% block content %}
-{% include "crm/_nav.html" %}
-<div class="page-head"><h1>Follow-ups</h1>{% if perms.crm.manage_crm %}<a role="button" href="{% url 'crm:activity_create' %}">Plan a follow-up</a>{% endif %}</div>
-<p class="actions">
-  {% if everyone %}<a href="?{% if done %}done=1{% endif %}">Mine</a> · <strong>Everyone's</strong>{% else %}<strong>Mine</strong> · <a href="?who=all{% if done %}&amp;done=1{% endif %}">Everyone's</a>{% endif %}
-  · {% if done %}<a href="?{% if everyone %}who=all{% endif %}">Hide done</a>{% else %}<a href="?done=1{% if everyone %}&amp;who=all{% endif %}">Show done</a>{% endif %}
-</p>
+<div class="page-head"><hgroup><h1>Follow-ups</h1><p>Calls, meetings and tasks that are due, oldest first.</p></hgroup>{% if perms.crm.manage_crm %}<a role="button" href="{% url 'crm:activity_create' %}">{% icon "plus" %}Plan a follow-up</a>{% endif %}</div>
+<nav class="tabs" aria-label="Whose follow-ups">
+  <a href="?{% if done %}done=1{% endif %}"{% if not everyone %} aria-current="page"{% endif %}>Mine</a>
+  <a href="?who=all{% if done %}&amp;done=1{% endif %}"{% if everyone %} aria-current="page"{% endif %}>Everyone's</a>
+  <span style="flex:1"></span>
+  {% if done %}<a href="?{% if everyone %}who=all{% endif %}">Hide done</a>{% else %}<a href="?done=1{% if everyone %}&amp;who=all{% endif %}">Show done</a>{% endif %}
+</nav>
+<article>
 {% include "crm/_activities.html" with activities=page.object_list show_deal=True %}
+</article>
 {% include "core/_pager.html" %}
 {% endblock %}

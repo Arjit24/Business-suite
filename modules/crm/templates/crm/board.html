@@ -1,10 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Pipeline{% endblock %}
-{% block content %}
-{% include "crm/_nav.html" %}
+{% block content %}{% load suite_ui %}
 <div class="page-head">
-  <h1>Pipeline</h1>
-  {% if perms.crm.manage_crm %}<div class="actions"><a role="button" href="{% url 'crm:deal_create' %}">New deal</a><a href="{% url 'crm:lead_create' %}">Add lead</a></div>{% endif %}
+  <hgroup><h1>Pipeline</h1><p>Move a deal to the next stage as it progresses. Won deals make the contact a customer.</p></hgroup>
+  {% if perms.crm.manage_crm %}<div class="actions"><a role="button" href="{% url 'crm:deal_create' %}">{% icon "plus" %}New deal</a><a role="button" class="secondary" href="{% url 'crm:lead_create' %}">{% icon "user-plus" %}Add lead</a></div>{% endif %}
 </div>
 <div id="board">{% include "crm/_board.html" %}</div>
 {% endblock %}

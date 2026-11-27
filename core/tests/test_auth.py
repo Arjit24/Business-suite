@@ -81,7 +81,7 @@ def test_sign_in_goes_home(client, user):
     response = sign_in(client)
     assert response.status_code == 302
     assert response["Location"] == "/"
-    assert b"Signed in as asha" in client.get("/").content
+    assert b"<small>asha" in client.get("/").content  # the user menu
 
 
 def test_sign_in_ignores_username_case(client, user):

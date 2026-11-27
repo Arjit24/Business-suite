@@ -1,13 +1,12 @@
 {% extends "base.html" %}
-{% load orders_tags %}
+{% load orders_tags suite_ui %}
 {% block title %}Receive goods for {{ document.number }}{% endblock %}
 {% block content %}
 <nav aria-label="breadcrumb"><ul><li><a href="{{ document.get_absolute_url }}">{{ document }}</a></li><li>Receive goods</li></ul></nav>
-<h1>Receive goods</h1>
-<p>{{ document }} from {{ document.contact_name }}. Enter what arrived now; the rest stays open.</p>
-<form method="post">
+<div class="page-head"><hgroup><h1>Receive goods</h1><p>{{ document }} from {{ document.contact_name }}. Enter what arrived now; the rest stays open.</p></hgroup></div>
+<form method="post"><article>
   {% csrf_token %}
-  <table>
+  <div class="table-wrap"><table>
     <thead><tr><th>Item</th><th class="num">Ordered</th><th class="num">Received before</th><th>Arrived now</th></tr></thead>
     <tbody>
     {% for line in lines %}
@@ -19,12 +18,13 @@
       </tr>
     {% endfor %}
     </tbody>
-  </table>
+  </table></div>
   {% if locations %}
   <label>Put into
     <select name="location">{% for l in locations %}<option value="{{ l.pk }}"{% if l.is_default %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
   </label>
   {% endif %}
-  <div class="actions"><button type="submit">Receive</button><a href="{{ document.get_absolute_url }}">Cancel</a></div>
+  </article>
+  <div class="actions"><button type="submit">{% icon "package-plus" %}Receive</button><a role="button" class="secondary" href="{{ document.get_absolute_url }}">Cancel</a></div>
 </form>
 {% endblock %}

@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{% if activity %}Edit {{ activity.subject }}{% else %}New activity{% endif %}{% endblock %}
 {% block content %}
-{% include "crm/_nav.html" %}
 <article class="narrow wide">
   <h1>{% if activity %}Edit activity{% else %}New activity{% endif %}</h1>
   <form method="post" novalidate>

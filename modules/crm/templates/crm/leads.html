@@ -1,17 +1,16 @@
 {% extends "base.html" %}
+{% load suite_ui %}
 {% block title %}Leads{% endblock %}
 {% block content %}
-{% include "crm/_nav.html" %}
-<div class="page-head"><h1>Leads</h1>{% if perms.crm.manage_crm %}<a role="button" href="{% url 'crm:lead_create' %}">Add lead</a>{% endif %}</div>
-<p class="muted">Contacts marked as leads. Winning a deal makes the contact a customer.</p>
-<form method="get" class="filters"><label>Search<input type="search" name="q" value="{{ q }}"></label><div class="actions"><button type="submit">Search</button></div></form>
+<div class="page-head"><hgroup><h1>Leads</h1><p>Contacts marked as leads. Winning a deal makes the contact a customer.</p></hgroup>{% if perms.crm.manage_crm %}<a role="button" href="{% url 'crm:lead_create' %}">{% icon "user-plus" %}Add lead</a>{% endif %}</div>
+<form method="get" role="search"><input type="search" name="q" value="{{ q }}" placeholder="Search leads" aria-label="Search leads"><button type="submit" class="secondary">Search</button></form>
 {% if page.object_list %}
-<table class="striped"><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th></th></tr></thead><tbody>
+<div class="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th></th></tr></thead><tbody>
 {% for c in page.object_list %}
-  <tr><td>{% if perms.contacts.view_contacts %}<a href="{{ c.get_absolute_url }}">{{ c.name }}</a>{% else %}{{ c.name }}{% endif %}</td><td>{{ c.email }}</td><td>{{ c.phone }}</td>
-  <td>{% if perms.crm.manage_crm %}<a href="{% url 'crm:deal_create' %}?contact={{ c.pk }}">New deal</a> · <a href="{% url 'crm:activity_create' %}?contact={{ c.pk }}">Follow up</a>{% endif %}</td></tr>
+  <tr><td><span class="avatar" style="width:1.9rem;height:1.9rem;margin-right:0.5rem">{{ c.name|initials }}</span>{% if perms.contacts.view_contacts %}<a href="{{ c.get_absolute_url }}">{{ c.name }}</a>{% else %}{{ c.name }}{% endif %}</td><td>{{ c.email }}</td><td>{{ c.phone }}</td>
+  <td class="num">{% if perms.crm.manage_crm %}<a role="button" class="secondary small" href="{% url 'crm:deal_create' %}?contact={{ c.pk }}">{% icon "handshake" "icon-sm" %}New deal</a> <a role="button" class="secondary small" href="{% url 'crm:activity_create' %}?contact={{ c.pk }}">{% icon "calendar-check" "icon-sm" %}Follow up</a>{% endif %}</td></tr>
 {% endfor %}
-</tbody></table>
+</tbody></table></div>
 {% include "core/_pager.html" %}
-{% else %}<p>No leads.</p>{% endif %}
+{% else %}<div class="empty">{% icon "user-plus" %}<strong>No leads yet</strong>{% if perms.crm.manage_crm %}<div class="actions"><a role="button" href="{% url 'crm:lead_create' %}">{% icon "user-plus" %}Add lead</a></div>{% endif %}</div>{% endif %}
 {% endblock %}

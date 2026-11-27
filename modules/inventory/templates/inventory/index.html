@@ -1,29 +1,42 @@
 {% extends "base.html" %}
-{% block title %}Inventory{% endblock %}
+{% load inventory_tags suite_ui %}
+{% block title %}Products and stock{% endblock %}
 {% block content %}
-{% include "inventory/_nav.html" with section="products" %}
+{% stock_summary as s %}
 <div class="page-head">
-  <h1>Products</h1>
-  <div class="actions">
-    {% if perms.inventory.manage_inventory %}<a role="button" href="{% url 'inventory:product_create' %}">Add product</a>{% endif %}
-    {% if perms.inventory.manage_inventory %}<a href="{% url 'inventory:import_products' %}">Import products</a> <a href="{% url 'inventory:import_stock' %}">Import stock</a>{% endif %}
-    <a href="{% url 'inventory:export' %}">Download CSV</a>
-  </div>
+  <hgroup>
+    <h1>Products and stock</h1>
+    <p>Stock on hand across all locations.</p>
+  </hgroup>
+  <div class="page-figure"><strong>{{ s.products }}</strong><span>products</span><br><small class="muted">{{ s.units|qty }} units · {% money s.value %} at cost</small></div>
 </div>
+<div class="actions">
+  {% if perms.inventory.manage_inventory %}
+    <a role="button" href="{% url 'inventory:product_create' %}">{% icon "plus" %}Add product</a>
+    <details class="dropdown">
+      <summary role="button" class="secondary">{% icon "upload" %}Import{% icon "chevron-down" "icon-sm" %}</summary>
+      <ul>
+        <li><a href="{% url 'inventory:import_products' %}">Products from a spreadsheet</a></li>
+        <li><a href="{% url 'inventory:import_stock' %}">Stock counts from a spreadsheet</a></li>
+      </ul>
+    </details>
+  {% endif %}
+  <a role="button" class="secondary" href="{% url 'inventory:export' %}">{% icon "download" %}Download CSV</a>
+</div>
+<article>
 <form method="get" class="filters" hx-get="{% url 'inventory:index' %}" hx-target="#results" hx-trigger="input changed delay:300ms from:input[name=q], change" hx-push-url="true">
-  <label>Search<input type="search" name="q" value="{{ q }}" placeholder="SKU, code or name" autofocus></label>
-  <label>Category
-    <select name="category"><option value="">All</option>{% for c in categories %}<option{% if c == category %} selected{% endif %}>{{ c }}</option>{% endfor %}</select>
-  </label>
-  <label>Show
-    <select name="show">
+  <div style="flex: 2 1 16rem"><label for="f-q">Search</label><input id="f-q" type="search" name="q" value="{{ q }}" placeholder="SKU, code or name" autofocus></div>
+  <div><label for="f-cat">Category</label>
+    <select id="f-cat" name="category"><option value="">All</option>{% for c in categories %}<option{% if c == category %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
+  <div><label for="f-show">Show</label>
+    <select id="f-show" name="show">
       <option value="active"{% if show == "active" %} selected{% endif %}>Active</option>
       <option value="inactive"{% if show == "inactive" %} selected{% endif %}>Inactive</option>
       <option value="all"{% if show == "all" %} selected{% endif %}>All</option>
-    </select>
-  </label>
-  <label class="checkbox"><input type="checkbox" name="low" value="1"{% if low %} checked{% endif %}> Low on stock</label>
+    </select></div>
+  <label class="checkbox" style="flex: 0 0 auto; margin-bottom: 0.6rem"><input type="checkbox" name="low" value="1"{% if low %} checked{% endif %}>Low on stock</label>
   <noscript><button type="submit">Filter</button></noscript>
 </form>
 <div id="results">{% include "inventory/_products.html" %}</div>
+</article>
 {% endblock %}

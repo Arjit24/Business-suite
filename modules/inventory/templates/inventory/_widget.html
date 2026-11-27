@@ -1,6 +1,10 @@
-{% load inventory_tags %}{% if perms.inventory.view_inventory %}{% low_stock_count as low %}
+{% load inventory_tags suite_ui %}{% if perms.inventory.view_inventory %}{% low_stock_list as low %}
 <article class="widget">
-  <header><strong>Inventory</strong></header>
-  {% if low %}<p><a href="{% url 'inventory:index' %}?low=1"><mark>{{ low }} product{{ low|pluralize }} low on stock</mark></a></p>{% else %}<p class="muted">Nothing is low on stock.</p>{% endif %}
+  <header><h3>Low on stock</h3><a href="{% url 'inventory:index' %}?low=1">See all</a></header>
+  {% if low %}
+  <ul class="list-plain">
+    {% for p in low %}<li><a href="{{ p.get_absolute_url }}">{{ p.sku }} · {{ p.name }}</a><span>{% badge "Low" %} <span class="num">{{ p.on_hand|qty }} / {{ p.reorder_level|qty }}</span></span></li>{% endfor %}
+  </ul>
+  {% else %}<p class="muted">{% icon "circle-check" %} Nothing is low on stock.</p>{% endif %}
 </article>
 {% endif %}

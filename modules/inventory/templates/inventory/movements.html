@@ -1,14 +1,16 @@
 {% extends "base.html" %}
+{% load suite_ui %}
 {% block title %}Stock history{% endblock %}
 {% block content %}
-{% include "inventory/_nav.html" with section="movements" %}
-<h1>Stock history</h1>
+<div class="page-head"><hgroup><h1>Stock history</h1><p>Every change to stock: received, sold, counted, moved or returned.</p></hgroup></div>
+<article>
 <form method="get" class="filters">
-  <label>SKU or reference<input type="search" name="q" value="{{ q }}"></label>
-  <label>Location<select name="location"><option value="">All</option>{% for l in locations %}<option value="{{ l.pk }}"{% if l == location %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
-  <label>What<select name="kind"><option value="">All</option>{% for value, label in kinds %}<option value="{{ value }}"{% if value == kind %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-  <div class="actions"><button type="submit">Filter</button></div>
+  <div style="flex: 2 1 14rem"><label for="f-q">SKU or reference</label><input id="f-q" type="search" name="q" value="{{ q }}"></div>
+  <div><label for="f-loc">Location</label><select id="f-loc" name="location"><option value="">All</option>{% for l in locations %}<option value="{{ l.pk }}"{% if l == location %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div><label for="f-kind">What</label><select id="f-kind" name="kind"><option value="">All</option>{% for value, label in kinds %}<option value="{{ value }}"{% if value == kind %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <div class="actions"><button type="submit">{% icon "filter" %}Filter</button></div>
 </form>
 {% include "inventory/_movements.html" with movements=page.object_list show_product=True %}
 {% include "core/_pager.html" %}
+</article>
 {% endblock %}

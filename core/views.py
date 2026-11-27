@@ -16,14 +16,23 @@ from django.views.static import serve
 from core import audit, backup, modules, setup
 from core.forms import AuditFilterForm, BusinessProfileForm, SetupForm
 from core.models import AuditEntry, BusinessProfile, User
-from core.modules import ModuleError, enable, enabled_manifests, get_manifest
+from core.modules import ModuleError, enable, enabled_manifests, get_manifest, quick_actions_for
 from core.roles import Role, assign_role, role_required
 
 
 def home(request):
     """Start page: the modules this user can open, plus their dashboard widgets."""
-    widgets = [m for m in enabled_manifests() if m.dashboard_widget]
-    return render(request, "core/home.html", {"widgets": widgets})
+    enabled = enabled_manifests()
+    return render(
+        request,
+        "core/home.html",
+        {
+            "widgets": [m for m in enabled if m.dashboard_widget],
+            "stats": [m for m in enabled if m.dashboard_stats],
+            "quick_actions": quick_actions_for(request.user),
+            "hour": timezone.localtime().hour,
+        },
+    )
 
 
 class LoginView(auth_views.LoginView):

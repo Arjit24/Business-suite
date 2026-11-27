@@ -1,12 +1,13 @@
 {% extends "base.html" %}
+{% load suite_ui %}
 {% block title %}Modules{% endblock %}
 {% block content %}
-<h1>Modules</h1>
-<p class="muted">Switch on the parts of the suite your business uses. Switching a module off hides it; its data is kept.</p>
+<div class="page-head"><hgroup><h1>Modules</h1><p>Switch on the parts of the suite your business uses. Switching a module off hides it; its data is kept.</p></hgroup></div>
+<div class="grid" style="grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr))">
 {% for row in rows %}
   <article class="module-row">
     <div>
-      <h2>{{ row.manifest.name }} <small class="muted">{{ row.manifest.version }}</small></h2>
+      <h2><span class="module-icon">{% if row.manifest.menus %}{% icon row.manifest.menus.0.icon %}{% else %}{% icon "layers" %}{% endif %}</span><span>{{ row.manifest.name }} <small class="muted">{{ row.manifest.version }}</small></span></h2>
       <p>{{ row.manifest.description }}</p>
       {% if row.depends_on %}<p class="muted"><small>Needs: {{ row.depends_on|join:", " }}</small></p>{% endif %}
       {% if row.needed_by %}<p class="muted"><small>Needed by: {{ row.needed_by|join:", " }}</small></p>{% endif %}
@@ -15,13 +16,14 @@
       {% csrf_token %}
       <input type="hidden" name="key" value="{{ row.manifest.key }}">
       {% if row.enabled %}
-        <p><mark>On</mark></p>
-        <button type="submit" name="action" value="disable" class="secondary outline">Switch off</button>
+        <p style="text-align:right">{% badge "On" "green" %}</p>
+        <button type="submit" name="action" value="disable" class="secondary small">Switch off</button>
       {% else %}
-        <p class="muted">Off</p>
-        <button type="submit" name="action" value="enable">Switch on</button>
+        <p style="text-align:right">{% badge "Off" "grey" %}</p>
+        <button type="submit" name="action" value="enable" class="small">Switch on</button>
       {% endif %}
     </form>
   </article>
 {% endfor %}
+</div>
 {% endblock %}

@@ -66,8 +66,8 @@ def test_phase0_done_when(fresh_install):
     response = csrf_post(
         browser, "/accounts/login/", {"username": "Asha", "password": PASSWORD}, follow=True
     )
-    assert b"Signed in as asha" in response.content
-    assert b">Contacts</a>" in response.content  # switched on by setup
+    assert b"<small>asha" in response.content  # the user menu
+    assert b"<span>Contacts</span>" in response.content  # switched on by setup
 
     # 4. Add a company and a person who works there.
     csrf_post(browser, "/contacts/new/", {"kind": "company", "name": "Acme Traders"})

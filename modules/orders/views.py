@@ -3,10 +3,12 @@ from django.contrib.auth.decorators import permission_required
 from django.core.paginator import Paginator
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
 from core.exports import csv_response
+from core.models import BusinessProfile
 from modules.orders import pdf, services
 from modules.orders.forms import (
     DocumentForm,
@@ -39,6 +41,11 @@ STATUS_FILTERS = {
     Kind.BILL: [Status.DRAFT, "unpaid", "overdue", Status.ISSUED, Status.VOID],
 }
 FILTER_LABELS = {"unpaid": "Unpaid", "overdue": "Overdue", **dict(Status.choices)}
+
+
+def _in_menu(request, kind):
+    """Show the page under its kind's list in the sidebar."""
+    request.menu_path = reverse("orders:list", args=[URL_KINDS[kind]])
 
 
 def _kind(slug):
@@ -126,6 +133,7 @@ def export(request, kind):
 def detail(request, pk):
     document = get_object_or_404(Document.objects.select_related("source"), pk=pk)
     actions = services.actions(document)
+    _in_menu(request, document.kind)
     return render(
         request,
         "orders/detail.html",
@@ -143,6 +151,8 @@ def detail(request, pk):
             "can_delete": services.can_delete(document),
             "kind_slug": URL_KINDS[document.kind],
             "stock_note": _stock_note(document),
+            "lifecycle": services.lifecycle(document),
+            "business": BusinessProfile.get(),
         },
     )
 
@@ -162,6 +172,7 @@ def _stock_note(document):
 def _editor(request, kind, document=None):
     """The create/edit page. Buttons: Save, Recalculate (fill prices, show
     totals) and Add lines."""
+    _in_menu(request, kind)
     choices = services.product_choices()
     form = DocumentForm(request.POST or None, instance=document, kind=kind)
     if request.method == "POST":
@@ -340,6 +351,7 @@ def delete(request, pk):
 @require_http_methods(["GET", "POST"])
 def receive(request, pk):
     document = get_object_or_404(Document, pk=pk, kind=Kind.PURCHASE_ORDER)
+    _in_menu(request, document.kind)
     lines = list(document.lines.all())
     locations = []
     if services.inventory_on():
@@ -369,6 +381,7 @@ def receive(request, pk):
 @require_http_methods(["GET", "POST"])
 def payment_create(request, pk):
     document = get_object_or_404(Document, pk=pk)
+    _in_menu(request, document.kind)
     if not services.allowed(document, "pay"):
         messages.error(request, f"{document} isn't waiting for a payment.")
         return redirect(document)
@@ -422,6 +435,7 @@ def tax_rate_edit(request, pk=None):
 @permission_required(SETTINGS, raise_exception=True)
 @require_http_methods(["GET", "POST"])
 def numbering(request):
+    request.menu_path = reverse("orders:tax_rates")
     for kind in Kind:
         services.sequence(kind)
     formset = NumberSequenceFormSet(request.POST or None, prefix="seq")

@@ -1,28 +1,27 @@
 {% extends "base.html" %}
 {% block title %}Deals{% endblock %}
-{% block content %}
-{% include "crm/_nav.html" %}
-<div class="page-head"><h1>Deals</h1>{% if perms.crm.manage_crm %}<a role="button" href="{% url 'crm:deal_create' %}">New deal</a>{% endif %}</div>
+{% block content %}{% load suite_ui %}
+<div class="page-head"><h1>Deals</h1>{% if perms.crm.manage_crm %}<a role="button" href="{% url 'crm:deal_create' %}">{% icon "plus" %}New deal</a>{% endif %}</div>
 <form method="get" class="filters">
-  <label>Search<input type="search" name="q" value="{{ q }}" placeholder="Deal or contact"></label>
-  <label>Show<select name="state">
+  <div style="flex:2 1 14rem"><label for="f-q">Search</label><input id="f-q" type="search" name="q" value="{{ q }}" placeholder="Deal or contact"></div>
+  <div><label for="f-state">Show</label><select id="f-state" name="state">
     <option value="open"{% if state == "open" %} selected{% endif %}>Open</option>
     <option value="won"{% if state == "won" %} selected{% endif %}>Won</option>
     <option value="lost"{% if state == "lost" %} selected{% endif %}>Lost</option>
     <option value="all"{% if state == "all" %} selected{% endif %}>All</option>
-  </select></label>
-  <label class="checkbox"><input type="checkbox" name="mine" value="1"{% if mine %} checked{% endif %}> Mine only</label>
-  <div class="actions"><button type="submit">Filter</button></div>
+  </select></div>
+  <label class="checkbox" style="flex:0 0 auto;margin-bottom:0.6rem"><input type="checkbox" name="mine" value="1"{% if mine %} checked{% endif %}>Mine only</label>
+  <div class="actions"><button type="submit">{% icon "filter" %}Filter</button></div>
 </form>
 {% if page.object_list %}
-<div class="table-wrap"><table class="striped">
+<div class="table-wrap"><table>
   <thead><tr><th>Deal</th><th>Contact</th><th>Stage</th><th class="num">Value</th><th>Expected</th><th>Owner</th></tr></thead>
   <tbody>
   {% for d in page.object_list %}
-    <tr><td><a href="{{ d.get_absolute_url }}">{{ d.title }}</a></td><td>{{ d.contact.name }}</td><td>{{ d.stage }}</td><td class="num">{{ d.value }}</td><td>{{ d.expected_close|date:"Y-m-d" }}</td><td>{{ d.owner.get_username|default:"" }}</td></tr>
+    <tr><td><a href="{{ d.get_absolute_url }}">{{ d.title }}</a></td><td>{{ d.contact.name }}</td><td>{% if d.stage.outcome == "won" %}{% badge d.stage "green" %}{% elif d.stage.outcome == "lost" %}{% badge d.stage "red" %}{% else %}{% badge d.stage "blue" %}{% endif %}</td><td class="num">{% money d.value %}</td><td>{{ d.expected_close|date:"Y-m-d" }}</td><td>{{ d.owner.get_username|default:"" }}</td></tr>
   {% endfor %}
   </tbody>
 </table></div>
 {% include "core/_pager.html" %}
-{% else %}<p>No deals here.</p>{% endif %}
+{% else %}<div class="empty">{% icon "handshake" %}<strong>No deals here</strong></div>{% endif %}
 {% endblock %}

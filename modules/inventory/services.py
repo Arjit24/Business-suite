@@ -343,3 +343,21 @@ def movements(*, product=None, location=None, kind="", source_id="") -> QuerySet
     if source_id:
         found = found.filter(source_id=str(source_id))
     return found
+
+
+def stock_summary() -> dict:
+    """Numbers for the dashboard: products, units on hand, stock value at cost,
+    and how many products are low."""
+    products = search_products().filter(track_stock=True)
+    units, value = ZERO, ZERO
+    for product in products.only("pk", "cost_price"):
+        on_hand = product.on_hand or ZERO
+        units += on_hand
+        value += on_hand * (product.cost_price or ZERO)
+    return {
+        "products": Product.objects.filter(is_active=True).count(),
+        "units": units,
+        "value": value.quantize(Decimal("0.01")),
+        "low": low_stock().count(),
+        "locations": StockLocation.objects.filter(is_active=True).count(),
+    }

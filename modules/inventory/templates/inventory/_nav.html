@@ -1,7 +1,0 @@
-<nav class="subnav" aria-label="Inventory">
-  <ul>
-    <li><a href="{% url 'inventory:index' %}"{% if section == "products" %} aria-current="page"{% endif %}>Products</a></li>
-    <li><a href="{% url 'inventory:movements' %}"{% if section == "movements" %} aria-current="page"{% endif %}>Stock history</a></li>
-    <li><a href="{% url 'inventory:locations' %}"{% if section == "locations" %} aria-current="page"{% endif %}>Locations</a></li>
-  </ul>
-</nav>

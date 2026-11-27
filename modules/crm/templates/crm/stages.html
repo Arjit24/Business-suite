@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Stages{% endblock %}
 {% block content %}
-{% include "crm/_nav.html" %}
 <div class="page-head"><h1>Pipeline stages</h1><a role="button" href="{% url 'crm:stage_create' %}">Add stage</a></div>
 <table class="striped"><thead><tr><th>Order</th><th>Stage</th><th class="num">Chance</th><th>Closes as</th><th></th></tr></thead><tbody>
 {% for s in stages %}

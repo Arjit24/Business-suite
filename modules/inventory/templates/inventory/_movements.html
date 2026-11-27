@@ -1,17 +1,16 @@
-{% if movements %}
-<div class="table-wrap"><table class="striped">
-  <thead><tr><th>When</th>{% if show_product %}<th>Product</th>{% endif %}<th>Location</th><th>What</th><th class="num">Change</th><th class="num">Balance</th><th>Reference</th><th>Note</th></tr></thead>
+{% load suite_ui %}{% if movements %}
+<div class="table-wrap"><table>
+  <thead><tr><th>When</th>{% if show_product %}<th>Product</th>{% endif %}<th>Location</th><th>What</th><th class="num">Change</th><th class="num">Balance</th><th>Reference</th></tr></thead>
   <tbody>
   {% for m in movements %}
     <tr>
-      <td>{{ m.created_at|date:"Y-m-d H:i" }}</td>
-      {% if show_product %}<td><a href="{{ m.product.get_absolute_url }}">{{ m.product.sku }}</a></td>{% endif %}
+      <td class="muted">{{ m.created_at|date:"Y-m-d H:i" }}</td>
+      {% if show_product %}<td><a href="{{ m.product.get_absolute_url }}" class="mono">{{ m.product.sku }}</a></td>{% endif %}
       <td>{{ m.location }}</td>
-      <td>{{ m.get_kind_display }}</td>
-      <td class="num">{% if m.quantity > 0 %}+{% endif %}{{ m.quantity|floatformat:"-3" }}</td>
-      <td class="num">{{ m.balance_after|floatformat:"-3" }}</td>
-      <td>{{ m.reference }}</td>
-      <td>{{ m.note }}</td>
+      <td>{% badge m.get_kind_display "blue" %}</td>
+      <td class="num" style="color: var(--{% if m.quantity > 0 %}green{% else %}red{% endif %}); font-weight: 600">{% if m.quantity > 0 %}+{% endif %}{{ m.quantity|qty }}</td>
+      <td class="num">{{ m.balance_after|qty }}</td>
+      <td>{{ m.reference }}{% if m.note %} <small class="muted">{{ m.note }}</small>{% endif %}</td>
     </tr>
   {% endfor %}
   </tbody>

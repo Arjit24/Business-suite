@@ -238,5 +238,5 @@ def test_dashboard_widget(client, deal):
         kind="call", subject="Ring", assigned_to=user, due_at=timezone.now() - timedelta(minutes=5)
     )
     content = client.get("/").content
-    assert b"1 open deal, 1200.00" in content
-    assert b"1 follow-up due" in content
+    assert b'<span class="stat-value">1,200.00</span>' in content
+    assert b'<span class="stat-value bad">1</span>' in content  # one follow-up, overdue
