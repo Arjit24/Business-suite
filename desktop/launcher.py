@@ -224,6 +224,9 @@ def keep_daily_backups() -> None:
                 sent = cloud_backup.auto_send()
                 if sent:
                     log.info("Sent encrypted backup %s", sent)
+                from core import daily
+
+                daily.run()  # recurring invoices, reminders: once a day
             except Exception:
                 log.exception("Automatic backup failed")
             finally:

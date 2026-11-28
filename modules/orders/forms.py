@@ -4,7 +4,7 @@ from django import forms
 
 from contacts import services as contacts
 from modules.orders import services
-from modules.orders.models import Document, NumberSequence, Payment, TaxRate
+from modules.orders.models import Document, NumberSequence, Payment, RecurringInvoice, TaxRate
 
 DATE = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
 
@@ -196,3 +196,15 @@ class NumberSequenceForm(forms.ModelForm):
 
 
 NumberSequenceFormSet = forms.modelformset_factory(NumberSequence, form=NumberSequenceForm, extra=0)
+
+
+class RecurringForm(forms.ModelForm):
+    class Meta:
+        model = RecurringInvoice
+        fields = ["interval", "every", "starts_on", "ends_on", "then"]
+        widgets = {
+            "starts_on": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "ends_on": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "then": forms.RadioSelect,
+        }
+        help_texts = {"ends_on": "Leave empty to keep going until you stop it."}

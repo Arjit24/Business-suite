@@ -21,6 +21,7 @@ STUBS = {
     "appointments",
     "people",
     "leave",
+    "reports",
     "india_gst",
 }
 

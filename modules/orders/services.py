@@ -14,7 +14,7 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import F, Q, QuerySet, Sum
+from django.db.models import Count, F, Q, QuerySet, Sum
 from django.utils import timezone
 
 from contacts import services as contacts
@@ -829,3 +829,49 @@ def lifecycle(document) -> list[dict]:
         }
     )
     return result
+
+
+# --- reports ------------------------------------------------------------------
+
+
+def _month_key(day):
+    return day.replace(day=1)
+
+
+def report(kind, start, end) -> dict:
+    """Issued invoices (kind=invoice) or recorded bills (kind=bill) dated
+    from `start` up to, not including, `end`: totals, per month, per contact
+    and per product, and the payments in the same period."""
+    found = Document.objects.filter(
+        kind=kind, status=Status.ISSUED, issue_date__gte=start, issue_date__lt=end
+    )
+    totals = found.aggregate(
+        subtotal=Sum("subtotal"), tax=Sum("tax_total"), total=Sum("total"), paid=Sum("amount_paid")
+    )
+    months = {}
+    for issue_date, total in found.values_list("issue_date", "total"):
+        key = _month_key(issue_date)
+        months[key] = months.get(key, ZERO) + total
+    by_contact = list(
+        found.values("contact_name")
+        .annotate(total=Sum("total"), count=Count("id"))
+        .order_by("-total")[:10]
+    )
+    by_product = list(
+        DocumentLine.objects.filter(document__in=found)
+        .values("sku", "description")
+        .annotate(quantity=Sum("quantity"), amount=Sum("amount"))
+        .order_by("-amount")[:10]
+    )
+    payments = Payment.objects.filter(document__kind=kind, date__gte=start, date__lt=end)
+    return {
+        "count": found.count(),
+        "subtotal": totals["subtotal"] or ZERO,
+        "tax": totals["tax"] or ZERO,
+        "total": totals["total"] or ZERO,
+        "outstanding": (totals["total"] or ZERO) - (totals["paid"] or ZERO),
+        "months": [{"month": k, "total": v} for k, v in sorted(months.items())],
+        "by_contact": by_contact,
+        "by_product": by_product,
+        "payments": payments.aggregate(t=Sum("amount"))["t"] or ZERO,
+    }

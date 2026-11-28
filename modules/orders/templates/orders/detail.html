@@ -46,6 +46,8 @@
     <a role="button" class="secondary" href="{% url 'orders:pdf' document.pk %}?download=1">{% icon "download" %}Download</a>
     {% if perms.orders.manage_orders %}
       {% if can_edit %}<a role="button" class="secondary" href="{% url 'orders:edit' document.pk %}">{% icon "pencil" %}Edit</a>{% endif %}
+      {% if document.kind != "bill" %}<a role="button" class="secondary" href="{% url 'orders:email' document.pk %}">{% icon "mail" %}Email</a>{% endif %}
+      {% if document.kind == "invoice" and document.status != "void" %}<a role="button" class="secondary" href="{% url 'orders:repeat' document.pk %}">{% icon "refresh-cw" %}Repeat</a>{% endif %}
       {% for a in actions %}
         <form method="post" action="{% url 'orders:action' document.pk a.name %}" class="inline">{% csrf_token %}
           {% if a.name == "void" or a.name == "cancel" or a.name == "decline" %}<button type="submit" class="danger-outline">{% icon "ban" %}{{ a.label }}</button>{% else %}<button type="submit">{% if a.name == "send" %}{% icon "send" %}{% elif a.name == "accept" %}{% icon "check" %}{% elif a.name == "fulfil" %}{% icon "package-check" %}{% elif a.name == "issue" %}{% icon "badge-check" %}{% else %}{% icon "check" %}{% endif %}{{ a.label }}</button>{% endif %}
