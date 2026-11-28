@@ -194,6 +194,11 @@ def test_requests_are_private(client, team):
 
 
 def test_whos_off_hides_the_kind_from_staff(client, team):
+    # It's about "today", so make every day a working day: the test must not
+    # depend on running on a weekday.
+    cfg = LeaveSettings.get()
+    cfg.working_days = "0,1,2,3,4,5,6"
+    cfg.save()
     today = timezone.localdate()
     services.request_leave(
         team["meera"].pk, kind("Sick leave"), today, today, user=team["kiran"].user
