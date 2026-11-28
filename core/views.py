@@ -18,7 +18,7 @@ from django.utils.safestring import mark_safe
 from django.views.decorators.http import require_http_methods, require_safe
 from django.views.static import serve
 
-from core import audit, backup, cloud_backup, modules, setup, two_factor
+from core import audit, backup, cloud_backup, daily, mailer, modules, setup, two_factor
 from core.forms import AuditFilterForm, BusinessProfileForm, SetupForm
 from core.models import AuditEntry, BusinessProfile, User
 from core.modules import ModuleError, enable, enabled_manifests, get_manifest, quick_actions_for
@@ -466,3 +466,63 @@ def backup_file(request, name):
     if path is None:
         raise Http404
     return FileResponse(open(path, "rb"), as_attachment=True, filename=path.name)  # noqa: SIM115
+
+
+@role_required(Role.OWNER)
+@require_http_methods(["GET", "POST"])
+def email_settings(request):
+    """Owners set the mail server, test it, and choose the reminders."""
+    config = mailer.load()
+    if request.method == "POST":
+        post = request.POST
+        action = post.get("action")
+        if action == "save":
+            new = {
+                "host": post.get("host", "").strip(),
+                "port": post.get("port", "").strip(),
+                "security": post.get("security")
+                if post.get("security") in mailer.SECURITY
+                else "starttls",
+                "username": post.get("username", "").strip(),
+                "password": post.get("password") or config.get("password", ""),
+                "from_email": post.get("from_email", "").strip(),
+                "from_name": post.get("from_name", "").strip(),
+                "reply_to": post.get("reply_to", "").strip(),
+                "overdue_days": max(0, min(90, int(post.get("overdue_days") or 0))),
+                "followups": post.get("followups") == "on",
+            }
+            try:
+                for field in ("from_email", "reply_to"):
+                    if new[field]:
+                        mailer.clean_addresses(new[field])
+                if not new["host"] or not new["from_email"]:
+                    raise mailer.MailError("Fill in the mail server and the address to send from.")
+            except mailer.MailError as error:
+                messages.error(request, str(error))
+            else:
+                mailer.save(new)
+                audit.record(
+                    AuditEntry.Action.UPDATE,
+                    object_type="email_settings",
+                    object_label=f"Email settings ({new['host']})",
+                    changes={k: v for k, v in new.items() if k != "password"},
+                )
+                messages.success(request, "Email settings saved.")
+        elif action == "test":
+            try:
+                mailer.send_test(post.get("to", ""), user=request.user)
+            except mailer.MailError as error:
+                messages.error(request, str(error))
+            else:
+                messages.success(request, f"Test email sent to {post.get('to')}.")
+        return redirect("email_settings")
+    return render(
+        request,
+        "core/email_settings.html",
+        {
+            "config": config,
+            "security": mailer.SECURITY,
+            "set_up": mailer.is_set_up(),
+            "last_daily": daily.last_run(),
+        },
+    )

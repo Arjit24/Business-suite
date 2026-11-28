@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}Email {{ document }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="{{ document.get_absolute_url }}">{{ document }}</a></li><li>Email</li></ul></nav>
+<article class="narrow wide">
+  <h1>Email {{ document }}</h1>
+  {% if reason %}
+    <p class="flash flash-warning">{% icon "triangle-alert" %}<span>{{ reason }}</span></p>
+    <p><a role="button" class="secondary" href="{{ document.get_absolute_url }}">Back</a></p>
+  {% elif not set_up %}
+    <p class="flash flash-info">{% icon "info" %}<span>Email isn't set up yet.{% if is_owner %} <a href="{% url 'email_settings' %}">Set it up in Settings → Email.</a>{% else %} Ask the Owner to set it up.{% endif %}</span></p>
+  {% else %}
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <p class="muted">From {{ sender }}. The {{ document.get_kind_display|lower }} goes as a PDF attachment, <span class="mono">{{ document.number }}.pdf</span>.</p>
+    <label for="m-to">To</label><input id="m-to" name="to" value="{{ values.to }}" placeholder="name@example.com" required>
+    <small class="helptext">Separate several addresses with commas.</small>
+    <label for="m-subject">Subject</label><input id="m-subject" name="subject" value="{{ values.subject }}" required>
+    <label for="m-message">Message</label><textarea id="m-message" name="message" rows="9">{{ values.message }}</textarea>
+    {% if document.kind == "quote" and document.status == "draft" %}<p class="muted"><small>Sending it marks the quote as sent.</small></p>{% endif %}
+    <div class="actions"><button type="submit">{% icon "send" %}Send</button><a role="button" class="secondary" href="{{ document.get_absolute_url }}">Cancel</a></div>
+  </form>
+  {% endif %}
+</article>
+{% endblock %}

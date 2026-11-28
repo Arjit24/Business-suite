@@ -21,6 +21,7 @@ manifest = ModuleManifest(
                 MenuItem("Quotes", "orders:list", url_args=("quotes",)),
                 MenuItem("Sales orders", "orders:list", url_args=("sales-orders",)),
                 MenuItem("Invoices", "orders:list", url_args=("invoices",)),
+                MenuItem("Recurring", "orders:recurring"),
                 MenuItem("Taxes and numbering", "orders:tax_rates", "manage_order_settings"),
             ),
         ),
@@ -43,6 +44,7 @@ manifest = ModuleManifest(
         ModulePermission("manage_order_settings", "Can change tax rates and numbering", Role.OWNER),
     ),
     dashboard_widget="orders/_widget.html",
+    hooks={"daily.tasks": "modules.orders.daily.run"},
     dashboard_stats="orders/_stats.html",
     quick_actions=(
         MenuItem("New invoice", "orders:create", "manage_orders", "receipt", ("invoices",)),

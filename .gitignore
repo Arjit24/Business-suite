@@ -15,3 +15,5 @@ htmlcov/
 .DS_Store
 website/_build/
 cloud-backup.json
+email.json
+daily.json

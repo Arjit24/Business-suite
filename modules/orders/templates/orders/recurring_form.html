@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}Repeat {{ template }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="{% url 'orders:recurring' %}">Recurring invoices</a></li><li>{{ template.number }}</li></ul></nav>
+<article class="narrow wide">
+  <h1>{% if schedule %}Change the schedule{% else %}Repeat this invoice{% endif %}</h1>
+  <p class="muted">Copies of <a href="{{ template.get_absolute_url }}">{{ template }}</a> for {{ template.contact_name }}, {% money template.total template.currency %} each, with the same lines and taxes and today's prices kept as they are on it.</p>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="grid" style="margin:0">
+      <div>{{ form.interval.as_field_group }}</div>
+      <div>{{ form.every.as_field_group }}</div>
+    </div>
+    <div class="grid" style="margin:0">
+      <div>{{ form.starts_on.as_field_group }}</div>
+      <div>{{ form.ends_on.as_field_group }}</div>
+    </div>
+    {{ form.then.as_field_group }}
+    <div class="actions"><button type="submit">{% icon "refresh-cw" %}Save</button><a role="button" class="secondary" href="{% if schedule %}{% url 'orders:recurring' %}{% else %}{{ template.get_absolute_url }}{% endif %}">Cancel</a></div>
+  </form>
+</article>
+{% endblock %}

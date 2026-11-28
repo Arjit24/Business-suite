@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}Email{% endblock %}
+{% block content %}
+<div class="page-head"><hgroup><h1>Email</h1><p>Send quotes, invoices and reminders from your own email address, through your mail provider.</p></hgroup>{% if set_up %}{% badge "Set up" "green" %}{% else %}{% badge "Not set up" "grey" %}{% endif %}</div>
+<div class="two-col">
+  <article>
+    <header><h3>{% icon "server" %} Mail server</h3></header>
+    <form method="post" novalidate>
+      {% csrf_token %}<input type="hidden" name="action" value="save">
+      <div class="grid" style="margin:0">
+        <div><label for="e-host">Server (SMTP)</label><input id="e-host" name="host" value="{{ config.host|default:'' }}" placeholder="smtp.gmail.com"></div>
+        <div><label for="e-port">Port</label><input id="e-port" name="port" inputmode="numeric" value="{{ config.port|default:'' }}" placeholder="587"></div>
+        <div><label for="e-sec">Security</label><select id="e-sec" name="security">{% for value, label in security.items %}<option value="{{ value }}"{% if config.security == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="grid" style="margin:0">
+        <div><label for="e-user">User name</label><input id="e-user" name="username" value="{{ config.username|default:'' }}" autocomplete="off"></div>
+        <div><label for="e-pass">Password</label><input id="e-pass" type="password" name="password" autocomplete="new-password" placeholder="{% if config.password %}Leave empty to keep the saved one{% endif %}"></div>
+      </div>
+      <small class="helptext">For Gmail or Outlook, make an "app password" in your account's security settings and use it here. It's kept in your data folder, not in backups.</small>
+      <div class="grid" style="margin:0">
+        <div><label for="e-from">Send from</label><input id="e-from" name="from_email" value="{{ config.from_email|default:'' }}" placeholder="accounts@yourbusiness.com"></div>
+        <div><label for="e-name">Name shown</label><input id="e-name" name="from_name" value="{{ config.from_name|default:business_name }}"></div>
+        <div><label for="e-reply">Replies go to <small class="muted">(optional)</small></label><input id="e-reply" name="reply_to" value="{{ config.reply_to|default:'' }}"></div>
+      </div>
+      <fieldset>
+        <legend>Reminders</legend>
+        <label for="e-overdue">Remind customers of an overdue invoice every</label>
+        <div style="display:flex;gap:0.5rem;align-items:center;margin-bottom:0.75rem"><input id="e-overdue" type="number" name="overdue_days" min="0" max="90" value="{{ config.overdue_days|default:0 }}" style="max-width:6rem;margin:0"><span>days <small class="muted">(0 = never)</small></span></div>
+        <label class="checkbox"><input type="checkbox" name="followups"{% if config.followups %} checked{% endif %}>Each morning, email people the CRM follow-ups due that day</label>
+      </fieldset>
+      <button type="submit">Save</button>
+    </form>
+  </article>
+  <div>
+    <article>
+      <header><h3>{% icon "send" %} Send a test</h3></header>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="test">
+        <label for="t-to">To</label><input id="t-to" name="to" value="{{ user.email }}" placeholder="you@example.com">
+        <button type="submit" class="secondary"{% if not set_up %} disabled{% endif %}>Send test email</button>
+      </form>
+    </article>
+    <article>
+      <header><h3>{% icon "clock" %} Daily jobs</h3></header>
+      <p class="muted">Reminders and recurring invoices run once a day while the app is open{% if last_daily %}; last on {{ last_daily }}{% endif %}. On a server, run <code>python manage.py daily</code> each morning.</p>
+    </article>
+  </div>
+</div>
+{% endblock %}

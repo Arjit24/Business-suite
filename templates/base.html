@@ -45,6 +45,7 @@
           <a class="nav-item" href="{% url 'business_profile' %}"{% if name == "business_profile" %} aria-current="page"{% endif %}>{% icon "building-2" %}<span>Business profile</span></a>
           <a class="nav-item" href="{% url 'module_settings' %}"{% if name == "module_settings" %} aria-current="page"{% endif %}>{% icon "layers" %}<span>Modules</span></a>
           <a class="nav-item" href="{% url 'backup' %}"{% if name == "backup" %} aria-current="page"{% endif %}>{% icon "archive" %}<span>Backup and export</span></a>
+          <a class="nav-item" href="{% url 'email_settings' %}"{% if name == "email_settings" %} aria-current="page"{% endif %}>{% icon "mail" %}<span>Email</span></a>
         {% endif %}
         <a class="nav-item" href="{% url 'audit_log' %}"{% if name == "audit_log" %} aria-current="page"{% endif %}>{% icon "scroll-text" %}<span>Audit log</span></a>
         {% endwith %}

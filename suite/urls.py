@@ -12,6 +12,7 @@ urlpatterns = [
     path("accounts/logout/", LogoutView.as_view(), name="logout"),
     path("accounts/two-step/", core_views.two_factor_step, name="two_factor"),
     path("settings/security/", core_views.security, name="security"),
+    path("settings/email/", core_views.email_settings, name="email_settings"),
     path("setup/", core_views.setup_wizard, name="setup"),
     path("settings/business/", core_views.business_profile, name="business_profile"),
     path("settings/modules/", core_views.module_settings, name="module_settings"),

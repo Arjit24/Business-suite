@@ -34,6 +34,10 @@ HOOKS = {
         "pipe(taxes, document=…) → taxes. `taxes` is a list of TaxLine; return "
         "the list to store on the document (e.g. split GST into CGST and SGST)."
     ),
+    "daily.tasks": (
+        "() → list of str. Runs once a day (core.daily): make recurring invoices, "
+        "send reminders. Return a line per thing done."
+    ),
     "orders.pdf": (
         "(document) → dict with any of: title, seller_lines, buyer_lines, "
         "columns [(heading, function(line) → str)], notes."

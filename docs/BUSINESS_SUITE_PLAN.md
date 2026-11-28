@@ -249,7 +249,15 @@ Modules talk to each other through **service functions and Django signals**, not
 
 **Status (2026-11-27): built.** Projects with customer, status, deadline, hourly rate and hour budget; tasks on a board (to do, in progress, waiting, done) and a "My tasks" list; a timer and a weekly timesheet; billable hours to a draft Orders invoice. The whole app was also restyled after Orvin's look, with a download website in `website/`.
 
-### Phase 5+: pick from "Next"
+### Phase 5: plugins, Expenses, Appointments, People, Leave, security
+
+**Status (2026-11-27): built**, released as 0.2.0: the plugin system with India GST, Expenses, Appointments with a public booking page, People, Leave, two-step sign-in, encrypted cloud backups, and PDFs with ₹ and Indian scripts.
+
+### Phase 6: Reports, email, recurring invoices
+
+**Status (2026-11-28): built.** Reports for any period (sales, purchases, expenses, stock value, hours, estimated profit, CSV); email through the business's own SMTP (send quotes and invoices, overdue reminders, follow-up emails); recurring invoices; daily jobs (`manage.py daily`).
+
+### Next: pick from "Next"
 Plugin system (first: CSV export, India GST/Tally pack), Expenses, Appointments, Dashboards, Employee directory, Leave, PWA, encrypted cloud backups, 2FA.
 
 ---
