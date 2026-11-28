@@ -7,7 +7,7 @@
 {% if section == "plugin" %}<h2>{{ label }}</h2><p class="muted">{{ intro }}</p>{% endif %}
 <div class="grid" style="grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr))">
 {% for row in rows %}{% if row.manifest.kind == section %}
-  <article class="module-row">
+  <article class="module-row tone-{{ row.manifest.key }}">
     <div>
       <h2><span class="module-icon">{% if row.manifest.menus %}{% icon row.manifest.menus.0.icon %}{% else %}{% icon "layers" %}{% endif %}</span><span>{{ row.manifest.name }} <small class="muted">{{ row.manifest.version }}</small></span></h2>
       <p>{{ row.manifest.description }}</p>

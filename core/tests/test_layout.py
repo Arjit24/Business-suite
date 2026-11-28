@@ -91,3 +91,21 @@ def test_no_website_link_when_unset(client, settings):
     body = client.get("/accounts/login/").content.decode()
     assert "Business Suite " in body
     assert 'rel="noopener"' not in body
+
+
+def test_each_module_has_its_colour(client):
+    from core.modules import quick_actions_for
+
+    enable("contacts")
+    enable("orders")
+    owner = user_with(Role.OWNER, "asha")
+    tones = {group["label"]: group["tone"] for group in menu_for(owner)}
+    assert tones == {"Contacts": "contacts", "Sales": "orders", "Purchases": "purchases"}
+    actions = {a["label"]: a["tone"] for a in quick_actions_for(owner)}
+    assert actions["New purchase order"] == "purchases" and actions["New invoice"] == "orders"
+    client.force_login(owner)
+    page = client.get("/orders/purchase-orders/").content.decode()
+    assert 'class="main tone-purchases"' in page  # the page takes its section's colour
+    assert 'class="nav-group tone-contacts' in page
+    home = client.get("/").content.decode()
+    assert '<div class="tone-orders" style="display:contents">' in home

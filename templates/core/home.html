@@ -11,7 +11,7 @@
   <details class="dropdown new-menu">
     <summary role="button">{% icon "plus" %}New{% icon "chevron-down" "icon-sm" %}</summary>
     <ul class="menu-panel" aria-label="Make something new">
-      {% for action in quick_actions %}<li><a href="{{ action.url }}">{% icon action.icon %}{{ action.label }}</a></li>{% endfor %}
+      {% for action in quick_actions %}<li><a class="tone-{{ action.tone }}" href="{{ action.url }}"><span class="tone-chip">{% icon action.icon %}</span>{{ action.label }}</a></li>{% endfor %}
     </ul>
   </details>
   {% endif %}
@@ -20,11 +20,11 @@
 {% if module_menu %}
   {% if stats %}
   <div class="stats">
-    {% for module in stats %}{% include module.dashboard_stats %}{% endfor %}
+    {% for module in stats %}<div class="tone-{{ module.key }}" style="display:contents">{% include module.dashboard_stats %}</div>{% endfor %}
   </div>
   {% endif %}
   <div class="widgets">
-    {% for module in widgets %}{% include module.dashboard_widget %}{% endfor %}
+    {% for module in widgets %}<div class="tone-{{ module.key }}" style="display:contents">{% include module.dashboard_widget %}</div>{% endfor %}
   </div>
 {% else %}
   <div class="empty">

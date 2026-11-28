@@ -52,8 +52,14 @@ def suite(request):
     def menu():
         # A view can say which menu entry a page belongs to (an invoice's
         # page sits under "Invoices") by setting request.menu_path.
-        path = getattr(request, "menu_path", None) or getattr(request, "path", "")
-        return mark_active(menu_for(user), path)
+        if not hasattr(request, "_suite_menu"):
+            path = getattr(request, "menu_path", None) or getattr(request, "path", "")
+            request._suite_menu = mark_active(menu_for(user), path)
+        return request._suite_menu
+
+    def page_tone():
+        """The colour of the module this page belongs to ("" outside modules)."""
+        return next((group["tone"] for group in menu() if group["active"]), "")
 
     def initials():
         if not user or not user.is_authenticated:
@@ -67,6 +73,7 @@ def suite(request):
         "user_initials": SimpleLazyObject(initials),
         "business_currency": SimpleLazyObject(business_currency),
         "module_menu": SimpleLazyObject(menu),
+        "page_tone": SimpleLazyObject(page_tone),
         "is_owner": has_role(user, Role.OWNER) if user else False,
         "is_manager": has_role(user, Role.MANAGER) if user else False,
         "asset_version": asset_version(),

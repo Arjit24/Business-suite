@@ -22,40 +22,40 @@
 <section class="flow" aria-label="Estimated profit">
   <p class="flow-title">Estimated profit for the period, before tax</p>
   <ol class="flow-steps">
-    <li style="display:contents"><div class="flow-step">{% icon "trending-up" %}<strong>Sales</strong><span class="flow-value">{% money data.profit.income %}</span><small>Invoices issued, before tax</small></div></li>
+    <li style="display:contents"><div class="flow-step tone-blue">{% icon "trending-up" %}<strong>Sales</strong><span class="flow-value">{% money data.profit.income %}</span><small>Invoices issued, before tax</small></div></li>
     <li class="flow-arrow" aria-hidden="true">−</li>
-    <li style="display:contents"><div class="flow-step">{% icon "shopping-cart" %}<strong>Purchases</strong><span class="flow-value">{% money data.profit.bought %}</span><small>Supplier bills, before tax</small></div></li>
+    <li style="display:contents"><div class="flow-step tone-orange">{% icon "shopping-cart" %}<strong>Purchases</strong><span class="flow-value">{% money data.profit.bought %}</span><small>Supplier bills, before tax</small></div></li>
     <li class="flow-arrow" aria-hidden="true">−</li>
-    <li style="display:contents"><div class="flow-step">{% icon "wallet" %}<strong>Expenses</strong><span class="flow-value">{% money data.profit.spent %}</span><small>Spent, before tax</small></div></li>
+    <li style="display:contents"><div class="flow-step tone-rose">{% icon "wallet" %}<strong>Expenses</strong><span class="flow-value">{% money data.profit.spent %}</span><small>Spent, before tax</small></div></li>
     <li class="flow-arrow" aria-hidden="true">=</li>
-    <li style="display:contents"><div class="flow-step {% if data.profit.profit >= 0 %}is-done{% else %}is-current{% endif %}">{% icon "circle-dollar-sign" %}<strong>Profit</strong><span class="flow-value">{% money data.profit.profit %}</span><small>A guide, not accounts</small></div></li>
+    <li style="display:contents"><div class="flow-step {% if data.profit.profit >= 0 %}tone-green is-gain{% else %}is-loss{% endif %}">{% icon "circle-dollar-sign" %}<strong>Profit</strong><span class="flow-value">{% money data.profit.profit %}</span><small>A guide, not accounts</small></div></li>
   </ol>
 </section>
 {% endif %}
 
 {% if data.sales %}
 <div class="stats">
-  <div class="stat"><span class="stat-label">{% icon "receipt" "icon-sm" %}Invoiced</span><span class="stat-value good">{% money data.sales.total %}</span><span class="stat-note">{{ data.sales.count }} invoice{{ data.sales.count|pluralize }}, {% money data.sales.tax %} tax</span></div>
-  <div class="stat"><span class="stat-label">{% icon "banknote" "icon-sm" %}Received</span><span class="stat-value">{% money data.sales.payments %}</span><span class="stat-note">Payments dated in the period</span></div>
-  <div class="stat"><span class="stat-label">{% icon "wallet" "icon-sm" %}Still owed</span><span class="stat-value{% if data.sales.outstanding %} warn{% endif %}">{% money data.sales.outstanding %}</span><span class="stat-note">On these invoices</span></div>
-  {% if data.purchases %}<div class="stat"><span class="stat-label">{% icon "shopping-cart" "icon-sm" %}Bills</span><span class="stat-value">{% money data.purchases.total %}</span><span class="stat-note">{{ data.purchases.count }} bill{{ data.purchases.count|pluralize }}, {% money data.purchases.payments %} paid</span></div>{% endif %}
+  <div class="stat tone-blue"><span class="stat-label">{% icon "receipt" "icon-sm" %}Invoiced</span><span class="stat-value good">{% money data.sales.total %}</span><span class="stat-note">{{ data.sales.count }} invoice{{ data.sales.count|pluralize }}, {% money data.sales.tax %} tax</span></div>
+  <div class="stat tone-green"><span class="stat-label">{% icon "banknote" "icon-sm" %}Received</span><span class="stat-value">{% money data.sales.payments %}</span><span class="stat-note">Payments dated in the period</span></div>
+  <div class="stat tone-amber"><span class="stat-label">{% icon "wallet" "icon-sm" %}Still owed</span><span class="stat-value{% if data.sales.outstanding %} warn{% endif %}">{% money data.sales.outstanding %}</span><span class="stat-note">On these invoices</span></div>
+  {% if data.purchases %}<div class="stat tone-orange"><span class="stat-label">{% icon "shopping-cart" "icon-sm" %}Bills</span><span class="stat-value">{% money data.purchases.total %}</span><span class="stat-note">{{ data.purchases.count }} bill{{ data.purchases.count|pluralize }}, {% money data.purchases.payments %} paid</span></div>{% endif %}
 </div>
 <div class="widgets report-grid">
   {% if data.sales.months|length > 1 %}
-  <article class="widget">
+  <article class="widget tone-blue">
     <header><h3>Invoiced per month</h3></header>
     <div class="columns-chart" role="img" aria-label="Invoiced per month">
       {% for m in data.sales.months %}<div class="col" title="{{ m.month|date:'F Y' }}: {% money m.total %}"><span style="height: {{ m.total|percent_of:month_max }}%"></span>{{ m.month|date:"M" }}</div>{% endfor %}
     </div>
   </article>
   {% endif %}
-  <article class="widget">
+  <article class="widget tone-violet">
     <header><h3>Top customers</h3><a href="{% url 'reports:export' 'sales' %}?{{ query }}">{% icon "download" "icon-sm" %} CSV</a></header>
     {% if data.sales.by_contact %}{% with top=data.sales.by_contact.0.total %}
     <ul class="bars">{% for r in data.sales.by_contact %}<li><span>{{ r.contact_name }}</span><span class="bar"><span style="width: {{ r.total|percent_of:top }}%"></span></span><span class="num">{% money r.total %}</span></li>{% endfor %}</ul>
     {% endwith %}{% else %}<p class="muted">No invoices issued in this period.</p>{% endif %}
   </article>
-  <article class="widget">
+  <article class="widget tone-green">
     <header><h3>Best-selling items</h3><a href="{% url 'reports:export' 'products' %}?{{ query }}">{% icon "download" "icon-sm" %} CSV</a></header>
     {% if data.sales.by_product %}
     <div class="table-wrap"><table><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Amount</th></tr></thead><tbody>
@@ -64,7 +64,7 @@
     {% else %}<p class="muted">Nothing sold in this period.</p>{% endif %}
   </article>
   {% if data.purchases %}
-  <article class="widget">
+  <article class="widget tone-orange">
     <header><h3>Top suppliers</h3><a href="{% url 'reports:export' 'purchases' %}?{{ query }}">{% icon "download" "icon-sm" %} CSV</a></header>
     {% if data.purchases.by_contact %}{% with top=data.purchases.by_contact.0.total %}
     <ul class="bars">{% for r in data.purchases.by_contact %}<li><span>{{ r.contact_name }}</span><span class="bar green"><span style="width: {{ r.total|percent_of:top }}%"></span></span><span class="num">{% money r.total %}</span></li>{% endfor %}</ul>
@@ -75,7 +75,7 @@
 <div class="widgets report-grid">
 {% endif %}
   {% if data.expenses %}
-  <article class="widget">
+  <article class="widget tone-rose">
     <header><h3>Expenses by category</h3><a href="{% url 'reports:export' 'expenses' %}?{{ query }}">{% icon "download" "icon-sm" %} CSV</a></header>
     <p><strong>{% money data.expenses.total %}</strong> <span class="muted">in {{ data.expenses.count }} expense{{ data.expenses.count|pluralize }}</span></p>
     {% if data.expenses.by_category %}{% with top=data.expenses.by_category.0.total %}
@@ -84,7 +84,7 @@
   </article>
   {% endif %}
   {% if data.stock %}
-  <article class="widget">
+  <article class="widget tone-teal">
     <header><h3>Stock value now</h3><a href="{% url 'reports:export' 'stock' %}?{{ query }}">{% icon "download" "icon-sm" %} CSV</a></header>
     <p><strong>{% money data.stock_total %}</strong> <span class="muted">at cost, today</span></p>
     {% with top=data.stock.0.value %}
@@ -93,7 +93,7 @@
   </article>
   {% endif %}
   {% if data.hours %}
-  <article class="widget">
+  <article class="widget tone-fuchsia">
     <header><h3>Hours by project</h3><a href="{% url 'reports:export' 'hours' %}?{{ query }}">{% icon "download" "icon-sm" %} CSV</a></header>
     <div class="table-wrap"><table><thead><tr><th>Project</th><th class="num">Hours</th><th class="num">Billable</th></tr></thead><tbody>
       {% for r in data.hours %}<tr><td>{{ r.project }}</td><td class="num">{{ r.hours|qty }}</td><td class="num">{{ r.billable|qty }}</td></tr>{% endfor %}

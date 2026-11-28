@@ -26,7 +26,7 @@
       {% if module_menu %}<p class="sidebar-label">Modules</p>{% endif %}
       {% for group in module_menu %}{% if group.kind != "plugin" %}
         {% if group.children %}
-        <details class="nav-group{% if group.active %} is-active{% endif %}"{% if group.active %} open{% endif %}>
+        <details class="nav-group tone-{{ group.tone }}{% if group.active %} is-active{% endif %}"{% if group.active %} open{% endif %}>
           <summary class="nav-item">{% icon group.icon %}<span>{{ group.label }}</span>{% icon "chevron-down" "icon-sm caret" %}</summary>
           <ul class="nav-sub">
             {% for child in group.children %}
@@ -35,7 +35,7 @@
           </ul>
         </details>
         {% else %}
-        <a class="nav-item" href="{{ group.url }}"{% if group.active %} aria-current="page"{% endif %}>{% icon group.icon %}<span>{{ group.label }}</span></a>
+        <a class="nav-item tone-{{ group.tone }}" href="{{ group.url }}"{% if group.active %} aria-current="page"{% endif %}>{% icon group.icon %}<span>{{ group.label }}</span></a>
         {% endif %}
       {% endif %}{% endfor %}
       {% if is_manager %}
@@ -51,13 +51,13 @@
         {% endwith %}
       {% endif %}
       {% for group in module_menu %}{% if group.kind == "plugin" %}
-        <a class="nav-item" href="{{ group.url }}"{% if group.active %} aria-current="page"{% endif %}>{% icon group.icon %}<span>{{ group.label }}</span></a>
+        <a class="nav-item tone-{{ group.tone }}" href="{{ group.url }}"{% if group.active %} aria-current="page"{% endif %}>{% icon group.icon %}<span>{{ group.label }}</span></a>
       {% endif %}{% endfor %}
     </nav>
     <div class="sidebar-foot">Business Suite {{ suite_version }}</div>
   </aside>
 
-  <div class="main">
+  <div class="main{% if page_tone %} tone-{{ page_tone }}{% endif %}">
     <header class="topbar">
       <button type="button" class="menu-toggle" data-menu-toggle aria-controls="sidebar" aria-expanded="false" aria-label="Open the menu">{% icon "menu" %}</button>
       <span class="topbar-title">{% block topbar %}{% endblock %}</span>

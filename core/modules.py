@@ -54,6 +54,10 @@ class MenuItem:
     icon: str = ""  # a name from static/vendor/lucide/sprite.svg
     url_args: tuple = ()
     children: tuple["MenuItem", ...] = ()
+    # The colour of this entry (a key in suite.css's tone list); defaults to the
+    # module's key, so each module has its own colour. Orders' Purchases uses
+    # "purchases" to look different from its Sales.
+    tone: str = ""
 
     def all_items(self):
         yield self
@@ -368,6 +372,7 @@ def quick_actions_for(user) -> list[dict]:
                         "label": item.label,
                         "url": reverse(item.url_name, args=item.url_args),
                         "icon": item.icon or "plus",
+                        "tone": item.tone or manifest.key,
                     }
                 )
             except NoReverseMatch:
@@ -410,6 +415,7 @@ def menu_for(user) -> list[dict]:
                     "icon": item.icon or "layers",
                     "key": manifest.key,
                     "kind": manifest.kind,
+                    "tone": item.tone or manifest.key,
                     "children": children,
                 }
             )
