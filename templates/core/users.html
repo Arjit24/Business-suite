@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<div class="page-head">
+  <hgroup><h1>Users</h1><p>The people who sign in, and what they can do. Each gets a temporary password to change at their first sign-in.</p></hgroup>
+  <div class="actions"><a role="button" href="{% url 'user_add' %}">{% icon "user-plus" %}Add a user</a></div>
+</div>
+{% if not email_ready %}<p class="flash flash-info">{% icon "info" %}<span>To let people reset a forgotten password themselves by email, <a href="{% url 'email_settings' %}">set up email</a>. Until then you reset passwords here.</span></p>{% endif %}
+<div class="table-wrap"><table>
+  <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Email</th><th>Two-step</th><th>Last sign-in</th></tr></thead>
+  <tbody>{% for r in rows %}
+    <tr{% if not r.user.is_active %} class="muted"{% endif %}>
+      <td><a href="{% url 'user_edit' r.user.pk %}"><strong>{{ r.user.get_full_name|default:r.user.get_username }}</strong></a>{% if r.user.pk == user.pk %} {% badge "You" "blue" %}{% endif %}</td>
+      <td class="mono">{{ r.user.get_username }}</td>
+      <td>{% if not r.user.is_active %}{% badge "Can't sign in" "grey" %}{% elif r.role %}{% badge r.role.group_name %}{% else %}<span class="muted">No role</span>{% endif %}{% if r.user.must_change_password and r.user.is_active %} {% badge "Temporary password" "amber" %}{% endif %}</td>
+      <td>{{ r.user.email|default:"" }}</td>
+      <td>{% if r.two_factor %}{% badge "On" "green" %}{% else %}<span class="muted">Off</span>{% endif %}</td>
+      <td class="muted">{{ r.user.last_login|date:"j M Y"|default:"Never" }}</td>
+    </tr>
+  {% endfor %}</tbody>
+</table></div>
+{% endblock %}

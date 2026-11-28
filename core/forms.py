@@ -156,3 +156,67 @@ class AuditFilterForm(forms.Form):
         if data["date_to"]:
             entries = entries.filter(created_at__date__lte=data["date_to"])
         return entries
+
+
+# --- accounts ---------------------------------------------------------------------------
+
+ROLE_CHOICES = [("owner", "Owner"), ("manager", "Manager"), ("staff", "Staff")]
+
+
+class UserForm(forms.Form):
+    """Add someone, or change their details (Owners, on the Users page)."""
+
+    username = forms.CharField(
+        max_length=150, help_text="What they type to sign in. Letters, digits and . _ - @"
+    )
+    first_name = forms.CharField(max_length=150, required=False)
+    last_name = forms.CharField(max_length=150, required=False)
+    email = forms.EmailField(
+        required=False, help_text="Optional. Needed to email them a password reset link."
+    )
+    role = forms.ChoiceField(
+        choices=ROLE_CHOICES,
+        initial="staff",
+        help_text="Owners run everything; Managers see all records; Staff do day-to-day work.",
+    )
+    is_active = forms.BooleanField(
+        label="can sign in",
+        required=False,
+        initial=True,
+        help_text="Off keeps their records but stops them signing in.",
+    )
+
+    def __init__(self, *args, editing=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        if editing:
+            self.fields["username"].disabled = True
+        else:
+            del self.fields["is_active"]
+
+    def clean_username(self):
+        from django.contrib.auth.validators import UnicodeUsernameValidator
+
+        value = self.cleaned_data["username"].strip()
+        UnicodeUsernameValidator()(value)
+        return value
+
+
+class ForgotPasswordForm(forms.Form):
+    identifier = forms.CharField(label="Username or email address", max_length=254)
+
+
+class RecoverForm(forms.Form):
+    username = forms.CharField(max_length=150)
+    key = forms.CharField(
+        label="Recovery key",
+        max_length=40,
+        help_text="The key you saved at setup, like ABCD-EFGH-JKMN-PQRS-TUVW.",
+    )
+    new_password1 = forms.CharField(label="New password", widget=forms.PasswordInput)
+    new_password2 = forms.CharField(label="New password again", widget=forms.PasswordInput)
+
+    def clean(self):
+        data = super().clean()
+        if data.get("new_password1") != data.get("new_password2"):
+            self.add_error("new_password2", "The two passwords don't match.")
+        return data

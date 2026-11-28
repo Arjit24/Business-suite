@@ -53,7 +53,8 @@ def test_signed_in_non_owner_still_sent_to_setup(client):
 
 def test_setup_creates_profile_owner_and_signs_in(client):
     response = client.post("/setup/", FORM)
-    assert (response.status_code, response.url) == (302, "/")
+    # First stop: the Security page, which shows the Owner's recovery key once.
+    assert (response.status_code, response.url) == (302, "/settings/security/")
 
     profile = BusinessProfile.get()
     assert (profile.name, profile.currency, profile.timezone) == (
@@ -66,9 +67,11 @@ def test_setup_creates_profile_owner_and_signs_in(client):
     assert owner.check_password(PASSWORD)
     assert enabled_keys() == {"contacts"}
 
-    home = client.get("/")
-    assert home.status_code == 200
-    assert b"Welcome, Asha. Asha Tea House is ready." in home.content
+    security = client.get("/settings/security/")
+    assert b"Welcome, Asha. Asha Tea House is ready." in security.content
+    assert b"Your recovery key" in security.content
+    assert b"Your recovery key" not in client.get("/settings/security/").content  # once
+    assert client.get("/").status_code == 200
     assert int(client.session["_auth_user_id"].replace("-", ""), 16) == owner.pk.int
 
 

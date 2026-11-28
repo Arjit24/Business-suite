@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.contrib.auth.views import LogoutView
 from django.urls import path
 
+from core import account_views
 from core import views as core_views
 from core.modules import module_urlpatterns
 from suite import views
@@ -12,6 +13,17 @@ urlpatterns = [
     path("accounts/logout/", LogoutView.as_view(), name="logout"),
     path("accounts/two-step/", core_views.two_factor_step, name="two_factor"),
     path("settings/security/", core_views.security, name="security"),
+    path("settings/password/", account_views.password_change, name="password_change"),
+    path("settings/users/", account_views.users, name="users"),
+    path("settings/users/new/", account_views.user_add, name="user_add"),
+    path("settings/users/<uuid:pk>/", account_views.user_edit, name="user_edit"),
+    path("accounts/password/forgot/", account_views.password_forgot, name="password_forgot"),
+    path(
+        "accounts/password/reset/<uidb64>/<token>/",
+        account_views.PasswordResetConfirmView.as_view(),
+        name="password_reset_confirm",
+    ),
+    path("accounts/password/recover/", account_views.password_recover, name="password_recover"),
     path("settings/email/", core_views.email_settings, name="email_settings"),
     path("setup/", core_views.setup_wizard, name="setup"),
     path("settings/business/", core_views.business_profile, name="business_profile"),

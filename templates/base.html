@@ -44,6 +44,7 @@
         {% if is_owner %}
           <a class="nav-item" href="{% url 'business_profile' %}"{% if name == "business_profile" %} aria-current="page"{% endif %}>{% icon "building-2" %}<span>Business profile</span></a>
           <a class="nav-item" href="{% url 'module_settings' %}"{% if name == "module_settings" %} aria-current="page"{% endif %}>{% icon "layers" %}<span>Modules</span></a>
+          <a class="nav-item" href="{% url 'users' %}"{% if name == "users" or name == "user_add" or name == "user_edit" %} aria-current="page"{% endif %}>{% icon "users" %}<span>Users</span></a>
           <a class="nav-item" href="{% url 'backup' %}"{% if name == "backup" %} aria-current="page"{% endif %}>{% icon "archive" %}<span>Backup and export</span></a>
           <a class="nav-item" href="{% url 'email_settings' %}"{% if name == "email_settings" %} aria-current="page"{% endif %}>{% icon "mail" %}<span>Email</span></a>
         {% endif %}
@@ -69,10 +70,11 @@
           {% if is_owner %}
             <li><a href="{% url 'business_profile' %}">{% icon "building-2" %}Business profile</a></li>
             <li><a href="{% url 'module_settings' %}">{% icon "layers" %}Modules</a></li>
+            <li><a href="{% url 'users' %}">{% icon "users" %}Users</a></li>
             <li><a href="{% url 'backup' %}">{% icon "archive" %}Backup and export</a></li>
           {% endif %}
           {% if is_manager %}<li><a href="{% url 'audit_log' %}">{% icon "scroll-text" %}Audit log</a></li>{% endif %}
-          <li><a href="{% url 'security' %}">{% icon "lock" %}Security</a></li>
+          <li><a href="{% url 'security' %}">{% icon "lock" %}Security and password</a></li>
           <li><hr></li>
           <li>
             <form method="post" action="{% url 'logout' %}" class="inline">

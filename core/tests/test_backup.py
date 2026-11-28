@@ -200,7 +200,11 @@ def test_export_everything(business):
         contacts_csv = archive.read("contacts.contact.csv").decode("utf-8-sig")
     assert {"core.businessprofile.csv", "core.auditentry.csv", "README.txt"} <= names
     assert any(name.startswith("orders.") for name in names)
-    assert "password" not in users.splitlines()[0]
+    assert "password" not in users.splitlines()[0].split(",")
+    if "core.recoverykey.csv" in names:  # only the fact that one exists, never the hash
+        with zipfile.ZipFile(io.BytesIO(backup.export_bytes())) as archive:
+            keys = archive.read("core.recoverykey.csv").decode("utf-8-sig")
+        assert "key_hash" not in keys.splitlines()[0]
     assert "Acme Traders" in contacts_csv
 
 
