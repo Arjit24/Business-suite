@@ -47,6 +47,7 @@ Everything except the Postgres database lives in the `/data` volume: secret key,
 - **Owners** can download a backup at any time from *Backup and export* in the app.
 - **On a schedule**: `docker compose -f docker/compose.yml exec app python manage.py backup --if-due` from cron saves one into `/data/backups` once a day, keeping the newest seven. Copy that folder off the server.
 - **Postgres** itself: also take regular `pg_dump` backups of the `db` service.
+- **Daily jobs** (recurring invoices, payment and follow-up reminders): run `docker compose -f docker/compose.yml exec app python manage.py daily` from cron each morning. It does nothing if it already ran that day.
 - **Updates**: pull the new code, then `docker compose … up -d --build`. With SQLite, the app copies the database into `/data/backups` before applying changes.
 
 | Variable | Meaning |

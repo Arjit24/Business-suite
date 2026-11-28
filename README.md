@@ -2,7 +2,7 @@
 
 Open-source tools to run a small business (CRM, orders, inventory, projects and more) in one installable app. Your data stays where you choose: your computer, your server, your cloud.
 
-**Status:** 0.2.0, early. Contacts, CRM, Orders, Inventory, Projects, Expenses, Appointments, People and Leave work, plus plugins (the first: India GST), two-step sign-in and encrypted cloud backups. Runs as a desktop app (macOS, Windows), on a server with Docker, or from source. See [`docs/BUSINESS_SUITE_PLAN.md`](docs/BUSINESS_SUITE_PLAN.md).
+**Status:** 0.2.0 (main has more since): Contacts, CRM, Orders, Inventory, Projects, Expenses, Appointments, People, Leave and Reports work, plus email and recurring invoices, plugins (the first: India GST), two-step sign-in and encrypted cloud backups. Runs as a desktop app (macOS, Windows), on a server with Docker, or from source. See [`docs/BUSINESS_SUITE_PLAN.md`](docs/BUSINESS_SUITE_PLAN.md).
 
 ![The dashboard](website/img/dashboard.jpg)
 
@@ -11,7 +11,10 @@ Open-source tools to run a small business (CRM, orders, inventory, projects and 
 - **One app, switchable modules.** Turn on only what you use. A module can't be switched on before the modules it needs, or off while others depend on it. Switched-off modules disappear from the menu and their pages.
 - **Contacts** shared by every module: people and companies, marked as customers, vendors or leads, with search as you type and import from CSV or Excel.
 - **Inventory.** Products (SKU, prices, units, pictures, reorder level), stock at several locations, every change kept in the stock history, stock counts and moves, low-stock alerts, import of products and opening stock.
-- **Orders.** Quotes, sales orders, invoices, purchase orders and bills, numbered your way, with your tax rates. A quote becomes an order and an invoice in one click; a purchase order is received in parts. Stock goes out when you fulfil or invoice and comes in when goods arrive. Payments, what's owed and overdue, and printable PDFs.
+- **Orders.** Quotes, sales orders, invoices, purchase orders and bills, numbered your way, with your tax rates. A quote becomes an order and an invoice in one click; a purchase order is received in parts. Stock goes out when you fulfil or invoice and comes in when goods arrive. Payments, what's owed and overdue, and printable PDFs (with ₹ and the main Indian scripts).
+- **Email.** Send quotes and invoices as PDFs from your own email address (your mail provider's SMTP). Optional reminders to customers about overdue invoices every few days, and a morning email to each person with their CRM follow-ups.
+- **Recurring invoices.** Repeat an invoice every week, month, quarter or year (rent, retainers, subscriptions): each copy is kept as a draft, issued, or issued and emailed.
+- **Reports.** Sales, purchases, expenses, stock value and hours for any period, top customers and best-selling items, and an estimated profit, each downloadable as CSV.
 - **CRM.** Leads, a pipeline board of deals, calls, meetings, notes and follow-ups with due dates. A won deal makes the contact a customer and can become a quote.
 - **Projects.** Projects for customers with a task board, deadlines, hour budgets, a timer and weekly timesheets. Billable hours go on a draft invoice in one click (when Orders is on).
 - **Appointments.** Services with their length and price, opening hours with breaks and days off, and a week calendar. An optional booking page lets customers pick a free time without an account; you confirm requests (or let them confirm themselves), and customers can cancel with the link they get. An appointment goes on an invoice in one click (when Orders is on).
