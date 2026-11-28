@@ -1,0 +1,10 @@
+{% load leave_tags suite_ui %}{% if perms.leave.request_leave %}{% leave_this_week as week %}
+<article class="widget is-today">
+  <header><h3>Off this week</h3><a href="{% url 'leave:team' %}">Who's off</a></header>
+  {% if week %}
+  <ul class="list-plain">
+    {% for d in week %}<li><strong>{% if forloop.first and d.day == today %}Today{% else %}{{ d.day|date:"l" }}{% endif %}</strong><span class="muted">{% for r in d.off %}{{ r.employee_name }}{% if r.half_day %} (half day){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</span></li>{% endfor %}
+  </ul>
+  {% else %}<p class="muted">Everyone's in this week.</p>{% endif %}
+</article>
+{% endif %}

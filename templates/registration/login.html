@@ -1,8 +1,9 @@
 {% extends "core/auth_base.html" %}
+{% load suite_ui %}
 {% block title %}Sign in{% endblock %}
 {% block content %}
 <h1>Welcome back</h1>
-<p class="muted">Sign in to {{ business_name }}.</p>
+<p class="muted">Sign in to {{ business_name|full_stop }}</p>
 {% if form.errors %}
   <p role="alert" class="flash flash-error">That username and password don't match. Try again.</p>
 {% endif %}

@@ -6,22 +6,21 @@
 <div class="page-head">
   <hgroup>
     <h1>Products and stock</h1>
-    <p>Stock on hand across all locations.</p>
+    <p>{{ s.products }} product{{ s.products|pluralize }} · {{ s.units|qty }} units worth {% money s.value compact=True %} at cost, across all locations.</p>
   </hgroup>
-  <div class="page-figure"><strong>{{ s.products }}</strong><span>products</span><br><small class="muted">{{ s.units|qty }} units · {% money s.value %} at cost</small></div>
-</div>
-<div class="actions">
-  {% if perms.inventory.manage_inventory %}
-    <a role="button" href="{% url 'inventory:product_create' %}">{% icon "plus" %}Add product</a>
-    <details class="dropdown">
-      <summary role="button" class="secondary">{% icon "upload" %}Import{% icon "chevron-down" "icon-sm" %}</summary>
-      <ul>
-        <li><a href="{% url 'inventory:import_products' %}">Products from a spreadsheet</a></li>
-        <li><a href="{% url 'inventory:import_stock' %}">Stock counts from a spreadsheet</a></li>
-      </ul>
-    </details>
-  {% endif %}
-  <a role="button" class="secondary" href="{% url 'inventory:export' %}">{% icon "download" %}Download CSV</a>
+  <div class="actions">
+    {% if perms.inventory.manage_inventory %}
+      <a role="button" href="{% url 'inventory:product_create' %}">{% icon "plus" %}Add product</a>
+      <details class="dropdown">
+        <summary role="button" class="secondary">{% icon "upload" %}Import{% icon "chevron-down" "icon-sm" %}</summary>
+        <ul>
+          <li><a href="{% url 'inventory:import_products' %}">Products from a spreadsheet</a></li>
+          <li><a href="{% url 'inventory:import_stock' %}">Stock counts from a spreadsheet</a></li>
+        </ul>
+      </details>
+    {% endif %}
+    <a role="button" class="secondary" href="{% url 'inventory:export' %}">{% icon "download" %}Download CSV</a>
+  </div>
 </div>
 <article>
 <form method="get" class="filters" hx-get="{% url 'inventory:index' %}" hx-target="#results" hx-trigger="input changed delay:300ms from:input[name=q], change" hx-push-url="true">

@@ -1,5 +1,5 @@
 {% load projects_tags suite_ui %}{% if perms.projects.view_projects %}{% projects_dashboard as pr %}
-<article class="widget">
+<article class="widget is-today">
   <header><h3>My tasks</h3><a href="{% url 'projects:my_tasks' %}">See all</a></header>
   {% if perms.projects.log_time %}{% with timer=pr.timer %}{% include "projects/_timer.html" %}{% endwith %}{% endif %}
   {% if pr.my_tasks %}

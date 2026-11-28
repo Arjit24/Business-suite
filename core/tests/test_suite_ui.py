@@ -3,7 +3,7 @@ from decimal import Decimal
 from django.template import Context, Template
 
 from core.context_processors import mark_active
-from core.templatetags.suite_ui import initials, percent_of, qty, tone_for
+from core.templatetags.suite_ui import full_stop, initials, percent_of, qty, tone_for
 
 
 def render(source, **context):
@@ -15,6 +15,15 @@ def test_money_uses_the_business_currency():
     assert render("{% money v 'INR' %}", v=Decimal("-5")) == "−₹5.00"
     assert render("{% money v %}", v=Decimal("3")) == "3.00"  # no currency set yet
     assert render("{% money v 'XYZ' %}", v=1) == "XYZ 1.00"
+
+
+def test_money_compact_rounds_to_whole_units():
+    assert (
+        render("{% money v compact=True %}", v=Decimal("629000.00"), business_currency="INR")
+        == "₹629,000"
+    )
+    assert render("{% money v 'EUR' compact=True %}", v=Decimal("1234.5")) == "€1,235"
+    assert render("{% money v compact=True %}", v=Decimal("-0.4")) == "0"
 
 
 def test_badge_colours():
@@ -52,3 +61,9 @@ def test_mark_active_prefers_the_page_over_its_group():
     marked = mark_active(groups, "/orders/quotes/")
     assert marked[1]["active"] and marked[1]["children"][0]["active"]
     assert not marked[1]["children"][1]["active"]
+
+
+def test_full_stop_ends_a_sentence_once():
+    assert full_stop("Asha Tea") == "Asha Tea."
+    assert full_stop("Asha Tea Co.") == "Asha Tea Co."
+    assert full_stop("Yes!") == "Yes!"

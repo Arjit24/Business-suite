@@ -4,24 +4,27 @@
 {% block content %}
 <div class="welcome">
   <div>
+    <p class="welcome-date">{{ today|date:"l j F Y" }} · {{ business_name }}</p>
     <h1>Good {% if hour < 12 %}morning{% elif hour < 18 %}afternoon{% else %}evening{% endif %}, {{ user.get_short_name|default:user.get_username }}</h1>
-    <p>Here's what's happening at {{ business_name }}.</p>
   </div>
+  {% if module_menu and quick_actions %}
+  <details class="dropdown new-menu">
+    <summary role="button">{% icon "plus" %}New{% icon "chevron-down" "icon-sm" %}</summary>
+    <ul class="menu-panel" aria-label="Make something new">
+      {% for action in quick_actions %}<li><a class="tone-{{ action.tone }}" href="{{ action.url }}"><span class="tone-chip">{% icon action.icon %}</span>{{ action.label }}</a></li>{% endfor %}
+    </ul>
+  </details>
+  {% endif %}
 </div>
 
 {% if module_menu %}
-  {% if quick_actions %}
-  <div class="quick">
-    {% for action in quick_actions %}<a href="{{ action.url }}">{% icon action.icon %}{{ action.label }}</a>{% endfor %}
-  </div>
-  {% endif %}
   {% if stats %}
   <div class="stats">
-    {% for module in stats %}{% include module.dashboard_stats %}{% endfor %}
+    {% for module in stats %}<div class="tone-{{ module.key }}" style="display:contents">{% include module.dashboard_stats %}</div>{% endfor %}
   </div>
   {% endif %}
   <div class="widgets">
-    {% for module in widgets %}{% include module.dashboard_widget %}{% endfor %}
+    {% for module in widgets %}<div class="tone-{{ module.key }}" style="display:contents">{% include module.dashboard_widget %}</div>{% endfor %}
   </div>
 {% else %}
   <div class="empty">

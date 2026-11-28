@@ -1,0 +1,13 @@
+{% load appointments_tags suite_ui tz %}{% if perms.appointments.view_appointments %}{% appointments_today as ap %}
+<article class="widget is-today">
+  <header><h3>Today's appointments</h3><a href="{% url 'appointments:index' %}">Calendar</a></header>
+  {% if ap.items %}
+  {% timezone ap.tz %}
+  <ul class="list-plain timeline">
+    {% for a in ap.items %}<li><span class="timeline-time">{{ a.starts_at|time:"H:i" }}</span><span class="timeline-what"><a href="{{ a.get_absolute_url }}">{{ a.name }}</a><small class="muted">{{ a.service.name }}{% if a.staff %} · {{ a.staff }}{% endif %}</small></span>{% if a.status != "confirmed" %}{% badge a.get_status_display a|status_tone %}{% endif %}</li>{% endfor %}
+  </ul>
+  {% endtimezone %}
+  {% if ap.more %}<p class="muted">and {{ ap.more }} more</p>{% endif %}
+  {% else %}<p class="muted">No appointments today.</p>{% endif %}
+</article>
+{% endif %}

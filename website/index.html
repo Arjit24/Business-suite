@@ -34,7 +34,7 @@
         <div class="hero-text">
           <p class="eyebrow"><span class="dot"></span>Free and open source · version {{version}}</p>
           <h1>Run the whole business <em>from one app</em>.</h1>
-          <p class="lead">Contacts, deals, quotes, invoices, purchases, stock and projects, all connected. A won deal becomes a quote, an invoice takes the goods out of stock, and the dashboard shows what you're owed. It runs on your own computer.</p>
+          <p class="lead">Contacts, deals, invoices, stock, projects, appointments and staff, all connected. A won deal becomes a quote, an invoice takes the goods out of stock, and the dashboard shows what you're owed. It runs on your own computer.</p>
           <div class="actions">
             <a class="btn" href="{{windows_url}}"><svg class="icon"><use href="img/icons.svg#download"></use></svg>Download for Windows</a>
             <a class="btn btn-quiet" href="{{mac_arm_url}}"><svg class="icon"><use href="img/icons.svg#download"></use></svg>Download for Mac</a>
@@ -50,15 +50,15 @@
           <figure class="window">
             <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div>
             <img src="img/dashboard.jpg" width="2000" height="1250" fetchpriority="high"
-                 alt="The dashboard: open deals, follow-ups due, invoiced this year, money owed, products and low stock; a chart of how a sale moves from quote to paid; invoiced per month; and top customers.">
+                 alt="The dashboard of a tea shop: open deals, invoiced this year, money owed, stock, projects, spending, today's appointments and who's off; a chart of how a sale moves from quote to paid; and today's tasks.">
           </figure>
           <div class="chip chip-stock" aria-hidden="true">
-            <div class="chip-top"><span class="mono">TEA-ASSAM</span> Assam tea 250 g</div>
-            <div class="chip-count"><span class="mono">40 → 28</span> <em>12 sold</em></div>
+            <div class="chip-top"><span class="mono">TEA-ASM-1K</span> Assam CTC, 1 kg</div>
+            <div class="chip-count"><span class="mono">72 → 66</span> <em>6 sold</em></div>
           </div>
           <div class="chip chip-paid" aria-hidden="true">
             <svg class="icon"><use href="img/icons.svg#circle-check"></use></svg>
-            <div><strong>INV-0019 paid</strong><span>€30.60 · Riverside School</span></div>
+            <div><strong>INV-0040 paid</strong><span>₹10,573.50 · Farhan Qureshi</span></div>
           </div>
         </div>
       </div>
@@ -94,7 +94,7 @@
             <span class="flow-tag tag-amber">Stock</span>
             <svg class="icon"><use href="img/icons.svg#package-check"></use></svg>
             <h3>Fulfil</h3><p>The goods leave the shelf. A sale is refused if there isn't enough.</p>
-            <div class="ledger"><span class="mono">TEA-ASSAM</span><span class="mono down">−12</span></div>
+            <div class="ledger"><span class="mono">TEA-ASM-1K</span><span class="mono down">−6</span></div>
           </li>
           <li class="flow-arrow" aria-hidden="true"><svg class="icon"><use href="img/icons.svg#arrow-right"></use></svg></li>
           <li class="flow-step">
@@ -106,7 +106,7 @@
         <div class="flow-buy">
           <svg class="icon"><use href="img/icons.svg#truck"></use></svg>
           <p><strong>Buying works the same way.</strong> Raise a purchase order, receive the goods (all at once or in parts) and they're added to stock; record the supplier's bill and pay it.</p>
-          <div class="ledger"><span class="mono">TEA-DARJ</span><span class="mono up">+20</span></div>
+          <div class="ledger"><span class="mono">TEA-DJ1-250</span><span class="mono up">+20</span></div>
         </div>
       </div>
     </section>
@@ -156,14 +156,18 @@
             <button type="button" role="tab" id="tab-pipeline" aria-controls="pane-pipeline" aria-selected="false" tabindex="-1"><strong>The pipeline</strong><span>Deals by stage, with their value and who's on them.</span></button>
             <button type="button" role="tab" id="tab-project" aria-controls="pane-project" aria-selected="false" tabindex="-1"><strong>A project</strong><span>Its tasks on a board, hours against the budget, and time ready to invoice.</span></button>
             <button type="button" role="tab" id="tab-timesheet" aria-controls="pane-timesheet" aria-selected="false" tabindex="-1"><strong>Your timesheet</strong><span>A timer, and your week by project and day.</span></button>
+            <button type="button" role="tab" id="tab-appointments" aria-controls="pane-appointments" aria-selected="false" tabindex="-1"><strong>Appointments</strong><span>The week's bookings, with online requests to confirm.</span></button>
+            <button type="button" role="tab" id="tab-expenses" aria-controls="pane-expenses" aria-selected="false" tabindex="-1"><strong>Expenses</strong><span>Spending per month and by category, with the receipts.</span></button>
           </div>
           <div class="tour-panes">
-            <section role="tabpanel" id="pane-invoice" aria-labelledby="tab-invoice"><figure class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/invoice.jpg" width="2000" height="1250" loading="lazy" alt="An invoice: a flow chart from quote to sales order to invoice to partly paid, the seller and customer, two lines, VAT, the total and what's still owed."></figure></section>
+            <section role="tabpanel" id="pane-invoice" aria-labelledby="tab-invoice"><figure class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/invoice.jpg" width="2000" height="1250" loading="lazy" alt="An invoice: a flow chart from quote to sales order to invoice to paid, the seller and customer, four lines of tea and teaware, GST 5%, the total and what was paid."></figure></section>
             <section role="tabpanel" id="pane-invoices" aria-labelledby="tab-invoices"><figure class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/invoices.jpg" width="2000" height="1250" loading="lazy" alt="The invoice list: money owed and overdue counts, status tabs, and each invoice with a coloured status."></figure></section>
             <section role="tabpanel" id="pane-stock" aria-labelledby="tab-stock"><figure class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/stock.jpg" width="2000" height="1250" loading="lazy" alt="Products and stock: each product's code, name, category, quantity on hand with low stock marked, and price."></figure></section>
             <section role="tabpanel" id="pane-pipeline" aria-labelledby="tab-pipeline"><figure class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/pipeline.jpg" width="2000" height="1250" loading="lazy" alt="The pipeline board: columns for New, Qualified, Proposal and Negotiation, each with deal cards showing the customer, value and owner."></figure></section>
             <section role="tabpanel" id="pane-project" aria-labelledby="tab-project"><figure class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/project.jpg" width="2000" height="1250" loading="lazy" alt="A project: tasks done, hours logged against the budget, hours not yet invoiced with an Invoice this time button, the deadline, and a task board with To do, In progress, Waiting and Done columns."></figure></section>
             <section role="tabpanel" id="pane-timesheet" aria-labelledby="tab-timesheet"><figure class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/timesheet.jpg" width="2000" height="1250" loading="lazy" alt="The timesheet: a running timer, hours per project for each day of the week, a small chart of hours per day, and the list of entries."></figure></section>
+            <section role="tabpanel" id="pane-appointments" aria-labelledby="tab-appointments"><figure class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/appointments.jpg" width="2000" height="1250" loading="lazy" alt="The appointments calendar: a week of tastings and consultations by day, each with its time, customer, service, who it's with and whether it's confirmed, done or missed."></figure></section>
+            <section role="tabpanel" id="pane-expenses" aria-labelledby="tab-expenses"><figure class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/expenses.jpg" width="2000" height="1250" loading="lazy" alt="Expenses: spent this month, a chart of spending per month and a split by category, and the list of expenses with their category and amount."></figure></section>
           </div>
         </div>
       </div>

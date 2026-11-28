@@ -109,19 +109,28 @@ SYMBOLS = {
 
 
 @register.simple_tag(takes_context=True)
-def money(context, value, currency=""):
-    """1234.5 → "€1,234.50" in the business currency (or the one given)."""
-    from decimal import Decimal, InvalidOperation
+def money(context, value, currency="", compact=False):
+    """1234.5 → "€1,234.50" in the business currency (or the one given).
+    compact=True rounds to whole units ("€1,235") for summaries and charts."""
+    from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
     code = currency or context.get("business_currency") or ""
+    step = Decimal("1") if compact else Decimal("0.01")
     try:
-        amount = Decimal(value or 0).quantize(Decimal("0.01"))
+        amount = Decimal(value or 0).quantize(step, rounding=ROUND_HALF_UP)
     except (InvalidOperation, TypeError, ValueError):
         return value
     sign = "−" if amount < 0 else ""
-    text = f"{abs(amount):,.2f}"
+    text = f"{abs(amount):,.0f}" if compact else f"{abs(amount):,.2f}"
     symbol = SYMBOLS.get(str(code).upper(), f"{code} " if code else "")
     return f"{sign}{symbol}{text}"
+
+
+@register.filter
+def full_stop(value):
+    """End a sentence once: "Asha Tea" → "Asha Tea.", "Asha Tea Co." stays as it is."""
+    text = str(value or "").rstrip()
+    return text if text.endswith((".", "!", "?")) else f"{text}."
 
 
 @register.filter

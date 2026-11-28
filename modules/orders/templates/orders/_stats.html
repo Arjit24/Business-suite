@@ -1,12 +1,12 @@
 {% load orders_tags suite_ui %}{% if perms.orders.view_orders %}{% orders_dashboard as o %}
 <a class="stat" href="{% url 'orders:list' 'invoices' %}">
   <span class="stat-label">{% icon "trending-up" "icon-sm" %}Invoiced this year</span>
-  <span class="stat-value good">{% money o.year_total %}</span>
-  <span class="stat-note">{% money o.paid_this_month %} received this month</span>
+  <span class="stat-value good">{% money o.year_total compact=True %}</span>
+  <span class="stat-note">{% money o.paid_this_month compact=True %} received this month</span>
 </a>
 <a class="stat" href="{% url 'orders:list' 'invoices' %}?status=unpaid">
   <span class="stat-label">{% icon "wallet" "icon-sm" %}Owed to you</span>
-  <span class="stat-value{% if o.overdue %} warn{% endif %}">{% money o.owed %}</span>
+  <span class="stat-value{% if o.overdue %} warn{% endif %}">{% money o.owed compact=True %}</span>
   <span class="stat-note">{{ o.invoices_unpaid }} unpaid invoice{{ o.invoices_unpaid|pluralize }}{% if o.overdue %}, {{ o.overdue }} overdue{% endif %}</span>
 </a>
 {% endif %}

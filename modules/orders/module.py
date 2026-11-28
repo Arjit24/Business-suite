@@ -30,6 +30,7 @@ manifest = ModuleManifest(
             "orders:list",
             "view_orders",
             icon="shopping-cart",
+            tone="purchases",
             url_args=("purchase-orders",),
             children=(
                 MenuItem("Purchase orders", "orders:list", url_args=("purchase-orders",)),
@@ -50,7 +51,12 @@ manifest = ModuleManifest(
         MenuItem("New invoice", "orders:create", "manage_orders", "receipt", ("invoices",)),
         MenuItem("New quote", "orders:create", "manage_orders", "file-text", ("quotes",)),
         MenuItem(
-            "New purchase order", "orders:create", "manage_orders", "truck", ("purchase-orders",)
+            "New purchase order",
+            "orders:create",
+            "manage_orders",
+            "truck",
+            ("purchase-orders",),
+            tone="purchases",
         ),
     ),
 )

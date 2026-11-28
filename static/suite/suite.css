@@ -376,6 +376,13 @@ a.flow-step:hover { border-color: #C5CEF5; background: #F5F7FE; text-decoration:
 .columns-chart { display: flex; align-items: flex-end; gap: 0.6rem; height: 10rem; padding-top: 0.5rem; }
 .columns-chart .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 0.35rem; font-size: 0.75rem; color: var(--muted); }
 .columns-chart .col > span { width: 100%; max-width: 2.75rem; border-radius: 6px 6px 2px 2px; background: linear-gradient(180deg, #6680F0, var(--accent)); min-height: 2px; }
+.columns-chart .col-track { flex: 1 1 auto; min-height: 0; width: 100%; display: flex; align-items: flex-end; justify-content: center; }
+.columns-chart .col-track > span { width: 100%; max-width: 2.75rem; border-radius: 6px 6px 2px 2px; background: #C3CEF8; min-height: 2px; transition: background 0.15s; }
+.columns-chart .col.is-current .col-track > span { background: linear-gradient(180deg, #6680F0, var(--accent)); }
+.columns-chart .col:hover .col-track > span { background: var(--accent-dark); }
+.columns-chart .col-value { font-size: 0.6875rem; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; min-height: 1em; }
+.columns-chart .col.is-current small { color: var(--ink); font-weight: 600; }
+.columns-chart a.col:hover { text-decoration: none; }
 
 /* Empty states */
 .empty { text-align: center; padding: 2.5rem 1.5rem; border: 1px dashed var(--rule-strong); border-radius: var(--radius); background: var(--surface); color: var(--muted); margin-bottom: 1.25rem; }
@@ -416,8 +423,17 @@ details:not(.dropdown, .user-menu, .nav-group) > summary { cursor: pointer; font
 
 /* Dashboard */
 .welcome { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
-.welcome h1 { margin: 0 0 0.2rem; }
+.welcome h1 { margin: 0; }
 .welcome p { margin: 0; color: var(--muted); }
+.welcome .welcome-date { font-size: 0.8125rem; font-weight: 500; letter-spacing: 0.01em; margin-bottom: 0.3rem; }
+.new-menu > summary { gap: 0.4rem; }
+.new-menu > summary .icon-sm { opacity: 0.8; }
+.new-menu > .menu-panel { z-index: 20; min-width: 14rem; max-height: min(70vh, 30rem); overflow-y: auto; }
+.new-menu > .menu-panel a { display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.7rem; }
+.new-menu .menu-panel .icon { color: var(--accent); }
+@media (max-width: 720px) {
+  .new-menu > .menu-panel { left: 0; right: auto; }  /* the button sits on the left once the header wraps */
+}
 .quick { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 1.5rem; }
 .quick a { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0.9rem 0.45rem 0.5rem; border: 1px solid var(--rule); border-radius: var(--radius-s); background: var(--surface); color: var(--ink); font-weight: 500; font-size: 0.9rem; box-shadow: var(--shadow); }
 .quick a:hover { border-color: #C5CEF5; text-decoration: none; color: var(--ink); }
@@ -425,10 +441,16 @@ details:not(.dropdown, .user-menu, .nav-group) > summary { cursor: pointer; font
 .widget { margin: 0; }
 .widgets { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 1.25rem; align-items: start; }
 .widgets > * { margin: 0; }
+.widgets > * { order: 1; }
 .widgets > .flow { grid-column: 1 / -1; order: -1; }
+.widgets > .is-today { order: 0; }  /* what needs doing today comes before the charts */
 .list-plain { list-style: none; padding: 0; margin: 0; }
 .list-plain li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.6rem 0; border-bottom: 1px solid var(--rule); font-size: 0.9rem; }
 .list-plain li:last-child { border-bottom: 0; }
+.timeline li { justify-content: flex-start; }
+.timeline-time { flex: 0 0 3rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--accent-ink); }
+.timeline-what { flex: 1 1 auto; min-width: 0; display: grid; }
+.timeline-what small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Products */
 .product-image { max-width: 100%; max-height: 16rem; border-radius: var(--radius-s); border: 1px solid var(--rule); }
@@ -518,11 +540,14 @@ table.timesheet td, table.timesheet th { padding-inline: 0.6rem; }
 .agenda-day { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: 0.6rem; min-height: 8rem; }
 .agenda-day.is-today { border-color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
 .agenda-day.is-closed { background: var(--surface-2); }
-.agenda-day > header { display: flex; align-items: baseline; gap: 0.35rem; flex-wrap: wrap; font-size: 0.875rem; margin-bottom: 0.5rem; }
-.agenda-add { margin-left: auto; color: var(--muted); }
+.agenda-day > header { display: flex; align-items: flex-start; gap: 0.35rem; font-size: 0.875rem; margin-bottom: 0.5rem; }
+.agenda-date { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.35rem; }
+.agenda-add { flex: 0 0 auto; color: var(--muted); line-height: 1.4; }
+.agenda-add:hover { color: var(--accent); }
 .agenda-item { display: grid; gap: 0.15rem; padding: 0.45rem 0.5rem; margin-bottom: 0.4rem; border-radius: var(--radius-s); background: var(--accent-soft); color: var(--ink); font-size: 0.8125rem; text-decoration: none; }
 .agenda-item:hover { text-decoration: none; filter: brightness(0.97); }
-.agenda-item.is-off { background: var(--surface-2); color: var(--muted); text-decoration: line-through; }
+.agenda-item.is-off, .agenda-item.is-missed { background: var(--surface-2); color: var(--muted); }
+.agenda-item.is-off .agenda-what, .agenda-item.is-off .agenda-time { text-decoration: line-through; }
 .agenda-item .badge { justify-self: start; }
 .agenda-time { font-variant-numeric: tabular-nums; color: var(--ink-2); }
 .agenda-what { display: grid; }
@@ -593,3 +618,104 @@ table.timesheet td, table.timesheet th { padding-inline: 0.6rem; }
   .report-period, .page-head button { display: none !important; }
   .widget, .stat, .flow { break-inside: avoid; box-shadow: none; }
 }
+
+/* ---------- colour: one per module (appended; overrides the blue above) ----------
+ * A tone class sets --tone; everything below reads it. Modules get their own
+ * (tone-<module key>), and the plain names can be used anywhere. Brand blue
+ * stays for primary buttons and links; good/warn/bad keep their meaning. */
+
+:root { --tone: var(--accent); }
+.tone-blue, .tone-orders { --tone: #3E5CE0; }
+.tone-teal, .tone-contacts { --tone: #0E9384; }
+.tone-violet, .tone-crm { --tone: #7A5AF8; }
+.tone-orange, .tone-purchases { --tone: #E8590C; }
+.tone-green, .tone-inventory { --tone: #079455; }
+.tone-fuchsia, .tone-projects { --tone: #BA24D5; }
+.tone-rose, .tone-expenses { --tone: #E31B54; }
+.tone-sky, .tone-appointments { --tone: #0086C9; }
+.tone-pink, .tone-people { --tone: #DD2590; }
+.tone-amber, .tone-leave { --tone: #CA8504; }
+.tone-indigo, .tone-reports { --tone: #444CE7; }
+.tone-slate, .tone-india_gst { --tone: #475467; }
+
+/* Sidebar: each module's icon in its colour, and a bar on the open one */
+.sidebar .nav-item[class*="tone-"] > .icon:first-child,
+.sidebar .nav-group[class*="tone-"] > summary > .icon:first-child { color: color-mix(in srgb, var(--tone) 60%, #fff); }
+.sidebar .nav-item[class*="tone-"][aria-current="page"] > .icon:first-child,
+.sidebar .nav-group.is-active > summary > .icon:first-child { color: color-mix(in srgb, var(--tone) 45%, #fff); }
+.sidebar .nav-item[class*="tone-"][aria-current="page"],
+.sidebar .nav-group[class*="tone-"].is-active > summary { box-shadow: inset 3px 0 0 var(--tone); }
+.sidebar .nav-group[class*="tone-"] .nav-sub a[aria-current="page"]::before { content: ""; display: inline-block; width: 0.4rem; height: 0.4rem; margin: 0 0.5rem 0.1rem -0.9rem; border-radius: 50%; background: var(--tone); }
+
+/* Stat tiles: a coloured top edge and icon chip */
+.stat { position: relative; overflow: hidden; }
+.stat::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: var(--tone); }
+.stat-label .icon, .stat-label .icon-sm { box-sizing: content-box; width: 0.95rem; height: 0.95rem; padding: 0.3rem; border-radius: 7px; background: color-mix(in srgb, var(--tone) 12%, #fff); color: var(--tone); flex: none; }
+a.stat:hover { border-color: color-mix(in srgb, var(--tone) 35%, #fff); }
+
+/* Widgets: a coloured top edge and title mark */
+.widget { border-top: 3px solid var(--tone); }
+.widget > header h3 { display: flex; align-items: center; gap: 0.5rem; }
+.widget > header h3::before { content: ""; width: 0.55rem; height: 0.55rem; border-radius: 3px; background: var(--tone); flex: none; }
+
+/* Charts in the colour of where they are */
+.bars .bar > span, .bars .bar.green > span { background: var(--tone); }
+.bars .bar { background: color-mix(in srgb, var(--tone) 10%, #F1F2F6); }
+.columns-chart .col > span { background: linear-gradient(180deg, color-mix(in srgb, var(--tone) 70%, #fff), var(--tone)); }
+.columns-chart .col-track > span { background: color-mix(in srgb, var(--tone) 28%, #fff); }
+.columns-chart .col.is-current .col-track > span { background: linear-gradient(180deg, color-mix(in srgb, var(--tone) 70%, #fff), var(--tone)); }
+.columns-chart .col:hover .col-track > span { background: var(--tone); }
+
+/* Flow charts: each step in its own colour */
+.flow-step { --step: var(--tone); }
+.flow-step .icon { color: var(--step); }
+.flow-steps:not(.compact) .flow-step { background: color-mix(in srgb, var(--step) 5%, #fff); border-color: color-mix(in srgb, var(--step) 22%, #fff); }
+.flow-steps:not(.compact) .flow-step .icon { box-sizing: content-box; padding: 0.4rem; border-radius: 9px; background: color-mix(in srgb, var(--step) 13%, #fff); }
+.flow-steps:not(.compact) a.flow-step:hover { border-color: var(--step); background: color-mix(in srgb, var(--step) 9%, #fff); }
+.flow-step.is-current { background: color-mix(in srgb, var(--step) 10%, #fff); border-color: var(--step); box-shadow: 0 0 0 1px var(--step) inset; }
+.flow-step.is-done { --step: var(--green); }
+.flow-step.is-loss { --step: var(--red); background: var(--red-bg); border-color: #F5C2BD; box-shadow: none; }
+.flow-step.is-loss .flow-value { color: var(--red); }
+.flow-step.is-gain .flow-value { color: var(--green); }
+
+/* Module pages: tabs, empty states and icon chips in the module's colour */
+.main[class*="tone-"] .tabs a[aria-current="page"] { color: var(--tone); border-bottom-color: var(--tone); }
+.main[class*="tone-"] .empty .icon { color: color-mix(in srgb, var(--tone) 45%, #fff); }
+.module-icon, .tone-chip { display: inline-grid; place-items: center; flex: none; border-radius: 10px; background: color-mix(in srgb, var(--tone) 12%, #fff); color: var(--tone); }
+.module-row .module-icon { width: 2.5rem; height: 2.5rem; }
+.tone-chip { width: 1.9rem; height: 1.9rem; border-radius: 8px; }
+.tone-chip .icon { width: 1.05rem; height: 1.05rem; }
+.new-menu > .menu-panel a { gap: 0.65rem; }
+.new-menu > .menu-panel a > .tone-chip .icon { color: var(--tone); }
+.project-card-head .module-icon { background: color-mix(in srgb, var(--tone) 12%, #fff); color: var(--tone); }
+
+/* ---------- alignment ---------- */
+
+/* Buttons the same height as the fields beside them */
+button, [role="button"], input[type="submit"] { min-height: 2.625rem; }
+button.small, [role="button"].small { min-height: 2rem; }
+button.link { min-height: 0; }
+/* An icon and its text sit on one line, centred, in buttons and links */
+button .icon, [role="button"] .icon { vertical-align: middle; }
+.actions > a:not([role]), .inline-actions > a { display: inline-flex; align-items: center; gap: 0.35rem; }
+.actions form.inline { display: inline-flex; align-items: center; }
+/* Lists: the right-hand part stays on one line and lines up */
+.list-plain li > :first-child { min-width: 0; }
+.list-plain li > :last-child:not(:first-child) { flex: none; display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; text-align: right; }
+.list-plain li a { display: inline-flex; align-items: center; gap: 0.4rem; }
+/* Icon-only links in tables */
+td a:only-child > .icon:only-child { vertical-align: middle; }
+td .actions, td .inline-actions { justify-content: flex-end; }
+/* Headings with an icon */
+article > header h3 { display: flex; align-items: center; gap: 0.5rem; }
+article > header h3 > .icon:first-child { color: var(--tone); }
+
+/* The dashboard wraps each module's widgets in a colour wrapper (display:
+   contents), so the layout rules above also apply one level down. */
+.widgets > [style*="contents"] > * { margin: 0; order: 1; }
+.widgets > [style*="contents"] > .flow { grid-column: 1 / -1; order: -1; }
+.widgets > [style*="contents"] > .is-today { order: 0; }
+
+/* The red outline button also works on links that look like buttons */
+[role="button"].danger-outline { background: var(--surface); color: var(--red); border-color: #F2C4BF; }
+[role="button"].danger-outline:hover { background: var(--red-bg); color: var(--red); border-color: var(--red); }
