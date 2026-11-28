@@ -184,7 +184,7 @@ def test_s3_round_trip(s3):
     cloud_backup.send()
     assert len(FakeS3.store) == 1  # pruned to keep=1
     key = next(iter(FakeS3.store))
-    assert key.startswith("/books/suite/business-suite-") and key.endswith(".suitebak")
+    assert key.startswith("/books/suite/orvel-") and key.endswith(".suitebak")
     methods = [m for m, _, _ in FakeS3.seen]
     assert "PUT" in methods and "DELETE" in methods
     assert all(a.startswith("AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/") for _, _, a in FakeS3.seen)

@@ -68,7 +68,7 @@ jobs:
         env:
           SUITE_DATA_DIR: ${{ runner.temp }}/suite-data
         run: |
-          APP="dist/Business Suite.app/Contents/MacOS/Business Suite"
+          APP="dist/Orvel.app/Contents/MacOS/Orvel"
           "$APP" --no-window --port 8765 &
           PID=$!
           for i in $(seq 1 90); do curl -sf -o /dev/null http://127.0.0.1:8765/healthz && break; sleep 1; done
@@ -85,7 +85,7 @@ jobs:
         env:
           SUITE_DATA_DIR: ${{ runner.temp }}\suite-data
         run: |
-          $exe = "dist\Business Suite\Business Suite.exe"
+          $exe = "dist\Orvel\Orvel.exe"
           $app = Start-Process -FilePath $exe -ArgumentList '--no-window', '--port', '8765' -PassThru
           $ok = $false
           foreach ($attempt in 1..90) {
@@ -112,12 +112,12 @@ jobs:
         if: runner.os == 'macOS'
         shell: bash
         run: |
-          NAME="Business-Suite-${{ steps.version.outputs.version }}-${{ matrix.label }}"
-          ditto -c -k --keepParent "dist/Business Suite.app" "dist/$NAME.zip"
-          mkdir dmg && cp -R "dist/Business Suite.app" dmg/ && ln -s /Applications dmg/Applications
+          NAME="Orvel-${{ steps.version.outputs.version }}-${{ matrix.label }}"
+          ditto -c -k --keepParent "dist/Orvel.app" "dist/$NAME.zip"
+          mkdir dmg && cp -R "dist/Orvel.app" dmg/ && ln -s /Applications dmg/Applications
           # hdiutil sometimes fails with "Resource busy" on hosted runners; try again.
           for attempt in 1 2 3 4 5; do
-            hdiutil create -volname "Business Suite" -srcfolder dmg -ov -format UDZO "dist/$NAME.dmg" && break
+            hdiutil create -volname "Orvel" -srcfolder dmg -ov -format UDZO "dist/$NAME.dmg" && break
             [ "$attempt" = 5 ] && exit 1
             echo "hdiutil failed (attempt $attempt), retrying"; sleep $((attempt * 10))
           done
@@ -130,11 +130,11 @@ jobs:
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
           & $iscc "/DAppVersion=${{ steps.version.outputs.version }}" desktop\installer.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
-          Compress-Archive -Path "dist\Business Suite" -DestinationPath "dist\Business-Suite-${{ steps.version.outputs.version }}-windows-portable.zip"
+          Compress-Archive -Path "dist\Orvel" -DestinationPath "dist\Orvel-${{ steps.version.outputs.version }}-windows-portable.zip"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: business-suite-${{ matrix.label }}
+          name: orvel-${{ matrix.label }}
           path: |
             dist/*.dmg
             dist/*.zip
@@ -158,5 +158,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --draft \
-            --title "Business Suite ${GITHUB_REF_NAME#v}" \
+            --title "Orvel ${GITHUB_REF_NAME#v}" \
             --notes "Downloads for macOS (Apple silicon and Intel) and Windows. See the README for how to open an app that isn't signed yet."

@@ -1,4 +1,4 @@
-# Business Suite developer commands (macOS and Linux; Windows: see README).
+# Orvel developer commands (macOS and Linux; Windows: see README).
 #
 #   make dev    set up .venv, migrate, and run the dev server on http://127.0.0.1:8000
 #               (another port: make dev PORT=8001)

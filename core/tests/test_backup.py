@@ -69,7 +69,7 @@ def test_backup_contents(business):
         manifest = json.loads(archive.read("manifest.json"))
         data = json.loads(archive.read("data.json"))
     assert {"manifest.json", "data.json", "media/products/tea.png"} <= names
-    assert manifest["app"] == "Business Suite" and manifest["business"] == "Asha Tea House"
+    assert manifest["app"] == "Orvel" and manifest["business"] == "Asha Tea House"
     assert ["core", "0001_initial"] in manifest["migrations"]
     models = {row["model"] for row in data}
     assert {"core.user", "contacts.contact", "core.businessprofile", "auth.group"} <= models
@@ -96,6 +96,19 @@ def test_restore_brings_everything_back(business, owner):
     assert AuditEntry.objects.filter(action="restore").exists()
 
 
+def test_backups_from_before_the_rename_still_restore(business, owner):
+    """Up to 0.2.0 the app was called Business Suite, and its backups say so."""
+    with zipfile.ZipFile(io.BytesIO(make_backup())) as archive:
+        members = {name: archive.read(name) for name in archive.namelist()}
+    manifest = json.loads(members["manifest.json"])
+    members["manifest.json"] = json.dumps({**manifest, "app": "Business Suite"})
+    Contact.objects.all().delete()
+
+    backup.restore(zip_with(members), user=owner)
+
+    assert list(Contact.objects.values_list("name", flat=True)) == ["Acme Traders"]
+
+
 def test_safety_copy_can_undo_a_restore(business, owner):
     saved = make_backup()
     contacts.create_contact(name="Added later")
@@ -110,15 +123,13 @@ def test_safety_copy_can_undo_a_restore(business, owner):
     ("upload", "message"),
     [
         (io.BytesIO(b"not a zip"), "isn't a zip"),
-        (zip_with({"data.json": "[]"}), "isn't a Business Suite backup"),
+        (zip_with({"data.json": "[]"}), "isn't a Orvel backup"),
         (
             zip_with({"manifest.json": '{"format": 1, "app": "Other"}', "data.json": "[]"}),
-            "isn't a Business Suite backup",
+            "isn't a Orvel backup",
         ),
         (
-            zip_with(
-                {"manifest.json": '{"format": 99, "app": "Business Suite"}', "data.json": "[]"}
-            ),
+            zip_with({"manifest.json": '{"format": 99, "app": "Orvel"}', "data.json": "[]"}),
             "newer version",
         ),
         (
@@ -127,7 +138,7 @@ def test_safety_copy_can_undo_a_restore(business, owner):
                     "manifest.json": json.dumps(
                         {
                             "format": 1,
-                            "app": "Business Suite",
+                            "app": "Orvel",
                             "migrations": [["core", "9999_future"]],
                         }
                     ),
@@ -142,7 +153,7 @@ def test_safety_copy_can_undo_a_restore(business, owner):
                     "manifest.json": json.dumps(
                         {
                             "format": 1,
-                            "app": "Business Suite",
+                            "app": "Orvel",
                             "migrations": [["core", "0001_initial"]],
                         }
                     ),
@@ -221,9 +232,7 @@ def test_backup_page_is_for_owners(client):
 def test_download_backup_and_export(client, business, owner):
     client.force_login(owner)
     response = client.post("/settings/backup/", {"action": "backup"})
-    assert response["Content-Disposition"].startswith(
-        'attachment; filename="business-suite-backup-'
-    )
+    assert response["Content-Disposition"].startswith('attachment; filename="orvel-backup-')
     content = b"".join(response.streaming_content)
     assert zipfile.ZipFile(io.BytesIO(content)).read("manifest.json")
     response = client.post("/settings/backup/", {"action": "export"})

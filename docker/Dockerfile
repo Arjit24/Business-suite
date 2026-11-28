@@ -1,7 +1,7 @@
-# Business Suite server image. From the project root:
+# Orvel server image. From the project root:
 #
-#   docker build -f docker/Dockerfile -t business-suite .
-#   docker run -p 8000:8000 -v suite-data:/data -e SUITE_ALLOWED_HOSTS=localhost business-suite
+#   docker build -f docker/Dockerfile -t orvel .
+#   docker run -p 8000:8000 -v suite-data:/data -e SUITE_ALLOWED_HOSTS=localhost orvel
 #
 # Data (SQLite database, secret key, uploads, backups) lives in /data; mount a
 # volume there. Set DATABASE_URL to use Postgres instead (docker/compose.yml).

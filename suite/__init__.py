@@ -1,4 +1,4 @@
-"""Business Suite. The version is shown in the app and written into backups."""
+"""Orvel. The version is shown in the app and written into backups."""
 
-APP_NAME = "Business Suite"
+APP_NAME = "Orvel"
 __version__ = "0.2.0"

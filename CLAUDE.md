@@ -3,7 +3,7 @@
 Guidance for Claude Code working in this repository.
 
 ## What this is
-Business Suite: one installable, open-source Django application with switchable modules (CRM, Orders, Inventory, Projects, …) for small businesses. Users bring their own storage and compute. The full plan is in `docs/BUSINESS_SUITE_PLAN.md`; read it before starting any task.
+Orvel (called Business Suite until 0.3.0; the repo, code names and the `BusinessSuite` data folder keep the old name): one installable, open-source Django application with switchable modules (CRM, Orders, Inventory, Projects, …) for small businesses. Users bring their own storage and compute. The full plan is in `docs/BUSINESS_SUITE_PLAN.md`; read it before starting any task.
 
 ## Current phase
 **Phases 0–6 are built**: Inventory and Orders from Orvin, CRM, desktop app, Docker, backups, Projects; then plugins (India GST), Expenses, Appointments, People, Leave, two-step sign-in, encrypted cloud backups; then Reports, email and recurring invoices. The UI follows Orvin's look; see `docs/PHASE2_TASKS.md` and its "Left for later". Ask before starting the next phase. Released: 0.2.0.

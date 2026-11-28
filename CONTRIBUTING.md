@@ -1,4 +1,4 @@
-# Contributing to Business Suite
+# Contributing to Orvel
 
 Thanks for helping. This project is early (Phase 0: foundation), so the most useful contributions right now are bug reports, small fixes and feedback on the plan in [`docs/BUSINESS_SUITE_PLAN.md`](docs/BUSINESS_SUITE_PLAN.md).
 

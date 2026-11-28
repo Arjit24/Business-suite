@@ -1,6 +1,6 @@
 # Security policy
 
-Business Suite holds business data (customers, orders, money), so security reports are very welcome.
+Orvel holds business data (customers, orders, money), so security reports are very welcome.
 
 ## Supported versions
 

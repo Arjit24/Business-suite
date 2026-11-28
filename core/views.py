@@ -146,7 +146,7 @@ def security(request):
         "email_ready": accounts.email_ready(),
     }
     if found and not found.is_on:
-        issuer = BusinessProfile.get().name or "Business Suite"
+        issuer = BusinessProfile.get().name or "Orvel"
         uri = two_factor.setup_uri(found, issuer)
         context["qr"] = mark_safe(two_factor.qr_svg(uri))  # noqa: S308 (made by segno)
         context["secret_groups"] = " ".join(
@@ -320,7 +320,7 @@ def media(request, path):
 # --- backup -----------------------------------------------------------------
 
 
-def _backup_name(prefix="business-suite-backup"):
+def _backup_name(prefix="orvel-backup"):
     return f"{prefix}-{timezone.localtime():%Y%m%d-%H%M}"
 
 
@@ -348,7 +348,7 @@ def backup_page(request):
                 object_label="Exported everything as CSV",
             )
             response = HttpResponse(data, content_type="application/zip")
-            name = _backup_name("business-suite-export")
+            name = _backup_name("orvel-export")
             response["Content-Disposition"] = f'attachment; filename="{name}.zip"'
             return response
         if action == "restore":

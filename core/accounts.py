@@ -134,7 +134,7 @@ def email_reset_link(request, user, *, by=None) -> None:
     """Send the person a link to choose a new password. MailError if it can't."""
     if not user.email:
         raise AccountError(f"{user.get_username()} has no email address.")
-    business = BusinessProfile.get().name or "Business Suite"
+    business = BusinessProfile.get().name or "Orvel"
     mailer.send(
         to=[user.email],
         subject=f"Choose a new password for {business}",

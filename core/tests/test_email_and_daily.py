@@ -71,7 +71,7 @@ def test_settings_page_saves_keeps_password_and_sends_a_test(client):
         AuditEntry.objects.filter(object_type="email_settings").values()
     )
     client.post("/settings/email/", {"action": "test", "to": "asha@asha.example"})
-    assert mail.outbox[-1].subject == "Test email from Business Suite"
+    assert mail.outbox[-1].subject == "Test email from Orvel"
     assert mail.outbox[-1].from_email == "Asha Tea House <accounts@asha.example>"
 
 

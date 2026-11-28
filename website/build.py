@@ -37,9 +37,9 @@ def downloads(version: str, base: str = "", repo: str = DEFAULT_REPO) -> dict[st
     else:
         folder = f"https://github.com/{repo}/releases/download/v{version}"
     return {
-        "windows_url": f"{folder}/Business-Suite-Setup-{version}-windows.exe",
-        "mac_arm_url": f"{folder}/Business-Suite-{version}-macos-arm64.dmg",
-        "mac_intel_url": f"{folder}/Business-Suite-{version}-macos-intel.dmg",
+        "windows_url": f"{folder}/Orvel-Setup-{version}-windows.exe",
+        "mac_arm_url": f"{folder}/Orvel-{version}-macos-arm64.dmg",
+        "mac_intel_url": f"{folder}/Orvel-{version}-macos-intel.dmg",
     }
 
 

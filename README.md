@@ -1,4 +1,4 @@
-# Business Suite
+# Orvel
 
 Open-source tools to run a small business (CRM, orders, inventory, projects and more) in one installable app. Your data stays where you choose: your computer, your server, your cloud.
 
@@ -37,8 +37,8 @@ Open-source tools to run a small business (CRM, orders, inventory, projects and 
 
 The desktop apps are built by CI ([`.github/workflows/desktop.yml`](.github/workflows/desktop.yml)) for macOS (Apple silicon and Intel) and Windows. Each run keeps them as downloadable artifacts; pushing a version tag such as `v0.2.0` attaches them to a draft release under **Releases**.
 
-- **macOS:** open the `.dmg` and drag *Business Suite* to Applications. The app isn't signed by Apple yet, so the first time, Control-click it and choose **Open** (on macOS 15, open it once, then allow it under *System Settings → Privacy & Security*).
-- **Windows:** run `Business-Suite-Setup-….exe`. No administrator password is needed. Windows SmartScreen may warn that the app is unrecognised: choose **More info → Run anyway**. The `-portable.zip` runs without installing.
+- **macOS:** open the `.dmg` and drag *Orvel* to Applications. The app isn't signed by Apple yet, so the first time, Control-click it and choose **Open** (on macOS 15, open it once, then allow it under *System Settings → Privacy & Security*).
+- **Windows:** run `Orvel-Setup-….exe`. No administrator password is needed. Windows SmartScreen may warn that the app is unrecognised: choose **More info → Run anyway**. The `-portable.zip` runs without installing.
 
 On first start the app asks where to keep your data. It opens in its own window and works offline. To build it yourself: `pip install -r requirements/desktop.txt`, then `pyinstaller desktop/business_suite.spec` (see [`desktop/`](desktop/)).
 
@@ -76,7 +76,7 @@ Usernames ignore case, and passwords are hashed with Argon2. Every page needs si
 
 ### Where data lives
 
-The database and secret key live in a data folder outside the code, so updates never touch them:
+The database and secret key live in a data folder outside the code, so updates never touch them. (The folder keeps the app's old name, Business Suite.)
 
 | OS | Default data folder |
 |---|---|
@@ -118,5 +118,5 @@ make lint
 
 - [CONTRIBUTING.md](CONTRIBUTING.md): set-up, ground rules, style and how to sign off commits (DCO).
 - [SECURITY.md](SECURITY.md): how to report a vulnerability privately.
-- Business Suite is licensed under the [GNU Affero General Public License v3.0](LICENSE). If you run a modified version for others over a network, you must offer them its source code.
+- Orvel is licensed under the [GNU Affero General Public License v3.0](LICENSE). If you run a modified version for others over a network, you must offer them its source code.
 - Bundled front-end libraries keep their own licences; see [`static/vendor/README.md`](static/vendor/README.md).

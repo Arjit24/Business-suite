@@ -2,7 +2,7 @@
 #
 #     .venv/bin/pyinstaller desktop/business_suite.spec --noconfirm
 #
-# Output: dist/Business Suite.app on macOS, dist/Business Suite/Business Suite.exe
+# Output: dist/Orvel.app on macOS, dist/Orvel/Orvel.exe
 # on Windows. PyInstaller builds for the system it runs on, so each system is
 # built on its own CI runner (.github/workflows/desktop.yml).
 import os
@@ -80,6 +80,7 @@ if sys.platform == "darwin":
         bundle,
         name=f"{APP_NAME}.app",
         icon=os.path.join(ROOT, "desktop", "icons", "business-suite.icns"),
+        # From before the app was called Orvel; kept so macOS sees the same app.
         bundle_identifier="org.businesssuite.desktop",
         version=__version__,
         info_plist={

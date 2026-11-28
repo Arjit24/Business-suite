@@ -10,6 +10,8 @@ from pathlib import Path
 
 import platformdirs
 
+# The app was called Business Suite before 0.3.0. The folder keeps that name so
+# existing data is found; never change it.
 APP_NAME = "BusinessSuite"
 DATA_DIR_ENV = "SUITE_DATA_DIR"
 
