@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Help: installing, signing in and your data · Business Suite</title>
+  <meta name="description" content="How to install Business Suite on Windows, Mac or a server, what to do if you forget your password, and where your data is kept.">
+  <meta name="theme-color" content="#12141C">
+  <link rel="icon" href="img/icon-32.png" sizes="32x32">
+  <link rel="apple-touch-icon" href="img/icon-180.png">
+  <link rel="preload" href="fonts/ibm-plex-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="site.css?v={{version}}">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav">
+    <div class="container nav-bar">
+      <a class="wordmark" href="index.html"><img src="img/icon-180.png" alt="" width="28" height="28">Business Suite</a>
+      <nav class="nav-links" aria-label="Help topics">
+        <a href="#install">Install</a>
+        <a href="#password">Forgot password</a>
+        <a href="#server">Server</a>
+        <a href="#data">Your data</a>
+      </nav>
+      <a class="btn btn-small" href="index.html#download">Download</a>
+    </div>
+  </header>
+
+  <main id="main" class="help">
+    <div class="container help-body">
+      <div class="head">
+        <p class="eyebrow">Help</p>
+        <h1>Getting started, and getting back in.</h1>
+        <p class="lead">Business Suite runs on your own computer or server. Each copy keeps its own users and passwords; there's no online account, so this website can't sign you in or reset a password. Here's how to do both in the app.</p>
+      </div>
+
+      <section id="install">
+        <h2>Install</h2>
+        <h3>Windows 10 and 11</h3>
+        <ol>
+          <li>Download the <a href="{{windows_url}}">Windows installer</a> and open it. No administrator password is needed.</li>
+          <li>If Windows says it protected your PC, click <strong>More info</strong>, then <strong>Run anyway</strong>. This appears because the app isn't signed yet.</li>
+          <li>Open Business Suite from the Start menu.</li>
+        </ol>
+        <h3>Mac</h3>
+        <ol>
+          <li>Download for a Mac with an <a href="{{mac_arm_url}}">Apple chip (M1 and later)</a> or an <a href="{{mac_intel_url}}">Intel chip</a>. Not sure? Apple menu → About This Mac shows the chip.</li>
+          <li>Open the downloaded file and drag Business Suite into Applications.</li>
+          <li>Open it. If your Mac says it couldn't check the app, choose <strong>Done</strong>, then go to System Settings → Privacy &amp; Security and click <strong>Open Anyway</strong>. You only do this once.</li>
+        </ol>
+        <h3>The first time it opens</h3>
+        <p>It asks where to keep your data (a folder you choose), then for your business name, currency, timezone, and the Owner's username and password. It then shows your <strong>recovery key</strong>: print it or save it in a password manager. It's how you get back in if you forget your password.</p>
+        <p>To let others use it, the Owner adds them under <em>Settings → Users</em>. Each person gets a temporary password and chooses their own when they first sign in.</p>
+      </section>
+
+      <section id="password">
+        <h2>Forgot your password?</h2>
+        <p>On the sign-in page, click <strong>Forgot your password?</strong>. What happens next depends on how the business has set things up:</p>
+        <div class="help-cards">
+          <article>
+            <h3>Email is set up</h3>
+            <p>Type your username or email address. A link to choose a new password arrives by email. It works once and runs out after three days. (The Owner sets up email under <em>Settings → Email</em>.)</p>
+          </article>
+          <article>
+            <h3>You're Staff or a Manager</h3>
+            <p>Ask the Owner. Under <em>Settings → Users</em> they open your name and choose <strong>Make a temporary password</strong>; you choose your own when you sign in with it.</p>
+          </article>
+          <article>
+            <h3>You're the Owner</h3>
+            <p>Choose <strong>Use your recovery key</strong>, type your username, the key you saved at setup, and a new password. It works without email or internet. You then get a new key to save; the old one stops working.</p>
+          </article>
+        </div>
+        <p class="small-print">Lost the recovery key too, and no other Owner? On a server, run <code>python manage.py changepassword USERNAME</code> where the app runs. Anyone with the computer and the data folder can do this, so keep both safe.</p>
+        <h3>Lost your phone for two-step sign-in?</h3>
+        <p>Use one of your backup codes instead of the 6-digit code. No codes left? Ask the Owner to turn off two-step sign-in for you under <em>Settings → Users</em>.</p>
+      </section>
+
+      <section id="server">
+        <h2>Run it on a server</h2>
+        <p>For a team using it from their browsers: a server, a NAS or an always-on computer with Docker. One command starts the app with a Postgres database:</p>
+        <pre class="code"><code>docker compose -f docker/compose.yml up -d</code></pre>
+        <p>Then open port 8000 on that machine in a browser and follow the same setup steps as the desktop app. For use over the internet, put it behind HTTPS (for example with Caddy), and set a strong database password. The server guide that comes with the code has the details.</p>
+        <p class="small-print">The server version is being tested with a small group. To try it, ask for access.</p>
+      </section>
+
+      <section id="data">
+        <h2>Your data</h2>
+        <ul>
+          <li><strong>Where it is:</strong> in the folder you chose on first start (the desktop app), or the server's <code>/data</code> volume. Nothing is sent anywhere unless you set up email or cloud backups.</li>
+          <li><strong>Backups:</strong> the desktop app saves a copy every day and before each update. Owners can download a backup any time from <em>Settings → Backup and export</em>, and restore it on any computer.</li>
+          <li><strong>Moving to a new computer:</strong> install the app there, then restore a backup on the first-start screen or under <em>Backup and export</em>.</li>
+          <li><strong>Never locked in:</strong> export every record as spreadsheets whenever you like.</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-bar">
+      <a class="wordmark" href="index.html"><img src="img/icon-180.png" alt="" width="24" height="24">Business Suite</a>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="index.html">Home</a>
+        <a href="index.html#download">Download</a>
+        <a href="help.html">Help</a>{{source_links}}
+      </nav>
+      <p class="footer-legal">Version {{version}}. Open source. Your data stays yours.</p>
+    </div>
+  </footer>
+</body>
+</html>

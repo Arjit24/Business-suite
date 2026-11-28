@@ -28,7 +28,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Build
-        run: python website/build.py --repo "$GITHUB_REPOSITORY"
+        run: python website/build.py --source "https://github.com/$GITHUB_REPOSITORY"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: website/_build
