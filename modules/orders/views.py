@@ -487,3 +487,71 @@ def email_document(request, pk):
             "sender": mailer.sender(),
         },
     )
+
+
+# --- recurring invoices -----------------------------------------------------
+
+
+@permission_required(VIEW, raise_exception=True)
+@require_safe
+def recurring_list(request):
+    from modules.orders.models import RecurringInvoice
+
+    schedules = RecurringInvoice.objects.select_related("template", "last_document")
+    return render(request, "orders/recurring.html", {"schedules": schedules})
+
+
+@permission_required(MANAGE, raise_exception=True)
+@require_http_methods(["GET", "POST"])
+def recurring_edit(request, pk=None, invoice=None):
+    from modules.orders import recurring
+    from modules.orders.forms import RecurringForm
+    from modules.orders.models import RecurringInvoice
+
+    request.menu_path = reverse("orders:recurring")
+    schedule = get_object_or_404(RecurringInvoice, pk=pk) if pk else None
+    template = schedule.template if schedule else get_object_or_404(Document, pk=invoice)
+    initial = {}
+    if schedule is None:
+        start = template.issue_date
+        initial = {
+            "starts_on": recurring.occurrence(
+                RecurringInvoice(starts_on=start, every="month", interval=1), 1
+            )
+        }
+    form = RecurringForm(request.POST or None, instance=schedule, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        saved = form.save(commit=False)
+        saved.template = template
+        try:
+            recurring.save_schedule(saved)
+        except recurring.RecurringError as error:
+            form.add_error(None, str(error))
+        else:
+            messages.success(
+                request,
+                f"{template.contact_name}: a copy every {saved.describe_every()}, "
+                f"next on {saved.next_on:%d %b %Y}.",
+            )
+            return redirect("orders:recurring")
+    return render(
+        request,
+        "orders/recurring_form.html",
+        {"form": form, "schedule": schedule, "template": template},
+    )
+
+
+@permission_required(MANAGE, raise_exception=True)
+@require_POST
+def recurring_toggle(request, pk):
+    from modules.orders.models import RecurringInvoice
+
+    schedule = get_object_or_404(RecurringInvoice, pk=pk)
+    if request.POST.get("action") == "delete":
+        schedule.delete()
+        messages.success(request, "Stopped. The invoices already made are kept.")
+    else:
+        schedule.is_active = not schedule.is_active
+        schedule.save(update_fields=["is_active", "updated_at"])
+        messages.success(request, "Running again." if schedule.is_active else "Paused.")
+    return redirect("orders:recurring")

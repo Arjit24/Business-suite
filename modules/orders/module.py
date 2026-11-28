@@ -21,6 +21,7 @@ manifest = ModuleManifest(
                 MenuItem("Quotes", "orders:list", url_args=("quotes",)),
                 MenuItem("Sales orders", "orders:list", url_args=("sales-orders",)),
                 MenuItem("Invoices", "orders:list", url_args=("invoices",)),
+                MenuItem("Recurring", "orders:recurring"),
                 MenuItem("Taxes and numbering", "orders:tax_rates", "manage_order_settings"),
             ),
         ),

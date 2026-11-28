@@ -313,3 +313,56 @@ class Payment(Audited, BaseModel):
 
     def __str__(self):
         return f"{self.amount} for {self.document.number}"
+
+
+class RecurringInvoice(Audited, BaseModel):
+    """Repeat an invoice on a schedule: rent, retainers, subscriptions.
+
+    The n-th copy is dated `starts_on` plus n periods, so a monthly invoice
+    started on the 31st lands on the last day of shorter months and comes
+    back to the 31st after them. The daily job (orders.recurring.run) makes
+    the copies that are due.
+    """
+
+    class Every(models.TextChoices):
+        WEEK = "week", "Week"
+        MONTH = "month", "Month"
+        QUARTER = "quarter", "Quarter"
+        YEAR = "year", "Year"
+
+    class Then(models.TextChoices):
+        DRAFT = "draft", "Keep it as a draft to check"
+        ISSUE = "issue", "Issue it"
+        EMAIL = "email", "Issue it and email it to the customer"
+
+    template = models.ForeignKey(
+        Document, on_delete=models.PROTECT, related_name="recurring", verbose_name="invoice to copy"
+    )
+    every = models.CharField(
+        "repeat every", max_length=10, choices=Every.choices, default=Every.MONTH
+    )
+    interval = models.PositiveSmallIntegerField(
+        "how many", default=1, help_text="2 with Month means every two months."
+    )
+    starts_on = models.DateField("first copy on")
+    ends_on = models.DateField("last copy on or before", null=True, blank=True)
+    then = models.CharField(
+        "each new invoice", max_length=10, choices=Then.choices, default=Then.DRAFT
+    )
+    is_active = models.BooleanField("running", default=True)
+    made = models.PositiveIntegerField("copies made", default=0)
+    next_on = models.DateField("next copy on")
+    last_document = models.ForeignKey(
+        Document, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    last_error = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ["next_on"]
+
+    def __str__(self):
+        return f"{self.template.contact_name}: every {self.describe_every()}"
+
+    def describe_every(self) -> str:
+        unit = self.get_every_display().lower()
+        return unit if self.interval == 1 else f"{self.interval} {unit}s"
