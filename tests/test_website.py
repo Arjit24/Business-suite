@@ -26,7 +26,13 @@ def test_site_builds_with_links_and_assets(tmp_path):
         assert f"releases/download/v{__version__}/Orvel-Setup-{__version__}-windows.exe" in html
         assert f"Orvel-{__version__}-macos-arm64.dmg" in html
         assert "Source code" not in html  # no link into a private repository
-    for name in ("img/icons.svg", "img/dashboard.jpg", "fonts/sora-latin-wght-normal.woff2"):
+    for name in (
+        "img/icons.svg",
+        "img/mark-live.svg",
+        "img/icon.svg",
+        "img/dashboard.jpg",
+        "fonts/sora-latin-wght-normal.woff2",
+    ):
         assert (out / name).exists(), name
 
 
