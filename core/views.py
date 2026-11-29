@@ -18,7 +18,8 @@ from django.utils.safestring import mark_safe
 from django.views.decorators.http import require_http_methods, require_safe
 from django.views.static import serve
 
-from core import audit, backup, cloud_backup, daily, mailer, modules, setup, two_factor
+from core import accounts, audit, backup, cloud_backup, daily, mailer, modules, setup, two_factor
+from core.account_views import NEW_RECOVERY_KEY
 from core.forms import AuditFilterForm, BusinessProfileForm, SetupForm
 from core.models import AuditEntry, BusinessProfile, User
 from core.modules import ModuleError, enable, enabled_manifests, get_manifest, quick_actions_for
@@ -114,6 +115,9 @@ def security(request):
             return redirect("security")
         else:
             error = "That code isn't right."
+    elif action == "recovery_key" and has_role(user, Role.OWNER):
+        request.session[NEW_RECOVERY_KEY] = accounts.new_recovery_key(user)
+        return redirect("security")
     elif action in ("require", "allow") and has_role(user, Role.OWNER):
         if action == "require" and not two_factor.is_on(user):
             error = "Turn it on for yourself first, so you aren't locked out."
@@ -137,6 +141,9 @@ def security(request):
         "required": two_factor.required(),
         "asked": request.GET.get("required") == "1",
         "is_owner": has_role(user, Role.OWNER),
+        "recovery_key": request.session.pop(NEW_RECOVERY_KEY, None),
+        "has_recovery_key": accounts.has_recovery_key(user),
+        "email_ready": accounts.email_ready(),
     }
     if found and not found.is_on:
         issuer = BusinessProfile.get().name or "Business Suite"
@@ -190,10 +197,14 @@ def setup_wizard(request):
         setup.forget()
         if with_account:
             login(request, owner, backend="django.contrib.auth.backends.ModelBackend")
+            # Their way back in without email: shown once, on the Security page.
+            request.session[NEW_RECOVERY_KEY] = accounts.new_recovery_key(owner)
             messages.success(
-                request, f"Welcome, {owner}. {form.cleaned_data['business_name']} is ready."
+                request,
+                f"Welcome, {owner}. {form.cleaned_data['business_name']} is ready. "
+                "First, save your recovery key.",
             )
-            return redirect("home")
+            return redirect("security")
         messages.success(request, "Setup is complete. Sign in to continue.")
         return redirect("login")
     return render(

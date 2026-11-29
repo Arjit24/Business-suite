@@ -66,6 +66,11 @@ AUTH_USER_MODEL = "core.User"
 PUBLIC_URL_NAMES = [
     "login",
     "two_factor",  # the code step of signing in (core.two_factor)
+    # Forgotten passwords (core.accounts): emailed link, its page, and the
+    # Owner's recovery key. None of them says whether an account exists.
+    "password_forgot",
+    "password_reset_confirm",
+    "password_recover",
     "setup",  # first run only; answers 404 once setup is complete (core.setup)
     "healthz",
     "admin:login",  # Django marks it public; it shows the same sign-in form
@@ -116,6 +121,7 @@ MIDDLEWARE = [
     "core.setup.SetupRequiredMiddleware",  # new install: everything goes to /setup/
     "django.contrib.auth.middleware.LoginRequiredMiddleware",
     "core.two_factor.RequireTwoFactorMiddleware",  # when Owners require two-step sign-in
+    "core.accounts.RequirePasswordChangeMiddleware",  # after a temporary password
     "core.modules.ModuleGuardMiddleware",  # 404 for modules that are switched off
     "core.audit.AuditContextMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",

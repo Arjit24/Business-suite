@@ -2,9 +2,34 @@
 {% load suite_ui %}
 {% block title %}Security{% endblock %}
 {% block content %}
-<div class="page-head"><hgroup><h1>Security</h1><p>Two-step sign-in asks for a code from your phone after your password, so a stolen password isn't enough.</p></hgroup></div>
+<div class="page-head"><hgroup><h1>Security and password</h1><p>Your password, your way back in if you forget it, and two-step sign-in.</p></hgroup></div>
 {% if asked and not found.is_on %}<p class="flash flash-warning">{% icon "lock" %}<span>The Owner requires two-step sign-in. Set it up to carry on.</span></p>{% endif %}
 {% if error %}<p role="alert" class="flash flash-error">{% icon "circle-alert" %}<span>{{ error }}</span></p>{% endif %}
+
+{% if recovery_key %}
+<article style="border-color:#BFE6D2">
+  <header><h3>{% icon "lock" %} Your recovery key</h3></header>
+  <p><strong>Save this now</strong>: print it or keep it in a password manager, away from this computer. If you forget your password, it lets you choose a new one from the sign-in page ("Forgot your password?"), even without email. It won't be shown again.</p>
+  <p class="recovery-key mono">{{ recovery_key }}</p>
+  <p><button type="button" class="secondary" onclick="window.print()">{% icon "printer" %}Print</button></p>
+</article>
+{% endif %}
+
+<article>
+  <header><h3>{% icon "lock" %} Password</h3></header>
+  <p>Change the password you sign in with.{% if email_ready and user.email %} If you forget it, "Forgot your password?" on the sign-in page emails a link to {{ user.email }}.{% elif not is_owner %} If you forget it, your Owner can give you a temporary one.{% endif %}</p>
+  <p><a role="button" class="secondary" href="{% url 'password_change' %}">{% icon "pencil" %}Change your password</a></p>
+</article>
+
+{% if is_owner %}
+<article>
+  <header><h3>{% icon "shield-check" %} Recovery key</h3>{% if has_recovery_key %}{% badge "Saved" "green" %}{% else %}{% badge "None yet" "amber" %}{% endif %}</header>
+  <p>Your way back in as an Owner if you forget your password and email isn't set up. Making a new key stops the old one working.</p>
+  <form method="post" class="inline"{% if has_recovery_key %} onsubmit="return confirm('Make a new recovery key? The old one stops working.')"{% endif %}>{% csrf_token %}<input type="hidden" name="action" value="recovery_key">
+    <button type="submit" class="{% if has_recovery_key %}secondary{% endif %}">{% icon "refresh-cw" %}{% if has_recovery_key %}Make a new recovery key{% else %}Make your recovery key{% endif %}</button>
+  </form>
+</article>
+{% endif %}
 
 {% if backup_codes %}
 <article style="border-color:#BFE6D2">

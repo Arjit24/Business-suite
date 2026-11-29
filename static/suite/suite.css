@@ -719,3 +719,13 @@ article > header h3 > .icon:first-child { color: var(--tone); }
 /* The red outline button also works on links that look like buttons */
 [role="button"].danger-outline { background: var(--surface); color: var(--red); border-color: #F2C4BF; }
 [role="button"].danger-outline:hover { background: var(--red-bg); color: var(--red); border-color: var(--red); }
+
+/* ---------- accounts: sign-in links, recovery keys ---------- */
+
+.auth-links { margin: 1.25rem 0 0; font-size: 0.9rem; text-align: center; }
+.recovery-key { display: inline-block; padding: 0.6rem 0.9rem; border: 1px dashed var(--rule-strong); border-radius: var(--radius-s); background: var(--surface-2); font-size: 1.125rem; letter-spacing: 0.06em; user-select: all; }
+.help-list { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--rule); }
+.help-list h3 { font-size: 0.9375rem; }
+.help-list ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.75rem; }
+.help-list li { display: flex; gap: 0.6rem; align-items: flex-start; font-size: 0.9rem; color: var(--ink-2); }
+.help-list li .icon { flex: 0 0 auto; color: var(--accent); margin-top: 0.15rem; }

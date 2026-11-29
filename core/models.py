@@ -54,6 +54,10 @@ class User(Audited, AbstractUser, BaseModel):
 
     REQUIRED_FIELDS = []
 
+    # Set when an Owner gives someone a temporary password: they choose their
+    # own at the next sign-in (core.accounts.RequirePasswordChangeMiddleware).
+    must_change_password = models.BooleanField(default=False)
+
     # Sign-ins have their own audit entries, so last_login updates aren't logged.
     audit_exclude = frozenset({"last_login"})
     audit_redact = frozenset({"password"})
@@ -254,6 +258,19 @@ class TwoFactor(Audited, BaseModel):
     @property
     def is_on(self) -> bool:
         return self.confirmed_at is not None
+
+
+class RecoveryKey(Audited, BaseModel):
+    """An Owner's way back in without email: a long one-time key shown once,
+    of which only the hash is stored. Using it makes a new one."""
+
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="recovery_key")
+    key_hash = models.CharField(max_length=255)
+
+    audit_redact = frozenset({"key_hash"})
+
+    def __str__(self):
+        return f"Recovery key for {self.user}"
 
 
 class BackupCode(Audited, BaseModel):

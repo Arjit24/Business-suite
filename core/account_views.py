@@ -1,0 +1,199 @@
+"""Pages for people and passwords: the Users page (Owners), changing your own
+password, and the ways back in when it's forgotten (see core.accounts)."""
+
+from django.contrib import messages
+from django.contrib.auth import update_session_auth_hash
+from django.contrib.auth import views as auth_views
+from django.contrib.auth.decorators import login_not_required
+from django.contrib.auth.forms import PasswordChangeForm
+from django.core.exceptions import ValidationError
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse_lazy
+from django.utils.decorators import method_decorator
+from django.views.decorators.http import require_http_methods, require_safe
+
+from core import accounts, mailer, two_factor
+from core.forms import ForgotPasswordForm, RecoverForm, UserForm
+from core.models import User
+from core.roles import Role, get_role, role_required
+
+ROLES = {"owner": Role.OWNER, "manager": Role.MANAGER, "staff": Role.STAFF}
+NEW_RECOVERY_KEY = "suite_new_recovery_key"  # session: show a fresh key once
+
+
+# --- the Users page ---------------------------------------------------------------------
+
+
+@role_required(Role.OWNER)
+@require_safe
+def users(request):
+    people = User.objects.order_by("-is_active", "username")
+    rows = [
+        {
+            "user": u,
+            "role": get_role(u) if u.is_active else None,
+            "two_factor": two_factor.is_on(u),
+        }
+        for u in people
+    ]
+    return render(request, "core/users.html", {"rows": rows, "email_ready": accounts.email_ready()})
+
+
+def _shown_once(request, user, password, *, new):
+    return render(
+        request, "core/user_password.html", {"person": user, "password": password, "new": new}
+    )
+
+
+@role_required(Role.OWNER)
+@require_http_methods(["GET", "POST"])
+def user_add(request):
+    form = UserForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        data = form.cleaned_data
+        try:
+            user, password = accounts.add_user(
+                username=data["username"],
+                role=ROLES[data["role"]],
+                first_name=data["first_name"],
+                last_name=data["last_name"],
+                email=data["email"],
+                by=request.user,
+            )
+        except accounts.AccountError as error:
+            form.add_error("username", str(error))
+        else:
+            return _shown_once(request, user, password, new=True)
+    return render(request, "core/user_form.html", {"form": form, "person": None})
+
+
+@role_required(Role.OWNER)
+@require_http_methods(["GET", "POST"])
+def user_edit(request, pk):
+    person = get_object_or_404(User, pk=pk)
+    action = request.POST.get("action", "save") if request.method == "POST" else ""
+    if action == "reset":
+        return _shown_once(
+            request, person, accounts.reset_to_temporary(person, by=request.user), new=False
+        )
+    if action == "email":
+        try:
+            accounts.email_reset_link(request, person, by=request.user)
+        except (accounts.AccountError, mailer.MailError) as error:
+            messages.error(request, str(error))
+        else:
+            messages.success(request, f"Sent a reset link to {person.email}.")
+        return redirect("user_edit", pk=person.pk)
+    if action == "two_factor_off":
+        two_factor.turn_off(person)
+        messages.success(request, f"Two-step sign-in is off for {person.get_username()}.")
+        return redirect("user_edit", pk=person.pk)
+    role = get_role(person)
+    initial = {
+        "username": person.username,
+        "first_name": person.first_name,
+        "last_name": person.last_name,
+        "email": person.email,
+        "role": role.name.lower() if role else "staff",
+        "is_active": person.is_active,
+    }
+    form = UserForm(request.POST if action == "save" else None, initial=initial, editing=True)
+    if action == "save" and form.is_valid():
+        data = form.cleaned_data
+        try:
+            accounts.update_user(
+                person,
+                role=ROLES[data["role"]],
+                is_active=data["is_active"],
+                first_name=data["first_name"],
+                last_name=data["last_name"],
+                email=data["email"],
+                by=request.user,
+            )
+        except accounts.AccountError as error:
+            form.add_error(None, str(error))
+        else:
+            messages.success(request, f"Saved {person.get_username()}.")
+            return redirect("users")
+    return render(
+        request,
+        "core/user_form.html",
+        {
+            "form": form,
+            "person": person,
+            "email_ready": accounts.email_ready(),
+            "two_factor": two_factor.is_on(person),
+            "is_me": person.pk == request.user.pk,
+        },
+    )
+
+
+# --- your own password ------------------------------------------------------------------
+
+
+@require_http_methods(["GET", "POST"])
+def password_change(request):
+    form = PasswordChangeForm(request.user, request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        accounts.set_password(request.user, form.cleaned_data["new_password1"], by=request.user)
+        update_session_auth_hash(request, request.user)  # stay signed in here
+        messages.success(request, "Your password is changed.")
+        return redirect("security")
+    return render(
+        request,
+        "core/password_change.html",
+        {"form": form, "temporary": request.user.must_change_password},
+    )
+
+
+# --- forgotten passwords ------------------------------------------------------------------
+
+
+@login_not_required
+@require_http_methods(["GET", "POST"])
+def password_forgot(request):
+    form = ForgotPasswordForm(request.POST or None)
+    sent = False
+    if request.method == "POST" and form.is_valid():
+        accounts.forgot_password(request, form.cleaned_data["identifier"])
+        sent = True  # the same answer whether or not the account exists
+    return render(
+        request,
+        "registration/password_forgot.html",
+        {"form": form, "sent": sent, "email_ready": accounts.email_ready()},
+    )
+
+
+@method_decorator(login_not_required, name="dispatch")
+class PasswordResetConfirmView(auth_views.PasswordResetConfirmView):
+    """The page an emailed link opens: choose a new password."""
+
+    template_name = "registration/password_reset_confirm.html"
+    success_url = reverse_lazy("login")
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        user = form.user
+        user.must_change_password = False
+        user.save(update_fields=["must_change_password"])
+        accounts._log(user, "reset with an emailed link", by=user)
+        messages.success(self.request, "Your password is changed. Sign in with the new one.")
+        return response
+
+
+@login_not_required
+@require_http_methods(["GET", "POST"])
+def password_recover(request):
+    form = RecoverForm(request.POST or None)
+    new_key = None
+    if request.method == "POST" and form.is_valid():
+        data = form.cleaned_data
+        try:
+            new_key = accounts.recover(
+                request, data["username"], data["key"], data["new_password1"]
+            )
+        except accounts.AccountError as error:
+            form.add_error(None, str(error))
+        except ValidationError as error:
+            form.add_error("new_password1", error)
+    return render(request, "registration/password_recover.html", {"form": form, "new_key": new_key})

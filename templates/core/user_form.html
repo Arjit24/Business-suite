@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}{% if person %}{{ person.get_username }}{% else %}Add a user{% endif %}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="{% url 'users' %}">Users</a></li><li>{% if person %}{{ person.get_username }}{% else %}Add a user{% endif %}</li></ul></nav>
+<div class="two-col">
+  <article>
+    <h1>{% if person %}{{ person.get_full_name|default:person.get_username }}{% else %}Add a user{% endif %}</h1>
+    {% if not person %}<p class="muted">They get a temporary password, shown on the next page, and choose their own when they first sign in.</p>{% endif %}
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="action" value="save">
+      {{ form.non_field_errors }}
+      {{ form.as_div }}
+      <div class="actions">
+        <button type="submit">{% if person %}Save{% else %}Add and make a password{% endif %}</button>
+        <a role="button" class="secondary" href="{% url 'users' %}">Cancel</a>
+      </div>
+    </form>
+  </article>
+  {% if person %}
+  <article>
+    <header><h3>{% icon "lock" %} Password and sign-in</h3></header>
+    {% if person.last_login %}<p class="muted">Last signed in {{ person.last_login|date:"j M Y, H:i" }}.</p>{% endif %}
+    <form method="post" onsubmit="return confirm('Make a temporary password for {{ person.get_username|escapejs }}? Their current password stops working.')">
+      {% csrf_token %}<input type="hidden" name="action" value="reset">
+      <button type="submit" class="secondary">{% icon "refresh-cw" %}Make a temporary password</button>
+    </form>
+    <p class="muted">Shown once, for you to pass on. They choose their own at the next sign-in.</p>
+    {% if email_ready and person.email %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="email">
+      <button type="submit" class="secondary">{% icon "mail" %}Email them a reset link</button>
+    </form>
+    {% endif %}
+    {% if two_factor %}
+    <hr>
+    <p>Two-step sign-in is on. If they lost their phone <em>and</em> their backup codes, turn it off so they can sign in with just the password.</p>
+    <form method="post" onsubmit="return confirm('Turn off two-step sign-in for {{ person.get_username|escapejs }}?')">{% csrf_token %}<input type="hidden" name="action" value="two_factor_off">
+      <button type="submit" class="danger-outline">{% icon "shield-check" %}Turn off two-step sign-in</button>
+    </form>
+    {% endif %}
+  </article>
+  {% endif %}
+</div>
+{% endblock %}
