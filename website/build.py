@@ -85,6 +85,8 @@ def build(*, downloads_url: str = "", source: str = "", version: str = "", out: 
     shutil.copy(ROOT / "static/vendor/lucide/sprite.svg", out / "img/icons.svg")
     for size in (32, 180):
         shutil.copy(ROOT / f"static/suite/icon-{size}.png", out / f"img/icon-{size}.png")
+    for mark in ("icon.svg", "mark.svg", "mark-live.svg"):
+        shutil.copy(ROOT / "static/suite" / mark, out / "img" / mark)
     for font in FONTS:
         shutil.copy(ROOT / "static/vendor/fonts" / font, out / "fonts" / font)
     for licence in ("LICENSE-Sora.txt", "LICENSE-IBMPlexSans.txt"):

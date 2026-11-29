@@ -294,6 +294,79 @@ def show_message(title, body, width=640, height=420) -> None:
     webview.start()
 
 
+def boot(args, data_dir) -> tuple[str, object]:
+    """Migrate, start the server and wait for it: returns (url, focus listener)."""
+    prepare_database()
+    port = args.port or free_port()
+    check_port(port)
+    token = single_instance.new_token()
+    focus = start_server(port, token)
+    url = f"http://127.0.0.1:{port}/"
+    wait_until_ready(url + "healthz")
+    single_instance.write_info(data_dir, port, token)
+    atexit.register(single_instance.remove_info, data_dir)
+    keep_daily_backups()
+    return url, focus
+
+
+def failure_body(details) -> str:
+    return (
+        "<p>Your data hasn't been changed. Close this window and try again. If it keeps "
+        "happening, send the details below when you ask for help.</p>"
+        f"<pre style='white-space:pre-wrap'>{html.escape(details)}</pre>"
+    )
+
+
+def mark_svg() -> str:
+    """The animated mark (static/suite/mark-live.svg), or "" if it isn't there."""
+    bundle = Path(getattr(sys, "_MEIPASS", ROOT))
+    for folder in (bundle, ROOT):
+        path = folder / "static" / "suite" / "mark-live.svg"
+        if path.exists():
+            return path.read_text(encoding="utf-8")
+    return ""
+
+
+def splash_page() -> str:
+    """Shown while the database is checked and the server starts."""
+    return (
+        "<!doctype html><html><head><meta charset='utf-8'><style>"
+        "html,body{height:100%;margin:0}"
+        "body{display:grid;place-items:center;background:#12141C;color:#A4A9BC;"
+        "font:15px system-ui,-apple-system,'Segoe UI',sans-serif}"
+        ".box{display:grid;justify-items:center;gap:18px}"
+        ".box svg{width:96px;height:96px}"
+        "</style></head><body><div class='box'>"
+        f"{mark_svg()}<div>Starting {html.escape(APP_NAME)}…</div>"
+        "</div></body></html>"
+    )
+
+
+def run_in_window(args, data_dir) -> int:
+    """Open the window at once with the start-up screen, start the app behind it,
+    then show the app (or what went wrong) in the same window."""
+    import webview
+
+    webview.settings["ALLOW_DOWNLOADS"] = True  # backups, CSV and PDF downloads
+    window = webview.create_window(
+        APP_NAME, html=splash_page(), width=1280, height=820, min_size=(900, 600)
+    )
+
+    def work():
+        try:
+            url, focus = boot(args, data_dir)
+        except Exception:
+            details = traceback.format_exc()
+            log.error("Could not start:\n%s", details)
+            window.load_html(page(f"{APP_NAME} could not start", failure_body(details)))
+            return
+        focus.handler = lambda: bring_to_front(window)
+        window.load_url(url)
+
+    webview.start(work)
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=f"Start {APP_NAME}.")
     parser.add_argument("--browser", action="store_true", help="open in the default browser")
@@ -326,35 +399,21 @@ def main(argv=None) -> int:
         )
         return 1
 
+    if not headless and native_window_available():
+        return run_in_window(args, data_dir)
     try:
-        prepare_database()
-        port = args.port or free_port()
-        check_port(port)
-        token = single_instance.new_token()
-        focus = start_server(port, token)
-        url = f"http://127.0.0.1:{port}/"
-        wait_until_ready(url + "healthz")
-        single_instance.write_info(data_dir, port, token)
-        atexit.register(single_instance.remove_info, data_dir)
-        keep_daily_backups()
+        url, focus = boot(args, data_dir)
     except Exception:
         details = traceback.format_exc()
         log.error("Could not start:\n%s", details)
         if headless:
             print(details, file=sys.stderr)
             return 1
-        show_message(
-            f"{APP_NAME} could not start",
-            "<p>Your data hasn't been changed. Close this window and try again. If it keeps "
-            "happening, send the details below when you ask for help.</p>"
-            f"<pre style='white-space:pre-wrap'>{html.escape(details)}</pre>",
-            width=760,
-            height=560,
-        )
+        show_message(f"{APP_NAME} could not start", failure_body(details), width=760, height=560)
         return 1
 
-    if not headless and not native_window_available():
-        args.browser = True
+    if not headless:
+        args.browser = True  # no native window on this system
 
     if args.browser or args.no_window:
         print(f"{APP_NAME} {__version__} is running at {url}  (Ctrl-C to quit)", flush=True)
