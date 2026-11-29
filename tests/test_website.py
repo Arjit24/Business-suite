@@ -23,11 +23,8 @@ def test_site_builds_with_links_and_assets(tmp_path):
     out = build(tmp_path)
     for name, html in pages(out).items():
         assert "{{" not in html, name
-        assert (
-            f"releases/download/v{__version__}/Business-Suite-Setup-{__version__}-windows.exe"
-            in html
-        )
-        assert f"Business-Suite-{__version__}-macos-arm64.dmg" in html
+        assert f"releases/download/v{__version__}/Orvel-Setup-{__version__}-windows.exe" in html
+        assert f"Orvel-{__version__}-macos-arm64.dmg" in html
         assert "Source code" not in html  # no link into a private repository
     for name in ("img/icons.svg", "img/dashboard.jpg", "fonts/sora-latin-wght-normal.woff2"):
         assert (out / name).exists(), name
@@ -39,7 +36,7 @@ def test_downloads_from_our_own_host_and_source_link(tmp_path):
     )
     for html in pages(out).values():
         assert (
-            f'href="https://downloads.example.com/v{__version__}/Business-Suite-{__version__}-macos-intel.dmg"'
+            f'href="https://downloads.example.com/v{__version__}/Orvel-{__version__}-macos-intel.dmg"'
             in html
         )
         assert "github.com/a/b/releases" in html and "releases/download" not in html

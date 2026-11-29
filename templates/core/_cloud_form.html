@@ -15,7 +15,7 @@
       <div><label for="c-endpoint">Endpoint</label><input id="c-endpoint" name="endpoint" value="{{ cloud.endpoint|default:'' }}" placeholder="s3.eu-central-003.backblazeb2.com"></div>
       <div><label for="c-region">Region</label><input id="c-region" name="region" value="{{ cloud.region|default:'' }}" placeholder="eu-central-003"></div>
       <div><label for="c-bucket">Bucket</label><input id="c-bucket" name="bucket" value="{{ cloud.bucket|default:'' }}"></div>
-      <div><label for="c-prefix">Folder in the bucket</label><input id="c-prefix" name="prefix" value="{{ cloud.prefix|default:'' }}" placeholder="business-suite"></div>
+      <div><label for="c-prefix">Folder in the bucket</label><input id="c-prefix" name="prefix" value="{{ cloud.prefix|default:'' }}" placeholder="orvel"></div>
       <div><label for="c-access">Access key</label><input id="c-access" name="access_key" value="{{ cloud.access_key|default:'' }}" autocomplete="off"></div>
       <div><label for="c-secret">Secret key</label><input id="c-secret" type="password" name="secret_key" autocomplete="off" placeholder="{% if cloud.secret_key %}Leave empty to keep the saved one{% endif %}"></div>
     </div>

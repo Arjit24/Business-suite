@@ -7,8 +7,8 @@
 ; %LOCALAPPDATA%\BusinessSuite) and is never touched by installing, updating
 ; or uninstalling.
 
-#define AppName "Business Suite"
-#define AppFile "Business-Suite"
+#define AppName "Orvel"
+#define AppFile "Orvel"
 #ifndef AppVersion
   #define AppVersion "0.2.0"
 #endif
@@ -18,7 +18,7 @@
 AppId={{CCD93AA6-41C3-41A7-B26F-B4A9BE1100DF}
 AppName={#AppName}
 AppVersion={#AppVersion}
-AppPublisher=Business Suite contributors
+AppPublisher=Orvel contributors
 DefaultDirName={autopf}\{#AppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
@@ -46,6 +46,10 @@ Source: "..\dist\{#AppName}\*"; DestDir: "{app}"; Flags: recursesubdirs createal
 [InstallDelete]
 ; Remove files of an older version that the new one no longer has.
 Type: filesandordirs; Name: "{app}\_internal"
+; Before 0.3.0 the app was called Business Suite: remove its program and shortcuts.
+Type: files; Name: "{app}\Business Suite.exe"
+Type: files; Name: "{autoprograms}\Business Suite.lnk"
+Type: files; Name: "{autodesktop}\Business Suite.lnk"
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppName}.exe"

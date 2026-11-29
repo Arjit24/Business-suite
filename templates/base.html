@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#12141C">
-  <title>{% block title %}{{ business_name }}{% endblock %} · Business Suite</title>
+  <title>{% block title %}{{ business_name }}{% endblock %} · Orvel</title>
   <link rel="icon" href="{% static 'suite/icon-32.png' %}" sizes="32x32">
   <link rel="apple-touch-icon" href="{% static 'suite/icon-180.png' %}">
   <link rel="preload" href="{% static 'vendor/fonts/ibm-plex-sans-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
@@ -55,7 +55,7 @@
         <a class="nav-item tone-{{ group.tone }}" href="{{ group.url }}"{% if group.active %} aria-current="page"{% endif %}>{% icon group.icon %}<span>{{ group.label }}</span></a>
       {% endif %}{% endfor %}
     </nav>
-    <div class="sidebar-foot">Business Suite {{ suite_version }}</div>
+    <div class="sidebar-foot">Orvel {{ suite_version }}</div>
   </aside>
 
   <div class="main{% if page_tone %} tone-{{ page_tone }}{% endif %}">

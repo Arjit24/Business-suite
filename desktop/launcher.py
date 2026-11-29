@@ -1,4 +1,4 @@
-"""Start Business Suite as a desktop app.
+"""Start Orvel as a desktop app.
 
     python desktop/launcher.py              open the app in its own window
     python desktop/launcher.py --browser    open it in the default browser instead

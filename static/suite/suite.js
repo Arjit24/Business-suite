@@ -1,4 +1,4 @@
-// Business Suite: the few behaviours the layout needs. Pages work without it.
+// Orvel: the few behaviours the layout needs. Pages work without it.
 (() => {
   const shell = document.querySelector("[data-shell]");
   const toggle = document.querySelector("[data-menu-toggle]");

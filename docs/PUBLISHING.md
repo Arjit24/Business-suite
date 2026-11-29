@@ -17,16 +17,16 @@ You need a Cloudflare account with your domain on it (its DNS managed by
 Cloudflare). Below, `example.com` stands for your domain; pick the names you like.
 
 1. **Storage for the installers.** In the Cloudflare dashboard: *R2 Object
-   Storage → Create bucket*, named e.g. `business-suite-downloads`.
+   Storage → Create bucket*, named e.g. `orvel-downloads`.
    Then the bucket's *Settings → Custom Domains → Connect Domain*:
    `downloads.example.com`. Files are then public at
-   `https://downloads.example.com/v0.2.0/Business-Suite-Setup-0.2.0-windows.exe`.
+   `https://downloads.example.com/v0.2.0/Orvel-Setup-0.2.0-windows.exe`.
    (R2 has no charge for downloads, and the first 10 GB stored are free.)
 2. **A key to upload with.** *R2 → Manage API tokens → Create API token*:
    permission *Object Read & Write*, limited to that bucket. Keep the
    *Access Key ID* and *Secret Access Key* it shows.
 3. **The website.** *Workers & Pages → Create → Pages → Upload assets*,
-   project name e.g. `business-suite` (upload any file once to create it).
+   project name e.g. `orvel` (upload any file once to create it).
    Then the project's *Custom domains → Set up a custom domain*: e.g.
    `suite.example.com`.
 4. **A token to deploy the website.** *My Profile → API Tokens → Create
@@ -44,9 +44,9 @@ In the repository: *Settings → Secrets and variables → Actions*.
 | Secret | `R2_SECRET_ACCESS_KEY` | from step 2 |
 | Secret | `CLOUDFLARE_API_TOKEN` | from step 4 |
 | Variable | `CLOUDFLARE_ACCOUNT_ID` | from step 5 |
-| Variable | `R2_BUCKET` | e.g. `business-suite-downloads` |
+| Variable | `R2_BUCKET` | e.g. `orvel-downloads` |
 | Variable | `DOWNLOAD_URL` | e.g. `https://downloads.example.com` |
-| Variable | `PAGES_PROJECT` | e.g. `business-suite` |
+| Variable | `PAGES_PROJECT` | e.g. `orvel` |
 | Variable | `SOURCE_URL` | leave unset while the repository is private |
 
 Until `CLOUDFLARE_ACCOUNT_ID` exists, the Publish workflow skips itself.

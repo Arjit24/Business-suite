@@ -74,7 +74,7 @@ class Employee(Audited, AddressFields, BaseModel):
         blank=True,
         related_name="employee",
         verbose_name="sign-in account",
-        help_text="If they sign in to Business Suite: they can then see their own record.",
+        help_text="If they sign in to Orvel: they can then see their own record.",
     )
 
     # Private: Managers and the person themselves.

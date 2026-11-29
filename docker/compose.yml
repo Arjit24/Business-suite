@@ -1,4 +1,4 @@
-# Business Suite with Postgres. From the project root:
+# Orvel with Postgres. From the project root:
 #
 #   docker compose -f docker/compose.yml up -d --build
 #

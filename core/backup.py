@@ -121,11 +121,16 @@ def _dump(path: str) -> None:
     )
 
 
+# What backups say in "app". Business Suite is the name before 0.3.0; its
+# backups still restore.
+APP_NAMES = ("Orvel", "Business Suite")
+
+
 def write_backup(fileobj, *, business_name="") -> dict:
     """Write a backup .zip to an open binary file. Returns the manifest."""
     manifest = {
         "format": FORMAT_VERSION,
-        "app": "Business Suite",
+        "app": "Orvel",
         "version": _app_version(),
         "created": datetime.now().astimezone().isoformat(timespec="seconds"),
         "database": connection.vendor,
@@ -191,7 +196,7 @@ def snapshot_before_update(prefix="before-update-") -> Path | None:
             source.close()
         manifest = {
             "format": FORMAT_VERSION,
-            "app": "Business Suite",
+            "app": "Orvel",
             "version": _app_version(),
             "created": datetime.now().astimezone().isoformat(timespec="seconds"),
             "database": "sqlite",
@@ -257,16 +262,16 @@ def _open(fileobj) -> tuple[zipfile.ZipFile, dict]:
         raise BackupError("That file isn't a backup: it isn't a zip file.") from None
     names = set(archive.namelist())
     if MANIFEST not in names or not names & {DATA, SQLITE}:
-        raise BackupError("That file isn't a Business Suite backup.")
+        raise BackupError("That file isn't a Orvel backup.")
     if sum(member.file_size for member in archive.infolist()) > MAX_UNPACKED_BYTES:
         raise BackupError("That backup is too large to restore here.")
     try:
         manifest = json.loads(archive.read(MANIFEST))
         version = int(manifest["format"])
     except (ValueError, TypeError, KeyError):
-        raise BackupError("That file isn't a Business Suite backup.") from None
-    if manifest.get("app") != "Business Suite":
-        raise BackupError("That file isn't a Business Suite backup.")
+        raise BackupError("That file isn't a Orvel backup.") from None
+    if manifest.get("app") not in APP_NAMES:
+        raise BackupError("That file isn't a Orvel backup.")
     if version > FORMAT_VERSION:
         raise BackupError(
             "This backup was made by a newer version. Update the app, then try again."
@@ -294,7 +299,7 @@ def _check_sqlite_file(path: str) -> list:
             raise BackupError("The database in this backup is damaged.")
         tables = {row[0] for row in source.execute("SELECT name FROM sqlite_master")}
         if not {"django_migrations", "core_businessprofile"} <= tables:
-            raise BackupError("That file isn't a Business Suite backup.")
+            raise BackupError("That file isn't a Orvel backup.")
         return [list(row) for row in source.execute("SELECT app, name FROM django_migrations")]
     except sqlite3.DatabaseError:
         raise BackupError("The database in this backup is damaged.") from None
@@ -455,7 +460,7 @@ def write_export(fileobj) -> int:
             count += 1
         archive.writestr(
             "README.txt",
-            "Business Suite export. One CSV file per kind of record (UTF-8, opens in Excel).\n"
+            "Orvel export. One CSV file per kind of record (UTF-8, opens in Excel).\n"
             "Ids link records: a column ending in _id holds the id of a record in another file.\n"
             "Passwords are not included. To move to another install, use a backup instead.\n",
         )

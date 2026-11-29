@@ -95,7 +95,7 @@ def read_salt(source) -> bytes:
     header = source.read(len(MAGIC) + 16)
     source.seek(0)
     if not header.startswith(MAGIC) or len(header) < len(MAGIC) + 16:
-        raise CloudBackupError("This isn't an encrypted Business Suite backup.")
+        raise CloudBackupError("This isn't an encrypted Orvel backup.")
     return header[len(MAGIC) :]
 
 
@@ -105,7 +105,7 @@ def decrypt(source, target, key: bytes) -> None:
 
     header = source.read(len(MAGIC) + 24)
     if not header.startswith(MAGIC) or len(header) != len(MAGIC) + 24:
-        raise CloudBackupError("This isn't an encrypted Business Suite backup.")
+        raise CloudBackupError("This isn't an encrypted Orvel backup.")
     prefix = header[-8:]
     aead = _aead(key)
     index = 0
@@ -415,7 +415,7 @@ def send(*, user=None, automatic=False) -> str:
     key = base64.b64decode(config["key"])
     salt = base64.b64decode(config["salt"])
     # The time, then a random part: two sends in the same second never collide.
-    name = f"business-suite-{timezone.localtime():%Y%m%d-%H%M%S}-{secrets.token_hex(3)}{SUFFIX}"
+    name = f"orvel-{timezone.localtime():%Y%m%d-%H%M%S}-{secrets.token_hex(3)}{SUFFIX}"
     work = Path(tempfile.mkdtemp(prefix="suite-cloud-"))
     try:
         plain, sealed = work / "backup.zip", work / name

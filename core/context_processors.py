@@ -43,7 +43,7 @@ def suite(request):
 
     def business_name():
         found = profile()
-        return found.name if found and found.name else "Business Suite"
+        return found.name if found and found.name else "Orvel"
 
     def business_currency():
         found = profile()

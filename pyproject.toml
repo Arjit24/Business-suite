@@ -1,5 +1,5 @@
 [project]
-name = "business-suite"
+name = "orvel"
 version = "0.2.0"
 description = "Open-source tools to run a small business, in one installable app."
 requires-python = ">=3.12"

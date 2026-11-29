@@ -1,4 +1,4 @@
-# Running Business Suite on a server
+# Running Orvel on a server
 
 For a NAS, a VPS, a Raspberry Pi or any computer that runs Docker.
 
@@ -15,9 +15,9 @@ Before real use, change `POSTGRES_PASSWORD` and the password in `DATABASE_URL` (
 ## On its own, with SQLite
 
 ```bash
-docker build -f docker/Dockerfile -t business-suite .
+docker build -f docker/Dockerfile -t orvel .
 docker run -d -p 8000:8000 -v suite-data:/data \
-  -e SUITE_ALLOWED_HOSTS=localhost -e SUITE_SECURE_COOKIES=0 business-suite
+  -e SUITE_ALLOWED_HOSTS=localhost -e SUITE_SECURE_COOKIES=0 orvel
 ```
 
 ## HTTPS

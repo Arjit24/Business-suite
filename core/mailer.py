@@ -126,8 +126,8 @@ def send(*, to, subject, body, attachments=(), about=None, user=None, config=Non
 def send_test(to: str, *, user=None, config=None) -> None:
     send(
         to=clean_addresses(to),
-        subject="Test email from Business Suite",
-        body="This is a test. If you can read it, Business Suite can send email.\n",
+        subject="Test email from Orvel",
+        body="This is a test. If you can read it, Orvel can send email.\n",
         user=user,
         config=config,
     )
