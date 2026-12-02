@@ -25,6 +25,7 @@ SUITE_HOOKS_RAISE = True  # a failing plugin hook fails the test instead of bein
 
 # Uploads go to a throwaway folder.
 MEDIA_ROOT = Path(tempfile.mkdtemp(prefix="suite-test-media-"))
+SUITE_FILE_CACHE_DIR = Path(tempfile.mkdtemp(prefix="suite-test-file-cache-"))
 
 # Static files are served from the source folders (whitenoise finders); no collectstatic.
 STATIC_ROOT = None

@@ -5,7 +5,8 @@ A backup is a .zip holding:
   manifest.json      format, app version, when, which database, applied migrations
   data.json          every record, as Django JSON (works on SQLite and Postgres)
   database.sqlite3   an exact copy of the database, when it is SQLite
-  media/…            uploaded files (product pictures)
+  media/…            uploaded files (product pictures, receipts, staff documents),
+                     wherever core.storage keeps them (media folder or database)
 
 Restoring a backup that has `database.sqlite3` onto SQLite swaps the database
 in place, then runs migrations, so a backup from an older version is brought
@@ -38,7 +39,7 @@ from django.db.migrations.loader import MigrationLoader
 from django.db.migrations.recorder import MigrationRecorder
 from django.db.models.fields.files import FieldFile
 
-from core import audit
+from core import audit, storage
 from core.exports import csv_text
 from core.models import AuditEntry
 
@@ -59,6 +60,7 @@ DUMP_EXCLUDE = [
     "sessions",
     "admin.logentry",
     "axes",
+    "filestore",  # the files themselves go in media/, so either storage can restore them
 ]
 
 
@@ -147,11 +149,9 @@ def write_backup(fileobj, *, business_name="") -> dict:
                 db_copy = os.path.join(work, SQLITE)
                 _copy_sqlite(db_copy)
                 archive.write(db_copy, SQLITE)
-            media_root = Path(settings.MEDIA_ROOT)
-            if media_root.is_dir():
-                for path in sorted(media_root.rglob("*")):
-                    if path.is_file():
-                        archive.write(path, MEDIA + path.relative_to(media_root).as_posix())
+            for name in storage.all_files():
+                with storage.open_file(name) as source, archive.open(MEDIA + name, "w") as dest:
+                    shutil.copyfileobj(source, dest)
     return manifest
 
 
@@ -376,19 +376,16 @@ def _empty_backed_up_tables() -> None:
 
 
 def _replace_media(archive) -> None:
-    root = Path(settings.MEDIA_ROOT).resolve()
-    root.mkdir(parents=True, exist_ok=True)
-    for child in root.iterdir():
-        shutil.rmtree(child) if child.is_dir() else child.unlink()
-    for member in archive.infolist():
-        if member.is_dir() or not member.filename.startswith(MEDIA):
-            continue
-        target = (root / member.filename[len(MEDIA) :]).resolve()
-        if root not in target.parents:
-            continue  # never write outside the media folder, whatever the zip says
-        target.parent.mkdir(parents=True, exist_ok=True)
-        with archive.open(member) as source, open(target, "wb") as dest:
-            shutil.copyfileobj(source, dest)
+    """Put the backup's files in place of the current ones (core.storage)."""
+
+    def members():
+        for member in archive.infolist():
+            if member.is_dir() or not member.filename.startswith(MEDIA):
+                continue
+            with archive.open(member) as source:
+                yield member.filename[len(MEDIA) :], source
+
+    storage.replace_all(members())
 
 
 def restore(fileobj, *, user=None) -> Path:
