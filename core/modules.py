@@ -237,18 +237,23 @@ def sync_permissions(**kwargs) -> None:
     """Create the Django permissions each manifest declares (idempotent).
 
     Modules may have no models, so permissions hang off a per-module content
-    type (app_label=<module app>, model="module").
+    type (app_label=<module app>, model="module"). `using` is the database
+    that was migrated (another one when team mode moves data in).
     """
     from django.contrib.auth.models import Group, Permission
     from django.contrib.contenttypes.models import ContentType
+    from django.db import DEFAULT_DB_ALIAS
 
-    groups = {g.name: g for g in Group.objects.filter(name__in=[r.group_name for r in Role])}
+    using = kwargs.get("using") or DEFAULT_DB_ALIAS
+    groups = {
+        g.name: g for g in Group.objects.using(using).filter(name__in=[r.group_name for r in Role])
+    }
     for item in _registry().values():
-        content_type, _ = ContentType.objects.get_or_create(
+        content_type, _ = ContentType.objects.db_manager(using).get_or_create(
             app_label=item.app_config.label, model=PERMISSION_CONTENT_MODEL
         )
         for codename, name, default_role in item.manifest.permissions:
-            perm, created = Permission.objects.get_or_create(
+            perm, created = Permission.objects.db_manager(using).get_or_create(
                 content_type=content_type, codename=codename, defaults={"name": name}
             )
             if created:
@@ -257,13 +262,13 @@ def sync_permissions(**kwargs) -> None:
                         groups[role.group_name].permissions.add(perm)
             elif perm.name != name:
                 perm.name = name
-                perm.save(update_fields=["name"])
+                perm.save(using=using, update_fields=["name"])
 
 
 def on_post_migrate(sender, **kwargs):
     # post_migrate fires once per app; run once, when core's turn comes.
     if sender.name == "core":
-        sync_permissions()
+        sync_permissions(using=kwargs.get("using"))
 
 
 # --- manifest problems (system check) ---------------------------------------

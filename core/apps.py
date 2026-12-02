@@ -11,3 +11,9 @@ class CoreConfig(AppConfig):
         from core.modules import on_post_migrate
 
         post_migrate.connect(on_post_migrate, dispatch_uid="core.modules.sync_permissions")
+
+        from django.contrib.auth.signals import user_logged_out
+
+        from core.team_login import on_logout
+
+        user_logged_out.connect(on_logout, dispatch_uid="core.team_login.on_logout")

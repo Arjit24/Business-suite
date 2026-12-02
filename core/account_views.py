@@ -8,12 +8,13 @@ from django.contrib.auth.decorators import login_not_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.core.exceptions import ValidationError
 from django.db.models import Exists, OuterRef
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils.decorators import method_decorator
 from django.views.decorators.http import require_http_methods, require_safe
 
-from core import accounts, mailer, two_factor
+from core import accounts, mailer, team, team_roles, two_factor
 from core.forms import ForgotPasswordForm, RecoverForm, UserForm
 from core.models import TwoFactor, User
 from core.roles import Role, get_role, role_required, with_roles
@@ -65,7 +66,7 @@ def user_add(request):
                 by=request.user,
             )
         except accounts.AccountError as error:
-            form.add_error("username", str(error))
+            form.add_error(None if str(error) == accounts.NEEDS_ADMIN else "username", str(error))
         else:
             return _shown_once(request, user, password, new=True)
     return render(request, "core/user_form.html", {"form": form, "person": None})
@@ -77,9 +78,12 @@ def user_edit(request, pk):
     person = get_object_or_404(User, pk=pk)
     action = request.POST.get("action", "save") if request.method == "POST" else ""
     if action == "reset":
-        return _shown_once(
-            request, person, accounts.reset_to_temporary(person, by=request.user), new=False
-        )
+        try:
+            password = accounts.reset_to_temporary(person, by=request.user)
+        except accounts.AccountError as error:
+            messages.error(request, str(error))
+            return redirect("user_edit", pk=person.pk)
+        return _shown_once(request, person, password, new=False)
     if action == "email":
         try:
             accounts.email_reset_link(request, person, by=request.user)
@@ -139,10 +143,14 @@ def user_edit(request, pk):
 def password_change(request):
     form = PasswordChangeForm(request.user, request.POST or None)
     if request.method == "POST" and form.is_valid():
-        accounts.set_password(request.user, form.cleaned_data["new_password1"], by=request.user)
-        update_session_auth_hash(request, request.user)  # stay signed in here
-        messages.success(request, "Your password is changed.")
-        return redirect("security")
+        try:
+            accounts.set_password(request.user, form.cleaned_data["new_password1"], by=request.user)
+        except (accounts.AccountError, team_roles.RoleError) as error:
+            form.add_error(None, str(error))
+        else:
+            update_session_auth_hash(request, request.user)  # stay signed in here
+            messages.success(request, "Your password is changed.")
+            return redirect("security")
     return render(
         request,
         "core/password_change.html",
@@ -174,6 +182,11 @@ class PasswordResetConfirmView(auth_views.PasswordResetConfirmView):
 
     template_name = "registration/password_reset_confirm.html"
     success_url = reverse_lazy("login")
+
+    def dispatch(self, *args, **kwargs):
+        if team.is_on():  # no way into the database from here (core.accounts)
+            raise Http404
+        return super().dispatch(*args, **kwargs)
 
     def form_valid(self, form):
         response = super().form_valid(form)

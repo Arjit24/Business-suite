@@ -10,9 +10,13 @@ What it does, in order:
   1. on the very first start, asks where to keep the data (desktop/location.py)
   2. makes sure only one copy runs per data folder (desktop/single_instance.py)
   3. brings the database up to date, saving a backup first whenever an update
-     has changes to apply, and putting the database back if they fail
+     has changes to apply, and putting the database back if they fail; a
+     database already updated by a newer version is refused, and when several
+     computers share one (team mode) only one of them updates it
+     (core.schema_guard)
   4. serves the app on 127.0.0.1 only, on a free port, with waitress
-  5. saves a backup once a day while it runs (core.backup.auto_backup), and
+  5. saves a backup once a day while it runs (core.backup.auto_backup; once
+     per business in team mode), runs the daily jobs (core.daily), and
      sends an encrypted copy off the computer if that's set up (core.cloud_backup)
   6. shows the app in a native window; closing the window quits the app
 
@@ -45,6 +49,7 @@ from suite import APP_NAME, __version__  # noqa: E402
 
 log = logging.getLogger("desktop")
 BACKUP_CHECK_SECONDS = 60 * 60
+UPDATE_NEEDED = f"Update {APP_NAME} to keep working"
 
 
 def page(title, body) -> str:
@@ -127,28 +132,41 @@ def configure(data_dir: Path) -> None:
         sys.stderr = sys.stderr or stream
 
 
-def prepare_database() -> None:
-    """Apply pending migrations, with a backup first; undo them if they fail."""
+def prepare_database(on_wait=None) -> None:
+    """Bring the database up to date for this version (core.schema_guard).
+
+    A database from a newer version is refused (schema_guard.DatabaseTooNew).
+    Pending migrations run once, even when other computers share the database
+    (team mode), with a backup first; `on_wait(message)` is called while
+    another install is doing it."""
     import django
 
     django.setup()
+    from core import schema_guard, team
+
+    if team.is_on():
+        # Nobody is signed in yet, and only the gate login is here: the
+        # version check and any update happen at sign-in (core.team_auth).
+        return
+    if schema_guard.prepare(apply_migrations, on_wait=on_wait):
+        log.info("Database updated")
+
+
+def apply_migrations() -> None:
+    """Save a copy, migrate; on SQLite put the file back if migrating fails."""
     from django.conf import settings
     from django.core.management import call_command
     from django.db import connection, connections
-    from django.db.migrations.executor import MigrationExecutor
 
     from core import backup
 
-    executor = MigrationExecutor(connection)
-    if not executor.migration_plan(executor.loader.graph.leaf_nodes()):
-        return
     snapshot = backup.snapshot_before_update()
     if snapshot:
         log.info("Saved %s before updating the database", snapshot.name)
     try:
         call_command("migrate", interactive=False, verbosity=0)
     except Exception:
-        if snapshot:
+        if snapshot and connection.vendor == "sqlite":
             log.exception("Update failed; putting the database back from %s", snapshot.name)
             import zipfile
 
@@ -162,6 +180,8 @@ def prepare_database() -> None:
                 open(db_path, "wb") as dest,
             ):
                 shutil.copyfileobj(source, dest)
+        elif snapshot:
+            log.exception("Update failed; a copy from before it is in %s", snapshot.name)
         raise
 
 
@@ -216,17 +236,22 @@ def keep_daily_backups() -> None:
     def loop():
         while True:
             try:
-                made = backup.auto_backup()
-                if made:
-                    log.info("Saved automatic backup %s", made.name)
-                from core import cloud_backup
+                from core import cloud_backup, daily
+                from core.roles import Role
+                from core.team_auth import background
 
-                sent = cloud_backup.auto_send()
-                if sent:
-                    log.info("Sent encrypted backup %s", sent)
-                from core import daily
-
-                daily.run()  # recurring invoices, reminders: once a day
+                # In team mode: only while an Owner (backups) or a Manager
+                # (daily jobs) is signed in here, as them (core.team_auth).
+                with background(Role.OWNER) as can:
+                    made = backup.auto_backup() if can else None
+                    if made:
+                        log.info("Saved automatic backup %s", made.name)
+                    sent = cloud_backup.auto_send() if can else None
+                    if sent:
+                        log.info("Sent encrypted backup %s", sent)
+                with background(Role.MANAGER) as can:
+                    if can:
+                        daily.run()  # recurring invoices, reminders: once a day
             except Exception:
                 log.exception("Automatic backup failed")
             finally:
@@ -294,9 +319,9 @@ def show_message(title, body, width=640, height=420) -> None:
     webview.start()
 
 
-def boot(args, data_dir) -> tuple[str, object]:
+def boot(args, data_dir, on_wait=None) -> tuple[str, object]:
     """Migrate, start the server and wait for it: returns (url, focus listener)."""
-    prepare_database()
+    prepare_database(on_wait)
     port = args.port or free_port()
     check_port(port)
     token = single_instance.new_token()
@@ -327,8 +352,19 @@ def mark_svg() -> str:
     return ""
 
 
-def splash_page() -> str:
+def too_new_body() -> str:
+    return (
+        f"<p>Someone on your team has installed a newer version of {html.escape(APP_NAME)} "
+        "and it has updated your shared database. This version can't use it safely, so it "
+        "hasn't opened it.</p>"
+        f"<p>Install the latest {html.escape(APP_NAME)} on this computer, then open it again. "
+        "Nothing has been changed.</p>"
+    )
+
+
+def splash_page(message="") -> str:
     """Shown while the database is checked and the server starts."""
+    message = message or f"Starting {APP_NAME}…"
     return (
         "<!doctype html><html><head><meta charset='utf-8'><style>"
         "html,body{height:100%;margin:0}"
@@ -337,7 +373,7 @@ def splash_page() -> str:
         ".box{display:grid;justify-items:center;gap:18px}"
         ".box svg{width:96px;height:96px}"
         "</style></head><body><div class='box'>"
-        f"{mark_svg()}<div>Starting {html.escape(APP_NAME)}…</div>"
+        f"{mark_svg()}<div>{html.escape(message)}</div>"
         "</div></body></html>"
     )
 
@@ -352,9 +388,22 @@ def run_in_window(args, data_dir) -> int:
         APP_NAME, html=splash_page(), width=1280, height=820, min_size=(900, 600)
     )
 
+    shown = []
+
+    def waiting(message):
+        if not shown:  # once: reloading would restart the animation
+            shown.append(message)
+            window.load_html(splash_page(f"{message}…"))
+
     def work():
+        from core.schema_guard import DatabaseTooNew
+
         try:
-            url, focus = boot(args, data_dir)
+            url, focus = boot(args, data_dir, on_wait=waiting)
+        except DatabaseTooNew as error:
+            log.error("%s Unknown migrations: %s", error, error.unknown)
+            window.load_html(page(UPDATE_NEEDED, too_new_body()))
+            return
         except Exception:
             details = traceback.format_exc()
             log.error("Could not start:\n%s", details)
@@ -401,8 +450,24 @@ def main(argv=None) -> int:
 
     if not headless and native_window_available():
         return run_in_window(args, data_dir)
+    from core.schema_guard import DatabaseTooNew
+
+    shown = []
+
+    def waiting(message):
+        if not shown:
+            shown.append(message)
+            print(f"{message}; waiting for it to finish…", flush=True)
+
     try:
-        url, focus = boot(args, data_dir)
+        url, focus = boot(args, data_dir, on_wait=waiting)
+    except DatabaseTooNew as error:
+        log.error("%s Unknown migrations: %s", error, error.unknown)
+        if headless:
+            print(str(error), file=sys.stderr)
+            return 1
+        show_message(UPDATE_NEEDED, too_new_body(), height=360)
+        return 1
     except Exception:
         details = traceback.format_exc()
         log.error("Could not start:\n%s", details)

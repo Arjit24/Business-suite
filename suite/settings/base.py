@@ -97,6 +97,9 @@ AUTHENTICATION_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",
 ]
 
+# In the database, except in team mode (core.team.other_settings: files on this computer).
+SESSION_ENGINE = "django.contrib.sessions.backends.db"
+
 # Sign out after this long without activity. Each request restarts the clock.
 SESSION_COOKIE_AGE = int(os.environ.get("SUITE_SESSION_IDLE_MINUTES") or 120) * 60
 SESSION_SAVE_EVERY_REQUEST = True
@@ -115,6 +118,7 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",  # static files, before sign-in checks
     "django.contrib.sessions.middleware.SessionMiddleware",
+    "core.team_login.TeamLoginMiddleware",  # team mode: the person's own database login
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -164,6 +168,9 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+    # Team mode: a password also opens the person's database login, where
+    # two-step sign-in doesn't help, so it must be long (core.passwords).
+    {"NAME": "core.passwords.TeamModeLengthValidator"},
 ]
 
 LANGUAGE_CODE = "en"
@@ -188,6 +195,10 @@ SUITE_BACKUP_KEEP = 7  # automatic backups kept
 SUITE_CLOUD_BACKUP_CONFIG = BASE_DIR / "cloud-backup.json"  # set in desktop/server settings
 SUITE_EMAIL_CONFIG = BASE_DIR / "email.json"  # set in desktop/server settings
 SUITE_DAILY_STATE = BASE_DIR / "daily.json"  # set in desktop/server settings
+# Team mode (core.team): desktop settings set the folder for team.json and,
+# when it's there, the team database. None: not available / not in use.
+SUITE_TEAM_DIR = None
+SUITE_TEAM = None
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

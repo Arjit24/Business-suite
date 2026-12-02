@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}Make a free database on Neon{% endblock %}
+{% block content %}
+<div class="page-head"><hgroup><h1>Make a free database on Neon</h1><p>Neon runs PostgreSQL databases. Its free plan is enough for a small business, and the database belongs to your business, not to Orvel.</p></hgroup><a role="button" class="secondary" href="{% url 'team_setup' %}">{% icon "arrow-left" %}Back to team mode</a></div>
+
+<div class="two-col">
+  <article>
+    <header><h3>{% icon "list" %} Steps</h3></header>
+    <ol>
+      <li><strong>Sign up</strong> at <span class="mono">neon.tech</span> with your business email. No card is needed for the free plan.</li>
+      <li><strong>Create a project.</strong> Give it your business's name. For the <strong>region</strong>, pick the one nearest to where you work: every page waits for the database, so near is fast. Keep the newest PostgreSQL version it offers.</li>
+      <li>On the project's dashboard, press <strong>Connect</strong>. Turn <strong>connection pooling off</strong>, so the string's server name has no <span class="mono">-pooler</span> in it.</li>
+      <li><strong>Copy the connection string</strong> (with the password shown). It starts with <span class="mono">postgresql://</span>.</li>
+      <li>Back in Orvel, open <a href="{% url 'team_setup' %}">Team mode</a>, paste it and press <strong>Test the connection</strong>. Then move your data in.</li>
+    </ol>
+  </article>
+  <div>
+    <article>
+      <header><h3>{% icon "info" %} Good to know</h3></header>
+      <ul>
+        <li>The connection string holds the password of the database's owner. Keep it like a bank password: anyone with it can read and change all your data.</li>
+        <li>If the test says a trip takes more than {{ slow_ms }} ms, make a new project in a nearer region.</li>
+        <li>On the free plan the database sleeps when nobody uses it; the first page after a quiet spell takes a moment longer.</li>
+        <li>Check Neon's pricing page for the free plan's current limits. When you outgrow them, you pay Neon, and nothing changes in Orvel.</li>
+        <li>Orvel's own backups keep working in team mode. Keep taking them.</li>
+      </ul>
+    </article>
+  </div>
+</div>
+{% endblock %}
