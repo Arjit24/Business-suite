@@ -1,8 +1,10 @@
 {% extends "base.html" %}
+{% load dbaudit %}
 {% block title %}Audit log{% endblock %}
 {% block content %}
 <h1>Audit log</h1>
 <p class="muted">Everything that was created, changed or deleted, and every sign-in. Entries can't be edited or removed.</p>
+{% database_changes_link %}
 <form method="get" class="filters">
   {% for field in form %}
     <label>{{ field.label }}{{ field }}</label>

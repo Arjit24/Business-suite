@@ -5,6 +5,7 @@ from django.urls import path
 from core import account_views
 from core import views as core_views
 from core.modules import module_urlpatterns
+from dbaudit import views as dbaudit_views
 from suite import views
 
 urlpatterns = [
@@ -29,6 +30,7 @@ urlpatterns = [
     path("settings/business/", core_views.business_profile, name="business_profile"),
     path("settings/modules/", core_views.module_settings, name="module_settings"),
     path("settings/audit/", core_views.audit_log, name="audit_log"),
+    path("settings/audit/database/", dbaudit_views.changes, name="db_changes"),
     path("settings/backup/", core_views.backup_page, name="backup"),
     path("settings/backup/files/<str:name>", core_views.backup_file, name="backup_file"),
     path("media/<path:path>", core_views.media, name="media"),

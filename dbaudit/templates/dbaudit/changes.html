@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}Database changes{% endblock %}
+{% block content %}
+<div class="page-head">
+  <hgroup>
+    <h1>Database changes</h1>
+    <p>Every change to the shared database, written by the database itself with the login that made it. Nobody can edit or remove these.</p>
+  </hgroup>
+  <div class="actions"><a href="{% url 'audit_log' %}">{% icon "scroll-text" %}Audit log</a></div>
+</div>
+{% if not enabled %}
+<div class="empty">
+  {% icon "database" %}
+  <strong>Kept in team mode only</strong>
+  On this computer Orvel keeps its data in a local file, so the app's own audit log is the record of changes.
+</div>
+{% else %}
+<p class="muted">A change marked <strong>not in the audit log</strong> has no matching entry in the app's audit log: it may have been made directly in the database. Restoring a backup and a few routine updates (such as the last-emailed time) show this way too.</p>
+<form method="get" class="filters">
+  <label>Table
+    <select name="table">
+      <option value="">All tables</option>
+      {% for name in tables %}<option value="{{ name }}"{% if name == table %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Database login
+    <select name="login">
+      <option value="">Everyone</option>
+      {% for name in logins %}<option value="{{ name }}"{% if name == login %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label><input type="checkbox" name="unlogged" value="1"{% if only_unlogged %} checked{% endif %}> Only changes not in the audit log</label>
+  <div class="actions">
+    <button type="submit">Filter</button>
+    {% if query %}<a href="{% url 'db_changes' %}">Clear</a>{% endif %}
+  </div>
+</form>
+{% if only_unlogged %}<p class="muted">Looking at the latest {{ scan_limit }} changes.</p>{% endif %}
+{% if page.object_list %}
+<div class="table-wrap">
+<table class="striped">
+  <thead><tr><th>When</th><th>Database login</th><th>What happened</th><th>Record</th><th>Columns</th><th>Audit log</th></tr></thead>
+  <tbody>
+  {% for c in page.object_list %}
+    <tr>
+      <td><time datetime="{{ c.created_at|date:'c' }}">{{ c.created_at|date:"Y-m-d H:i:s" }}</time></td>
+      <td>{{ c.db_user }}</td>
+      <td>{{ c.get_action_display }}</td>
+      <td>{{ c.what }}<br><small class="muted">{{ c.table_name }} {{ c.row_id }}</small></td>
+      <td>{% if c.changed_columns %}<small>{{ c.changed_columns|join:", " }}</small>{% endif %}</td>
+      <td>
+        {% if c.app_log == "matched" %}<span class="badge badge-green">Logged</span>
+        {% elif c.app_log == "missing" %}<span class="badge badge-red">Not in the audit log</span>
+        {% elif c.app_log == "quiet" %}<span class="badge badge-grey">Not logged by the app</span>
+        {% else %}<span class="badge badge-grey">Not covered</span>{% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if page.has_other_pages %}
+<nav aria-label="Pages" class="actions">
+  {% if page.has_previous %}<a href="?{{ query }}{% if query %}&{% endif %}page={{ page.previous_page_number }}">Newer</a>{% endif %}
+  <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a href="?{{ query }}{% if query %}&{% endif %}page={{ page.next_page_number }}">Older</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+<p>No changes match.</p>
+{% endif %}
+{% endif %}
+{% endblock %}
