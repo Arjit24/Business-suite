@@ -49,8 +49,10 @@ def team_on(tmp_path, transactional_db):
         SUITE_TEAM=config, SUITE_TEAM_DIR=tmp_path, **team.other_settings(tmp_path)
     ):
         AxesProxyHandler.get_implementation(force=True)
+        _forget_session_folder()
         yield admin
     AxesProxyHandler.get_implementation(force=True)
+    _forget_session_folder()
     team_login.forget_all()
     connections.close_all()
     with team._connect(admin) as conn:
@@ -79,3 +81,14 @@ def team_owner(team_on):
     team_roles.put_login(team_on, username="asha", user_pk=user.pk, password=PASSWORD)
     team_admin.wrap(team_on, PASSWORD, username="asha")
     return user
+
+
+def _forget_session_folder():
+    """Django's file sessions remember the first folder they used; each test
+    has its own."""
+    import contextlib
+
+    from django.contrib.sessions.backends.file import SessionStore
+
+    with contextlib.suppress(AttributeError):
+        del SessionStore._storage_path

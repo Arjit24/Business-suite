@@ -133,11 +133,39 @@ def update_user(user, *, role, is_active, first_name, last_name, email, by=None)
         if is_active:
             team_roles.switch_on(admin, user.pk)
         else:
-            team_roles.switch_off(admin, user.pk)
-            team_login.forget_user(user.pk)
+            _end_database_login(admin, user)
     if team.is_on() and role != Role.OWNER:
         team_admin.remove(user.get_username())  # can't unlock the admin login any more
     return user
+
+
+def _end_database_login(admin, user) -> int:
+    """Team mode: no more sign-ins as this person, their open connections
+    ended, and signed out on this computer. Returns how many connections
+    were ended (other computers' sessions end at their next page)."""
+    ended = team_roles.switch_off(admin, user.pk)
+    team_login.forget_user(user.pk)
+    return ended
+
+
+@transaction.atomic
+def switch_off(user, *, by=None) -> int:
+    """Switch someone off in one click: they can't sign in any more, and in
+    team mode their database login is disabled at once and its open
+    connections ended. Returns how many connections were ended."""
+    if not user.is_active:
+        return 0
+    if by is not None and user.pk == by.pk:
+        raise AccountError("You can't switch off your own account.")
+    if is_last_owner(user):
+        raise AccountError("This is the only Owner. Make someone else an Owner first.")
+    admin = _admin() if team.is_on() else None
+    user.is_active = False
+    user.save()  # audited
+    if admin is None:
+        return 0
+    team_admin.remove(user.get_username())
+    return _end_database_login(admin, user)
 
 
 # --- passwords ------------------------------------------------------------------------

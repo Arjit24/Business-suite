@@ -29,6 +29,7 @@ from core import (
     setup,
     team,
     team_auth,
+    team_invites,
     team_login,
     two_factor,
 )
@@ -202,6 +203,14 @@ def setup_wizard(request):
     """First run: name the business and create the Owner. 404 once done."""
     if setup.is_complete():
         raise Http404
+    can_join = team.is_available() and not team.restart_needed()
+    if request.method == "POST" and request.POST.get("action") == "join" and can_join:
+        try:
+            business = team_invites.use(request.POST.get("invite", ""), settings.SUITE_TEAM_DIR)
+        except team.TeamError as error:
+            messages.error(request, str(error))
+            return redirect("setup")
+        return render(request, "core/team_joined.html", {"business": business})
     with_account = not setup.owner_exists()
     profile = BusinessProfile.objects.first()
     initial = {"timezone": "UTC"}
@@ -234,6 +243,7 @@ def setup_wizard(request):
             "form": form,
             "with_account": with_account,
             "data_dir": getattr(settings, "DATA_DIR", None),
+            "can_join": can_join,
         },
     )
 

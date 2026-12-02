@@ -20,11 +20,11 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE
-    found record;
+    inv record;
     computer text := left(coalesce(p_computer, ''), 100);
 BEGIN
     business := '';
-    SELECT i.id, i.expires_at, i.used_at INTO found
+    SELECT i.id, i.expires_at, i.used_at INTO inv
     FROM {schema}.core_teaminvite AS i
     WHERE i.code_hash = p_hash
     FOR UPDATE;
@@ -33,15 +33,15 @@ BEGIN
         RETURN NEXT;
         RETURN;
     END IF;
-    IF found.used_at IS NOT NULL THEN
+    IF inv.used_at IS NOT NULL THEN
         status := 'used';
-    ELSIF found.expires_at <= now() THEN
+    ELSIF inv.expires_at <= now() THEN
         status := 'expired';
     ELSE
         status := 'ok';
         UPDATE {schema}.core_teaminvite
         SET used_at = now(), used_on = computer, updated_at = now()
-        WHERE id = found.id;
+        WHERE id = inv.id;
         SELECT coalesce(max(b.name), '') INTO business FROM {schema}.core_businessprofile AS b;
     END IF;
     -- Every try with a real code goes in the app's audit log: a refused one
@@ -51,7 +51,7 @@ BEGIN
          object_id, object_label, changes, ip_address)
     VALUES (
         gen_random_uuid(), now(), now(), NULL, '', 'update', 'core.teaminvite',
-        found.id::text,
+        inv.id::text,
         CASE status
             WHEN 'ok' THEN 'Team invite used to join a computer'
             ELSE 'Team invite refused (' || status || ')'
