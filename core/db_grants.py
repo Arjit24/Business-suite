@@ -320,7 +320,8 @@ def _apply(conn, dbname: str) -> None:
     declared = set()
     for g in declarations.grants:
         tables = [t for t in map(_table, g.models) if t in existing]
-        declared.update(tables)
+        if g.to != NOBODY:
+            declared.update(tables)
         to = grantees(dbname, g.to)
         if not tables or not to:
             continue
@@ -333,7 +334,7 @@ def _apply(conn, dbname: str) -> None:
             conn.execute(
                 f"GRANT {privileges} ON {q(schema)}.{q(table)} TO {', '.join(q(r) for r in to)}"
             )
-    # Owners back up everything, so they read every declared table.
+    # Owners back up everything, so they read every table someone may use.
     owner = q(role_group(dbname, Role.OWNER))
     for table in sorted(declared):
         conn.execute(f"GRANT SELECT ON {q(schema)}.{q(table)} TO {owner}")
