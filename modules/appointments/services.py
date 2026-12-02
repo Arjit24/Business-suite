@@ -10,7 +10,7 @@ from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.db import transaction
-from django.db.models import Q, QuerySet
+from django.db.models import Count, Q, QuerySet
 from django.utils import timezone
 
 from contacts import services as contacts
@@ -36,7 +36,8 @@ class AppointmentError(ValueError):
 
 def business_tz() -> ZoneInfo:
     try:
-        return ZoneInfo(BusinessProfile.get().timezone or "UTC")
+        profile = BusinessProfile.current()  # read once per request
+        return ZoneInfo((profile and profile.timezone) or "UTC")
     except (ZoneInfoNotFoundError, ValueError):
         return ZoneInfo("UTC")
 
@@ -382,20 +383,20 @@ def invoice_appointment(appointment: Appointment, *, user=None) -> dict:
 # --- summaries ----------------------------------------------------------------
 
 
-def summary(*, now=None) -> dict:
+def summary(*, now=None, with_next=False) -> dict:
     now = now or timezone.now()
     tz = business_tz()
     start, end = day_bounds(timezone.localtime(now, tz).date(), tz)
     active = Appointment.objects.filter(status__in=Appointment.ACTIVE)
     upcoming = active.filter(starts_at__gte=now).select_related("service")
-    return {
-        "today": active.filter(starts_at__gte=start, starts_at__lt=end).count(),
-        "next_week": active.filter(
-            starts_at__gte=now, starts_at__lt=now + timedelta(days=7)
-        ).count(),
-        "requested": active.filter(status=Status.REQUESTED, starts_at__gte=now).count(),
-        "next": upcoming.first(),
-    }
+    counts = active.aggregate(
+        today=Count("pk", filter=Q(starts_at__gte=start, starts_at__lt=end)),
+        next_week=Count("pk", filter=Q(starts_at__gte=now, starts_at__lt=now + timedelta(days=7))),
+        requested=Count("pk", filter=Q(status=Status.REQUESTED, starts_at__gte=now)),
+    )
+    if with_next:  # only the calendar shows it
+        counts["next"] = upcoming.first()
+    return counts
 
 
 def agenda(first: date, days: int = 7, *, staff=None) -> list[dict]:

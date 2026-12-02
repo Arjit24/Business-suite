@@ -10,7 +10,7 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Q, QuerySet, Sum
+from django.db.models import Count, Q, QuerySet, Sum
 from django.utils import timezone
 
 from core import modules
@@ -141,15 +141,20 @@ def summary(*, user=None) -> dict:
     """This month and last month, for the dashboard and the list."""
     this_month = month_start()
     last_month = add_months(this_month, -1)
-    now = total(expenses(user=user, start=this_month))
-    before = total(expenses(user=user, start=last_month, end=this_month))
-    unbilled = expenses(user=user).filter(billable=True, invoice_id__isnull=True)
+    unbilled = Q(billable=True, invoice_id__isnull=True)
+    found = expenses(user=user).aggregate(
+        now=Sum("amount", filter=Q(date__gte=this_month)),
+        before=Sum("amount", filter=Q(date__gte=last_month, date__lt=this_month)),
+        unbilled=Sum("amount", filter=unbilled),
+        unbilled_count=Count("pk", filter=unbilled),
+    )
+    now, before = found["now"] or ZERO, found["before"] or ZERO
     return {
         "this_month": now,
         "last_month": before,
         "change": None if not before else int((now - before) * 100 / before),
-        "unbilled": total(unbilled),
-        "unbilled_count": unbilled.count(),
+        "unbilled": found["unbilled"] or ZERO,
+        "unbilled_count": found["unbilled_count"],
     }
 
 

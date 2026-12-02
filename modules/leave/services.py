@@ -13,6 +13,7 @@ from django.db import transaction
 from django.db.models import Q, QuerySet, Sum
 from django.utils import timezone
 
+from core.request_cache import cached
 from modules.leave.models import (
     ZERO,
     Adjustment,
@@ -44,12 +45,14 @@ class LeaveError(ValueError):
 
 
 def leave_settings() -> LeaveSettings:
-    return LeaveSettings.get()
+    # Asked for by nearly every function here: read it once per request.
+    return cached("leave_settings", LeaveSettings.get)
 
 
 def leave_types(active_only: bool = False) -> QuerySet:
     """The kinds of leave, made with the usual ones the first time."""
-    if not LeaveType.objects.exists():
+    found = LeaveType.objects.all()
+    if not found:  # evaluated once: iterating `found` later costs no query
         for position, (name, allowance, paid, approval) in enumerate(DEFAULT_TYPES):
             LeaveType.objects.create(
                 name=name,
@@ -58,7 +61,7 @@ def leave_types(active_only: bool = False) -> QuerySet:
                 needs_approval=approval,
                 position=position,
             )
-    found = LeaveType.objects.all()
+        found = LeaveType.objects.all()
     return found.filter(is_active=True) if active_only else found
 
 
@@ -277,23 +280,59 @@ def balance(employee_id, leave_type: LeaveType, year_start: date, *, cfg=None) -
     kind of leave in one leave year."""
     cfg = cfg or leave_settings()
     start, end = year_of(year_start, cfg=cfg)
-    extra = (
-        Adjustment.objects.filter(
-            employee_id=employee_id, leave_type=leave_type, year_start=start
-        ).aggregate(total=Sum("days"))["total"]
-        or ZERO
+    tallies = _tallies(start, end, cfg, [leave_type], employee_id=employee_id)
+    return _balance(leave_type, tallies[(employee_id, leave_type.pk)])
+
+
+def balances(employee_id, year_start: date | None = None) -> list[dict]:
+    cfg = leave_settings()
+    start, end = year_of(year_start, cfg=cfg)
+    kinds = list(leave_types(active_only=True))
+    tallies = _tallies(start, end, cfg, kinds, employee_id=employee_id)
+    return [_balance(kind, tallies[(employee_id, kind.pk)]) for kind in kinds]
+
+
+def balance_table(year_start: date | None = None) -> dict:
+    """Every current employee's days left of each counted kind of leave."""
+    cfg = leave_settings()
+    start, end = year_of(year_start, cfg=cfg)
+    kinds = [t for t in leave_types(active_only=True) if t.is_counted]
+    tallies = _tallies(start, end, cfg, kinds)
+    rows = [
+        {
+            "employee": employee,
+            "cells": [_balance(kind, tallies[(employee.pk, kind.pk)]) for kind in kinds],
+        }
+        for employee in people.employees()
+    ]
+    return {"kinds": kinds, "rows": rows, "start": start, "label": year_label(start)}
+
+
+def _tallies(start: date, end: date, cfg, kinds, *, employee_id=None) -> dict:
+    """{(employee id, leave type id): [extra, taken, waiting]} for the leave
+    year start..end, in two queries however many people and kinds."""
+    tallies = defaultdict(lambda: [ZERO, ZERO, ZERO])
+    adjustments = Adjustment.objects.filter(year_start=start, leave_type__in=kinds)
+    found = LeaveRequest.objects.filter(
+        status__in=LeaveRequest.LIVE, ends_on__gte=start, starts_on__lte=end, leave_type__in=kinds
     )
-    taken = waiting = ZERO
-    for request in requests(
-        employee_id=employee_id, status=LeaveRequest.LIVE, start=start, end=end
-    ).filter(leave_type=leave_type):
+    if employee_id is not None:
+        adjustments = adjustments.filter(employee_id=employee_id)
+        found = found.filter(employee_id=employee_id)
+    totals = adjustments.values("employee_id", "leave_type_id").annotate(total=Sum("days"))
+    for row in totals.order_by():
+        tallies[(row["employee_id"], row["leave_type_id"])][0] += row["total"] or ZERO
+    for request in found:
         days = _days_within(request, start, end, cfg)
-        if request.status == Status.APPROVED:
-            taken += days
-        else:
-            waiting += days
+        tallies[(request.employee_id, request.leave_type_id)][
+            1 if request.status == Status.APPROVED else 2
+        ] += days
+    return tallies
+
+
+def _balance(leave_type: LeaveType, tally) -> dict:
+    extra, taken, waiting = tally
     allowance = leave_type.allowance
-    left = None if allowance is None else allowance + extra - taken - waiting
     return {
         "type": leave_type,
         "allowance": allowance,
@@ -301,29 +340,8 @@ def balance(employee_id, leave_type: LeaveType, year_start: date, *, cfg=None) -
         "total": None if allowance is None else allowance + extra,
         "taken": taken,
         "waiting": waiting,
-        "left": left,
+        "left": None if allowance is None else allowance + extra - taken - waiting,
     }
-
-
-def balances(employee_id, year_start: date | None = None) -> list[dict]:
-    cfg = leave_settings()
-    start, _ = year_of(year_start, cfg=cfg)
-    return [balance(employee_id, t, start, cfg=cfg) for t in leave_types(active_only=True)]
-
-
-def balance_table(year_start: date | None = None) -> dict:
-    """Every current employee's days left of each counted kind of leave."""
-    cfg = leave_settings()
-    start, _ = year_of(year_start, cfg=cfg)
-    kinds = [t for t in leave_types(active_only=True) if t.is_counted]
-    rows = [
-        {
-            "employee": employee,
-            "cells": [balance(employee.pk, kind, start, cfg=cfg) for kind in kinds],
-        }
-        for employee in people.employees()
-    ]
-    return {"kinds": kinds, "rows": rows, "start": start, "label": year_label(start)}
 
 
 def adjust(employee_id, leave_type, year_start: date, days: Decimal, reason: str, *, user=None):
@@ -378,10 +396,13 @@ def off_by_day(start: date, days: int = 14) -> list[dict]:
     return found
 
 
-def summary(user, *, day: date | None = None) -> dict:
+def summary(user, *, day: date | None = None, days=None) -> dict:
+    """Who's off today and how many requests wait for `user`. `days`: what
+    off_by_day() already gave from today, if the page has it."""
     day = day or timezone.localdate()
+    days = days or off_by_day(day, 1)
     return {
-        "off_today": len(off_by_day(day, 1)[0]["off"]),
+        "off_today": len(days[0]["off"]),
         "to_decide": to_decide(user).count(),
     }
 

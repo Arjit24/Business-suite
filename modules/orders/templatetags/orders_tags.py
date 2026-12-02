@@ -1,5 +1,6 @@
 from django import template
 
+from core.request_cache import cached
 from modules.orders import services
 
 register = template.Library()
@@ -21,7 +22,8 @@ def qty(value):
 
 @register.simple_tag
 def orders_dashboard():
-    return services.dashboard()
+    # The dashboard's stats and its widget both use these: work them out once.
+    return cached("orders_dashboard", services.dashboard)
 
 
 @register.simple_tag
