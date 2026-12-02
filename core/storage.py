@@ -329,8 +329,13 @@ def _local_names() -> list[str]:
 
 
 def local_files() -> list[str]:
-    """Names of the files in this computer's media folder."""
-    return _local_names()
+    """Files only in this computer's media folder: all of them on a
+    single-computer install; in team mode, those not yet in the database."""
+    names = _local_names()
+    if not in_database() or not names:
+        return names
+    stored = set(_stored_file().objects.filter(name__in=names).values_list("name", flat=True))
+    return [name for name in names if name not in stored]
 
 
 def all_files() -> list[str]:
@@ -379,16 +384,26 @@ def replace_all(files: Iterable[tuple[str, object]]) -> int:
     StoredFile = _stored_file()
     with transaction.atomic():
         StoredFile.objects.all()._raw_delete(StoredFile.objects.db)
-        for name, source in files:
-            clean = PurePosixPath(name)
-            if clean.is_absolute() or ".." in clean.parts or not clean.parts:
-                continue
-            try:
-                data = _read_all(source)
-            except FileTooLarge:
-                continue
-            StoredFile.objects.bulk_create([_new_row(str(clean), data)])
-            count += 1
+        return add_files(files)
+
+
+def add_files(files: Iterable[tuple[str, object]], *, using: str | None = None) -> int:
+    """Put (name, readable file) pairs into the database `using` as stored
+    files, as a restore or moving into team mode does (audited as a whole by
+    the caller, not file by file). Unsafe names and files over MAX_BYTES are
+    skipped. Returns how many were added."""
+    StoredFile = _stored_file()
+    count = 0
+    for name, source in files:
+        clean = PurePosixPath(name)
+        if clean.is_absolute() or ".." in clean.parts or not clean.parts:
+            continue
+        try:
+            data = _read_all(source)
+        except FileTooLarge:
+            continue
+        StoredFile.objects.using(using).bulk_create([_new_row(str(clean), data)])
+        count += 1
     return count
 
 
@@ -404,9 +419,9 @@ def _new_row(name: str, data: bytes):
 
 def move_local_files_to_database() -> dict:
     """Move the files in this computer's media folder into the database (team
-    mode). A file already there under the same name is left alone; files over
-    MAX_BYTES stay where they are. Local copies are removed once the database
-    has them; the move is audited as one entry.
+    mode). A file already there under the same name is left alone (and so is
+    its local copy); files over MAX_BYTES stay where they are. Local copies of
+    the files moved are removed; the move is audited as one entry.
     Returns {"moved": [...], "already": [...], "too_large": [...]}."""
     if not in_database():
         raise RuntimeError("Files are kept on this computer, not in the database.")
@@ -421,9 +436,8 @@ def move_local_files_to_database() -> dict:
             continue
         data = path.read_bytes()
         if name in stored:
+            # Kept: this computer's own data may still need it if team mode is switched off.
             result["already"].append(name)
-            if stored[name] == hashlib.sha256(data).hexdigest():
-                path.unlink()  # the same file is in the database
             continue
         StoredFile.objects.bulk_create([_new_row(name, data)])
         path.unlink()

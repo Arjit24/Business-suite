@@ -202,3 +202,21 @@ def test_media_serves_product_pictures_only(client):
     assert client.get(reverse("media", args=["products/missing.png"])).status_code == 404
     client.logout()
     assert client.get(reverse("media", args=["products/a.png"])).status_code == 302
+
+
+def test_local_copies_of_stored_files_are_not_waiting_to_move(settings):
+    """After moving into team mode this computer keeps its own copies, for
+    when team mode is switched off; they aren't offered for moving again."""
+    default_storage.save("products/a.png", ContentFile(b"abc"))
+    path = local(settings, "products/a.png", b"abc")
+    local(settings, "products/new.png", b"new")
+    assert storage.local_files() == ["products/new.png"]
+    storage.move_local_files_to_database()
+    assert path.exists() and storage.local_files() == []
+
+
+def test_add_files_to_another_database_alias():
+    count = storage.add_files(
+        [("expenses/r.pdf", io.BytesIO(b"%PDF")), ("../x", io.BytesIO(b"x"))], using="default"
+    )
+    assert count == 1 and read("expenses/r.pdf") == b"%PDF"

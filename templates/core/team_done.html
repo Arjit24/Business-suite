@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}Team mode{% endblock %}
+{% block content %}
+<div class="page-head"><hgroup><h1>Team mode</h1></hgroup></div>
+<article>
+  {% if done == "moved" %}
+    <p class="flash flash-success">{% icon "circle-check" %}<span>Your data is in {{ where }}. A backup of it is saved here as {{ saved }}.</span></p>
+    {% if temporary %}
+    <p>Give each person their temporary password. It is shown only now; they choose their own when they next sign in.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Username</th><th>Temporary password</th></tr></thead>
+      <tbody>{% for username, password in temporary %}<tr><td>{{ username }}</td><td class="mono">{{ password }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+    <p class="muted">Make a new recovery key on the Security page after you reopen Orvel: it then also unlocks the database's admin login on this computer.</p>
+  {% elif done == "joined" %}
+    <p class="flash flash-success">{% icon "circle-check" %}<span>This computer is set up to use {{ probe.business|default:"the business" }} in {{ where }}.</span></p>
+  {% else %}
+    <p class="flash flash-success">{% icon "circle-check" %}<span>This computer will use its own data again.</span></p>
+  {% endif %}
+  <p><strong>Close Orvel and open it again</strong> to finish.{% if done == "joined" %} Then sign in with your account in that business.{% endif %}</p>
+</article>
+{% endblock %}

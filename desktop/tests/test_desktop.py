@@ -123,3 +123,31 @@ def test_focus_endpoint_needs_the_token(tmp_path):
         server.shutdown()
     single_instance.remove_info(tmp_path)
     assert not Path(tmp_path, single_instance.INFO_NAME).exists()
+
+
+# --- getting the database ready ---------------------------------------------
+
+
+@pytest.mark.django_db
+def test_prepare_database_refuses_a_database_from_a_newer_version():
+    from django.db import connection
+    from django.db.migrations.recorder import MigrationRecorder
+
+    from core.schema_guard import DatabaseTooNew
+    from desktop import launcher
+
+    launcher.prepare_database()  # up to date: nothing to do
+    MigrationRecorder(connection).record_applied("core", "9999_from_the_future")
+    with pytest.raises(DatabaseTooNew):
+        launcher.prepare_database()
+
+
+def test_start_up_screen_messages():
+    from desktop import launcher
+
+    assert "Starting Orvel…" in launcher.splash_page()
+    assert "Your database is being updated…" in launcher.splash_page(
+        "Your database is being updated…"
+    )
+    assert "Install the latest Orvel" in launcher.too_new_body()
+    assert launcher.UPDATE_NEEDED == "Update Orvel to keep working"

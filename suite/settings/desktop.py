@@ -1,5 +1,10 @@
-"""Single-computer install: SQLite in the user-data folder, reachable from this computer only."""
+"""Desktop install: SQLite in the user-data folder, reachable from this computer only.
 
+In team mode (`team.json` in the data folder, made by the Owner's "Team mode"
+page) the database is the business's own Postgres instead; see core.team.
+"""
+
+from core import team
 from suite.paths import data_dir
 from suite.secret_key import load_or_create_secret_key
 
@@ -19,12 +24,21 @@ DEBUG = env_bool("SUITE_DEBUG", default=False)
 # The desktop app is only ever reached from this computer.
 ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": DATA_DIR / "db.sqlite3",
+SUITE_TEAM_DIR = DATA_DIR  # where team.json goes
+SUITE_TEAM = team.load_config(DATA_DIR)  # None: this computer's own database
+
+if SUITE_TEAM:
+    # Everyone connects as their own database login (core.team_login); the
+    # settings hold only the gate login. Sessions stay on this computer.
+    DATABASES = {"default": team.database_settings(SUITE_TEAM)}
+    globals().update(team.other_settings(DATA_DIR))
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": DATA_DIR / "db.sqlite3",
+        }
     }
-}
 
 # Static files are served from the source folders (whitenoise finders); no collectstatic.
 STATIC_ROOT = None
