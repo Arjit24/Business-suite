@@ -235,6 +235,8 @@ grants = [
         "core.User_groups",
         "core.User_user_permissions",
     ),
+    # Made on first use (one row only: `singleton`).
+    grant(EVERYONE, ["INSERT"], "core.BusinessProfile"),
     read(EVERYONE, "core.User", columns=USER_PUBLIC_COLUMNS),
     grant(EVERYONE, ["UPDATE"], "core.User", columns=USER_OWN_COLUMNS),
     # The app's audit log: everyone adds to it, Owners and Managers read it.
@@ -242,6 +244,7 @@ grants = [
     read(Role.MANAGER, "core.AuditEntry"),
     # Two-step sign-in: each person's own (row-level security below).
     write(EVERYONE, "core.TwoFactor", "core.BackupCode"),
+    read(EVERYONE, "core.RecoveryKey"),  # the Security page says whether you have one
     # Daily jobs run as a Manager, backups as an Owner.
     write(Role.MANAGER, "core.JobRun"),
     # Owners' settings pages.
