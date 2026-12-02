@@ -5,8 +5,7 @@ from django.http import FileResponse, Http404
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods, require_safe
 
-from core import audit, storage
-from core.models import AuditEntry
+from core import storage
 from core.roles import Role, role_required
 
 # Only product pictures are shown by address. Receipts and staff documents
@@ -44,12 +43,6 @@ def files_page(request):
         action = request.POST.get("action")
         if action == "move" and in_database:
             result = storage.move_local_files_to_database()
-            audit.record(
-                AuditEntry.Action.UPDATE,
-                object_type="filestore.storedfile",
-                object_label="Moved files from this computer into the database",
-                changes={"moved": len(result["moved"]), "too_large": result["too_large"]},
-            )
             moved = len(result["moved"])
             messages.success(request, f"Moved {moved} file{'s' if moved != 1 else ''}.")
             if result["too_large"]:

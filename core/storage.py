@@ -406,7 +406,8 @@ def move_local_files_to_database() -> dict:
     """Move the files in this computer's media folder into the database (team
     mode). A file already there under the same name is left alone; files over
     MAX_BYTES stay where they are. Local copies are removed once the database
-    has them. Returns {"moved": [...], "already": [...], "too_large": [...]}."""
+    has them; the move is audited as one entry.
+    Returns {"moved": [...], "already": [...], "too_large": [...]}."""
     if not in_database():
         raise RuntimeError("Files are kept on this computer, not in the database.")
     StoredFile = _stored_file()
@@ -427,6 +428,16 @@ def move_local_files_to_database() -> dict:
         StoredFile.objects.bulk_create([_new_row(name, data)])
         path.unlink()
         result["moved"].append(name)
+    if result["moved"]:
+        from core import audit
+        from core.models import AuditEntry
+
+        audit.record(
+            AuditEntry.Action.UPDATE,
+            object_type="filestore.storedfile",
+            object_label="Moved files from this computer into the database",
+            changes={"moved": len(result["moved"]), "too_large": result["too_large"]},
+        )
     return result
 
 
