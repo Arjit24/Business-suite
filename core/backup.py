@@ -6,6 +6,8 @@ A backup is a .zip holding:
   data.json          every record, as Django JSON (works on SQLite and Postgres)
   database.sqlite3   an exact copy of the database, when it is SQLite
   media/…            uploaded files (product pictures)
+  tables/…           before-update copies on Postgres only: each table as it
+                     stood, for putting data back by hand (not restorable here)
 
 Restoring a backup that has `database.sqlite3` onto SQLite swaps the database
 in place, then runs migrations, so a backup from an older version is brought
@@ -17,6 +19,7 @@ backup folder. Automatic backups (`auto-….zip`) are kept there too, the
 newest SUITE_BACKUP_KEEP of them.
 """
 
+import base64
 import io
 import json
 import os
@@ -48,6 +51,7 @@ MANIFEST = "manifest.json"
 DATA = "data.json"
 SQLITE = "database.sqlite3"
 MEDIA = "media/"
+TABLES = "tables/"  # before-update copies of a Postgres database
 AUTO_PREFIX = "auto-"
 BEFORE_RESTORE_PREFIX = "before-restore-"
 AUTO_INTERVAL = 24 * 60 * 60
@@ -177,7 +181,12 @@ def save_backup(prefix: str) -> Path:
 def snapshot_before_update(prefix="before-update-") -> Path | None:
     """Before migrations run: a backup made from the SQLite file alone. The code
     may already be newer than the tables, so records aren't read through
-    models. Returns None when there is no SQLite database yet."""
+    models. Returns None when there is no SQLite database yet.
+
+    On Postgres (team mode) every table is copied as it stands instead
+    (`_snapshot_tables`)."""
+    if connection.vendor == "postgresql":
+        return _snapshot_tables(prefix)
     db_path = _sqlite_path()
     if not is_sqlite() or not os.path.isfile(db_path) or os.path.getsize(db_path) == 0:
         return None
@@ -208,11 +217,63 @@ def snapshot_before_update(prefix="before-update-") -> Path | None:
         with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
             archive.writestr(MANIFEST, json.dumps(manifest, indent=2))
             archive.write(copy, SQLITE)
-            media_root = Path(settings.MEDIA_ROOT)
-            if media_root.is_dir():
-                for file in sorted(media_root.rglob("*")):
-                    if file.is_file():
-                        archive.write(file, MEDIA + file.relative_to(media_root).as_posix())
+            _add_media(archive)
+    return path
+
+
+def _add_media(archive) -> None:
+    media_root = Path(settings.MEDIA_ROOT)
+    if media_root.is_dir():
+        for file in sorted(media_root.rglob("*")):
+            if file.is_file():
+                archive.write(file, MEDIA + file.relative_to(media_root).as_posix())
+
+
+class _RawEncoder(DjangoJSONEncoder):
+    def default(self, o):
+        if isinstance(o, bytes | memoryview):
+            return {"base64": base64.b64encode(bytes(o)).decode("ascii")}
+        return super().default(o)
+
+
+def _snapshot_tables(prefix) -> Path | None:
+    """Before migrations on Postgres: every table, row by row, as JSON
+    (`tables/<name>.json`: {"columns": [...], "rows": [[...], ...]}), read in
+    one consistent snapshot without going through models. The app can't
+    restore this kind of copy; it's a last resort for putting data back by
+    hand. Returns None when the database has no tables yet."""
+    tables = sorted(connection.introspection.table_names())
+    if not tables:
+        return None
+    path = backup_dir() / f"{prefix}{_stamp()}.zip"
+    partial = path.with_suffix(".zip.part")
+    quote = connection.ops.quote_name
+    with zipfile.ZipFile(partial, "w", zipfile.ZIP_DEFLATED) as archive:
+        outermost = not connection.in_atomic_block
+        with transaction.atomic(), connection.cursor() as cursor:
+            if outermost:  # one snapshot of all tables, even while others write
+                cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            for table in tables:
+                cursor.execute(f"SELECT * FROM {quote(table)}")  # noqa: S608 (introspected name)
+                columns = [column.name for column in cursor.description]
+                archive.writestr(
+                    f"{TABLES}{table}.json",
+                    json.dumps({"columns": columns, "rows": cursor.fetchall()}, cls=_RawEncoder),
+                )
+            migrations = _applied_migrations()
+        manifest = {
+            "format": FORMAT_VERSION,
+            "app": "Orvel",
+            "version": _app_version(),
+            "created": datetime.now().astimezone().isoformat(timespec="seconds"),
+            "database": "postgresql",
+            "migrations": migrations,
+            "note": "Made before an update of a shared database: a copy of every table, "
+            "for putting data back by hand. The app can't restore it.",
+        }
+        archive.writestr(MANIFEST, json.dumps(manifest, indent=2))
+        _add_media(archive)
+    os.replace(partial, path)
     return path
 
 
@@ -282,6 +343,11 @@ def _open(fileobj) -> tuple[zipfile.ZipFile, dict]:
     except (zipfile.BadZipFile, OSError):
         raise BackupError("That file isn't a backup: it isn't a zip file.") from None
     names = set(archive.namelist())
+    if any(name.startswith(TABLES) for name in names):
+        raise BackupError(
+            "This copy was made before a database update and can't be restored here. "
+            "Ask for help to put data back from it."
+        )
     if MANIFEST not in names or not names & {DATA, SQLITE}:
         raise BackupError("That file isn't a Orvel backup.")
     if sum(member.file_size for member in archive.infolist()) > MAX_UNPACKED_BYTES:
