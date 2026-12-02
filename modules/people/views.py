@@ -50,7 +50,7 @@ def me(request):
 
 def _employee(request, pk) -> Employee:
     """An employee the user may look at: former staff only for Managers."""
-    employee = services.get_employee(pk)
+    employee = services.get_employee(pk, private=request.user.has_perm(MANAGE))
     if employee is None:
         raise Http404
     if not employee.is_current() and not services.can_see_private(request.user, employee):

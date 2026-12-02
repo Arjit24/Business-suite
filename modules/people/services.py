@@ -18,11 +18,13 @@ class PeopleError(ValueError):
     """Something can't be done; the message says why, in plain words."""
 
 
-def public(found: QuerySet, *related: str) -> QuerySet:
-    """Leave out the private details (of the employees and of the related
-    employees named, e.g. "manager"): in team mode only `manage_people` may
-    read them, so they're loaded only where shown (`load_private`)."""
-    paths = ([""] if found.model is Employee else []) + [f"{r}__" for r in related]
+def public(found: QuerySet, *related: str, own: bool = True) -> QuerySet:
+    """Leave out the private details (of the employees, unless `own` is
+    False, and of the related employees named, e.g. "manager"): in team mode
+    only `manage_people` may read them, so they're loaded only where shown
+    (`load_private`)."""
+    mine = [""] if own and found.model is Employee else []
+    paths = mine + [f"{r}__" for r in related]
     return found.defer(*(f"{path}{name}" for path in paths for name in PRIVATE_FIELDS))
 
 
@@ -31,7 +33,9 @@ def load_private(employee: Employee, user) -> Employee:
     (`can_see_private`). The person themselves reads their own through the
     database function `people_private` in team mode (people.db_access), and
     never sees the Managers' notes."""
-    if user.has_perm(MANAGE) or not getattr(connection, "as_person", False):
+    if not employee.get_deferred_fields() & set(PRIVATE_FIELDS):
+        values = {name: getattr(employee, name) for name in PRIVATE_FIELDS}  # loaded already
+    elif user.has_perm(MANAGE) or not getattr(connection, "as_person", False):
         values = Employee.objects.filter(pk=employee.pk).values(*PRIVATE_FIELDS).first() or {}
     else:
         own = [name for name in PRIVATE_FIELDS if name != "notes"]
@@ -71,10 +75,14 @@ def employees(*, query: str = "", department=None, former: bool = False, day=Non
     return found
 
 
-def get_employee(employee_id) -> Employee | None:
+def get_employee(employee_id, *, private: bool = False) -> Employee | None:
+    """One employee; with `private`, their private details too (only for
+    those with `manage_people`)."""
     try:
         return public(
-            Employee.objects.select_related("department", "manager", "user"), "manager"
+            Employee.objects.select_related("department", "manager", "user"),
+            "manager",
+            own=not private,
         ).get(pk=employee_id)
     except (Employee.DoesNotExist, ValueError, TypeError):
         return None
