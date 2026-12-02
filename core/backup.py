@@ -6,6 +6,8 @@ A backup is a .zip holding:
   data.json          every record, as Django JSON (works on SQLite and Postgres)
   database.sqlite3   an exact copy of the database, when it is SQLite
   media/…            uploaded files (product pictures)
+  tables/…           before-update copies on Postgres only: each table as it
+                     stood, for putting data back by hand (not restorable here)
 
 Restoring a backup that has `database.sqlite3` onto SQLite swaps the database
 in place, then runs migrations, so a backup from an older version is brought
@@ -17,6 +19,7 @@ backup folder. Automatic backups (`auto-….zip`) are kept there too, the
 newest SUITE_BACKUP_KEEP of them.
 """
 
+import base64
 import io
 import json
 import os
@@ -37,19 +40,22 @@ from django.db import connection, connections, transaction
 from django.db.migrations.loader import MigrationLoader
 from django.db.migrations.recorder import MigrationRecorder
 from django.db.models.fields.files import FieldFile
+from django.utils import timezone
 
-from core import audit
+from core import audit, dblock
 from core.exports import csv_text
-from core.models import AuditEntry
+from core.models import AuditEntry, JobRun
 
 FORMAT_VERSION = 1
 MANIFEST = "manifest.json"
 DATA = "data.json"
 SQLITE = "database.sqlite3"
 MEDIA = "media/"
+TABLES = "tables/"  # before-update copies of a Postgres database
 AUTO_PREFIX = "auto-"
 BEFORE_RESTORE_PREFIX = "before-restore-"
 AUTO_INTERVAL = 24 * 60 * 60
+AUTO_JOB = "auto_backup"  # its JobRun name in team mode
 MAX_UNPACKED_BYTES = 4 * 1024**3
 SQLITE_HEADER = b"SQLite format 3\x00"
 # Rebuilt by migrate, or only meaningful on this computer.
@@ -175,7 +181,12 @@ def save_backup(prefix: str) -> Path:
 def snapshot_before_update(prefix="before-update-") -> Path | None:
     """Before migrations run: a backup made from the SQLite file alone. The code
     may already be newer than the tables, so records aren't read through
-    models. Returns None when there is no SQLite database yet."""
+    models. Returns None when there is no SQLite database yet.
+
+    On Postgres (team mode) every table is copied as it stands instead
+    (`_snapshot_tables`)."""
+    if connection.vendor == "postgresql":
+        return _snapshot_tables(prefix)
     db_path = _sqlite_path()
     if not is_sqlite() or not os.path.isfile(db_path) or os.path.getsize(db_path) == 0:
         return None
@@ -206,11 +217,63 @@ def snapshot_before_update(prefix="before-update-") -> Path | None:
         with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
             archive.writestr(MANIFEST, json.dumps(manifest, indent=2))
             archive.write(copy, SQLITE)
-            media_root = Path(settings.MEDIA_ROOT)
-            if media_root.is_dir():
-                for file in sorted(media_root.rglob("*")):
-                    if file.is_file():
-                        archive.write(file, MEDIA + file.relative_to(media_root).as_posix())
+            _add_media(archive)
+    return path
+
+
+def _add_media(archive) -> None:
+    media_root = Path(settings.MEDIA_ROOT)
+    if media_root.is_dir():
+        for file in sorted(media_root.rglob("*")):
+            if file.is_file():
+                archive.write(file, MEDIA + file.relative_to(media_root).as_posix())
+
+
+class _RawEncoder(DjangoJSONEncoder):
+    def default(self, o):
+        if isinstance(o, bytes | memoryview):
+            return {"base64": base64.b64encode(bytes(o)).decode("ascii")}
+        return super().default(o)
+
+
+def _snapshot_tables(prefix) -> Path | None:
+    """Before migrations on Postgres: every table, row by row, as JSON
+    (`tables/<name>.json`: {"columns": [...], "rows": [[...], ...]}), read in
+    one consistent snapshot without going through models. The app can't
+    restore this kind of copy; it's a last resort for putting data back by
+    hand. Returns None when the database has no tables yet."""
+    tables = sorted(connection.introspection.table_names())
+    if not tables:
+        return None
+    path = backup_dir() / f"{prefix}{_stamp()}.zip"
+    partial = path.with_suffix(".zip.part")
+    quote = connection.ops.quote_name
+    with zipfile.ZipFile(partial, "w", zipfile.ZIP_DEFLATED) as archive:
+        outermost = not connection.in_atomic_block
+        with transaction.atomic(), connection.cursor() as cursor:
+            if outermost:  # one snapshot of all tables, even while others write
+                cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            for table in tables:
+                cursor.execute(f"SELECT * FROM {quote(table)}")  # noqa: S608 (introspected name)
+                columns = [column.name for column in cursor.description]
+                archive.writestr(
+                    f"{TABLES}{table}.json",
+                    json.dumps({"columns": columns, "rows": cursor.fetchall()}, cls=_RawEncoder),
+                )
+            migrations = _applied_migrations()
+        manifest = {
+            "format": FORMAT_VERSION,
+            "app": "Orvel",
+            "version": _app_version(),
+            "created": datetime.now().astimezone().isoformat(timespec="seconds"),
+            "database": "postgresql",
+            "migrations": migrations,
+            "note": "Made before an update of a shared database: a copy of every table, "
+            "for putting data back by hand. The app can't restore it.",
+        }
+        archive.writestr(MANIFEST, json.dumps(manifest, indent=2))
+        _add_media(archive)
+    os.replace(partial, path)
     return path
 
 
@@ -238,7 +301,22 @@ def find_backup(name: str) -> Path | None:
 
 def auto_backup(*, force=False) -> Path | None:
     """Take the automatic backup if the last one is over a day old, and keep
-    only the newest SUITE_BACKUP_KEEP. Returns the new file, or None."""
+    only the newest SUITE_BACKUP_KEEP. Returns the new file, or None.
+
+    A single-computer install looks at the backups in its folder. When the
+    database is shared (team mode, Postgres), the last one is the business's,
+    recorded in the database (`JobRun`) and checked under a lock, so one
+    install a day takes it, into its own backup folder."""
+    if dblock.shared():
+        with dblock.held(AUTO_JOB) as got:
+            if not got:
+                return None  # another install is taking it right now
+            last = JobRun.last(AUTO_JOB)
+            if not force and last and (timezone.now() - last).total_seconds() < AUTO_INTERVAL:
+                return None
+            path = _save_auto()
+            JobRun.record(AUTO_JOB, [path.name])
+            return path
     automatic = [b for b in list_backups() if b["automatic"]]
     if (
         not force
@@ -246,6 +324,10 @@ def auto_backup(*, force=False) -> Path | None:
         and time.time() - automatic[0]["created"].timestamp() < AUTO_INTERVAL
     ):
         return None
+    return _save_auto()
+
+
+def _save_auto() -> Path:
     path = save_backup(AUTO_PREFIX)
     for old in [b for b in list_backups() if b["automatic"]][settings.SUITE_BACKUP_KEEP :]:
         old["path"].unlink(missing_ok=True)
@@ -261,6 +343,11 @@ def _open(fileobj) -> tuple[zipfile.ZipFile, dict]:
     except (zipfile.BadZipFile, OSError):
         raise BackupError("That file isn't a backup: it isn't a zip file.") from None
     names = set(archive.namelist())
+    if any(name.startswith(TABLES) for name in names):
+        raise BackupError(
+            "This copy was made before a database update and can't be restored here. "
+            "Ask for help to put data back from it."
+        )
     if MANIFEST not in names or not names & {DATA, SQLITE}:
         raise BackupError("That file isn't a Orvel backup.")
     if sum(member.file_size for member in archive.infolist()) > MAX_UNPACKED_BYTES:
