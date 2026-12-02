@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}Team mode{% endblock %}
+{% block content %}
+<div class="page-head"><hgroup><h1>Team mode</h1><p>Share one business between several computers, through a database your business owns.</p></hgroup>{% if on %}{% badge "On" "green" %}{% else %}{% badge "Off" "grey" %}{% endif %}</div>
+
+{% if not available %}
+<article>
+  <p>Team mode is for the desktop app. On a server install, every computer already uses the server's database: set <code>DATABASE_URL</code> there.</p>
+</article>
+{% elif restart_needed %}
+<article>
+  <p class="flash flash-warning">{% icon "triangle-alert" %}<span><strong>Close Orvel and open it again</strong> to finish. Until then this computer keeps using {% if on %}the team database{% else %}its own data{% endif %}.</span></p>
+</article>
+{% elif on %}
+<div class="two-col">
+  <article>
+    <header><h3>{% icon "database" %} Team database</h3>{% badge "Connected" "green" %}</header>
+    <dl>
+      <dt>Server</dt><dd class="mono">{{ config.host }}{% if config.port and config.port != 5432 %}:{{ config.port }}{% endif %}</dd>
+      <dt>Database</dt><dd class="mono">{{ config.name }}</dd>
+      <dt>Round trip</dt><dd>{% if round_trip is not None %}{{ round_trip }} ms{% if round_trip > slow_ms %} <small class="muted">· slow: pages will take longer</small>{% endif %}{% else %}<span class="muted">can't measure right now</span>{% endif %}</dd>
+    </dl>
+    <p class="muted">Everyone who opens Orvel on a computer connected to this database works on the same business. The database login is kept in this computer's keychain.</p>
+  </article>
+  <article style="border-color:#F5C2BD">
+    <header><h3>{% icon "log-out" %} Leave team mode</h3></header>
+    <p>This computer goes back to its own data, as it was before it joined. The team database and everyone else's work stay as they are.</p>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="leave">
+      <label class="checkbox"><input type="checkbox" name="confirm" value="yes" required>Stop using the team database on this computer</label>
+      <button type="submit" class="danger-outline">Leave team mode</button>
+    </form>
+  </article>
+</div>
+{% elif probe %}
+<article>
+  <header><h3>{% icon "server" %} {{ probe.target.where }}</h3>{% badge "Connected" "green" %}</header>
+  <dl>
+    <dt>PostgreSQL</dt><dd>{{ probe.server_version }}</dd>
+    <dt>Round trip</dt><dd>{{ probe.round_trip_ms }} ms</dd>
+  </dl>
+  {% if probe.slow %}<p class="flash flash-warning">{% icon "triangle-alert" %}<span>Each trip to this database takes {{ probe.round_trip_ms }} ms, so pages will feel slow. Pick a region near you when you make the database (in Neon, the region is chosen when you create the project).</span></p>{% endif %}
+
+  {% if probe.can_move_in %}
+    {% if not probe.can_create %}
+      <p class="flash flash-error">{% icon "circle-alert" %}<span>This login can't create tables. Use the connection string of the database's owner.</span></p>
+    {% else %}
+    <p>The database is empty. Move this computer's business into it: everything is copied, and a backup of it is saved here first. Afterwards this computer uses the team database.</p>
+    <p class="muted">Uploaded pictures and documents stay on this computer for now.</p>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="move_in">
+      <label class="checkbox"><input type="checkbox" name="confirm" value="yes" required>Copy {{ business_name }} into {{ probe.target.where }}</label>
+      <div class="actions"><button type="submit">{% icon "upload" %}Move my data in</button></div>
+    </form>
+    {% endif %}
+  {% elif probe.state == "orvel" %}
+    {% if probe.newer_migrations %}
+      <p class="flash flash-error">{% icon "circle-alert" %}<span>{{ probe.business|default:"This business" }} uses a newer version of Orvel. Update Orvel on this computer, then try again.</span></p>
+    {% else %}
+    <p>This database already holds <strong>{{ probe.business|default:"a business" }}</strong>. Join it to work on it from this computer. Sign in with the account you have there.</p>
+    <p class="muted">This computer's own data isn't copied. It stays in the data folder and comes back if you leave team mode.</p>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="join">
+      <label class="checkbox"><input type="checkbox" name="confirm" value="yes" required>Use {{ probe.business|default:"this business" }} on this computer</label>
+      <div class="actions"><button type="submit">{% icon "users" %}Join</button></div>
+    </form>
+    {% endif %}
+  {% else %}
+    <p class="flash flash-error">{% icon "circle-alert" %}<span>This database already has {{ probe.tables }} other table{{ probe.tables|pluralize }} in it, so it isn't Orvel's. Make a new, empty database and use its connection string.</span></p>
+  {% endif %}
+  <form method="post" class="inline">{% csrf_token %}<input type="hidden" name="action" value="cancel"><button type="submit" class="secondary">Use another database</button></form>
+</article>
+{% else %}
+<div class="two-col">
+  <article>
+    <header><h3>{% icon "server" %} Connect a database</h3></header>
+    <p>Paste the connection string from your database provider. It looks like <code>postgresql://user:password@server/database</code>.</p>
+    <form method="post" autocomplete="off">{% csrf_token %}<input type="hidden" name="action" value="test">
+      <label for="team-conn">Connection string</label>
+      <textarea id="team-conn" name="connection" rows="3" spellcheck="false" autocomplete="off" class="mono" required></textarea>
+      <small class="helptext">It's checked first; nothing changes until you choose. The password is kept in this computer's keychain, never in a file.</small>
+      <button type="submit">{% icon "server" %}Test the connection</button>
+    </form>
+  </article>
+  <article>
+    <header><h3>{% icon "info" %} Before you start</h3></header>
+    <ul>
+      <li>You need a PostgreSQL database that belongs to your business. <a href="{% url 'team_neon' %}">Make a free one on Neon</a> in a few minutes.</li>
+      <li>Team mode needs the internet. Without it, Orvel waits until the database is back.</li>
+      <li>Take a <a href="{% url 'backup' %}">backup</a> first. Moving in saves one too.</li>
+    </ul>
+  </article>
+</div>
+{% endif %}
+{% endblock %}

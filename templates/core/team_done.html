@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}Team mode{% endblock %}
+{% block content %}
+<div class="page-head"><hgroup><h1>Team mode</h1></hgroup></div>
+<article>
+  {% if done == "moved" %}
+    <p class="flash flash-success">{% icon "circle-check" %}<span>Your data is in {{ where }}. A backup of it is saved here as {{ saved }}.</span></p>
+  {% elif done == "joined" %}
+    <p class="flash flash-success">{% icon "circle-check" %}<span>This computer is set up to use {{ probe.business|default:"the business" }} in {{ where }}.</span></p>
+  {% else %}
+    <p class="flash flash-success">{% icon "circle-check" %}<span>This computer will use its own data again.</span></p>
+  {% endif %}
+  <p><strong>Close Orvel and open it again</strong> to finish.{% if done == "joined" %} Then sign in with your account in that business.{% endif %}</p>
+</article>
+{% endblock %}
