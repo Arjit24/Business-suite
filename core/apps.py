@@ -7,10 +7,12 @@ class CoreConfig(AppConfig):
     verbose_name = "Core"
 
     def ready(self):
-        from core import audit, checks  # noqa: F401  (registers signals and checks)
+        from core import audit, checks, db_access  # noqa: F401  (registers signals and checks)
+        from core.db_grants import on_post_migrate as apply_grants
         from core.modules import on_post_migrate
 
         post_migrate.connect(on_post_migrate, dispatch_uid="core.modules.sync_permissions")
+        post_migrate.connect(apply_grants, dispatch_uid="core.db_grants.apply")
 
         from django.contrib.auth.signals import user_logged_out
 
