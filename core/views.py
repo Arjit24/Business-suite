@@ -27,6 +27,7 @@ from core import (
     mailer,
     modules,
     setup,
+    team,
     team_auth,
     team_login,
     two_factor,
@@ -475,8 +476,18 @@ def _restore(request):
 
 
 def _restore_from(request, fileobj):
+    # In team mode, replacing every table needs the database's admin login.
+    login = team_login.current() if team.is_on() else None
+    if team.is_on() and (login is None or login.admin is None):
+        messages.error(request, accounts.NEEDS_ADMIN)
+        return redirect("backup")
     try:
-        safety = backup.restore(fileobj, user=request.user)
+        with (
+            team_login.acting_as(login.admin.user, login.admin.password)
+            if login
+            else contextlib.nullcontext()
+        ):
+            safety = backup.restore(fileobj, user=request.user)
     except backup.BackupError as error:
         messages.error(request, str(error))
         return redirect("backup")
