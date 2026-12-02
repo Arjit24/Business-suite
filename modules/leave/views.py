@@ -199,7 +199,7 @@ def team(request):
         request,
         "leave/team.html",
         {
-            "days": services.off_by_day(start, 14),
+            "days": services.off_by_day(start, 14, with_kind=request.user.has_perm(APPROVE)),
             "start": start,
             "previous": start - timedelta(days=14),
             "next": start + timedelta(days=14),

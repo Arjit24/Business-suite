@@ -20,6 +20,7 @@ from modules.leave.models import (
     LeaveRequest,
     LeaveSettings,
     LeaveType,
+    TimeAway,
 )
 from modules.people import services as people
 
@@ -345,21 +346,24 @@ def adjust(employee_id, leave_type, year_start: date, days: Decimal, reason: str
 # --- who's off ---------------------------------------------------------------------
 
 
-def off(start: date, end: date) -> QuerySet:
-    """Approved leave that touches start..end, earliest first."""
-    return requests(status=Status.APPROVED, start=start, end=end).order_by(
-        "starts_on", "employee_name"
-    )
+def off(start: date, end: date, *, with_kind: bool = False) -> QuerySet:
+    """Approved leave that touches start..end, earliest first. Without the
+    kind (TimeAway) unless `with_kind`, which only approvers may read."""
+    if with_kind:
+        found = requests(status=Status.APPROVED, start=start, end=end)
+    else:
+        found = TimeAway.objects.filter(ends_on__gte=start, starts_on__lte=end)
+    return found.order_by("starts_on", "employee_name")
 
 
-def off_by_day(start: date, days: int = 14) -> list[dict]:
+def off_by_day(start: date, days: int = 14, *, with_kind: bool = False) -> list[dict]:
     """Each day from `start` with who's off (approved leave). Nobody is listed
     on a weekend or public holiday: those days aren't leave."""
     end = start + timedelta(days=days - 1)
     cfg = leave_settings()
     holiday_names = dict(holidays(start, end).values_list("date", "name"))
     by_day = defaultdict(list)
-    for request in off(start, end):
+    for request in off(start, end, with_kind=with_kind):
         day = max(request.starts_on, start)
         while day <= min(request.ends_on, end):
             by_day[day].append(request)
@@ -392,15 +396,11 @@ def employee_rows(page_key, instance):
     if page_key != "people.employee" or instance is None:
         return []
     today = timezone.localdate()
-    now = requests(employee_id=instance.pk, status=Status.APPROVED, start=today, end=today).first()
+    away = TimeAway.objects.filter(employee_id=instance.pk)
+    now = away.filter(starts_on__lte=today, ends_on__gte=today).first()
     if now is not None:
         return [("Away", f"on leave until {now.ends_on:%a %d %b %Y}")]
-    upcoming = (
-        requests(employee_id=instance.pk, status=Status.APPROVED)
-        .filter(starts_on__gt=today)
-        .order_by("starts_on")
-        .first()
-    )
+    upcoming = away.filter(starts_on__gt=today).order_by("starts_on").first()
     if upcoming is not None:
         return [("Next leave", f"{upcoming.starts_on:%d %b} – {upcoming.ends_on:%d %b %Y}")]
     return []
@@ -408,6 +408,6 @@ def employee_rows(page_key, instance):
 
 def overlapping(request: LeaveRequest) -> QuerySet:
     """Other people's approved leave on the same days: worth seeing before approving."""
-    return off(request.starts_on, request.ends_on).exclude(
+    return off(request.starts_on, request.ends_on, with_kind=True).exclude(
         Q(pk=request.pk) | Q(employee_id=request.employee_id)
     )
