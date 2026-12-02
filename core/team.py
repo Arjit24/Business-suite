@@ -473,6 +473,9 @@ def move_in(target: Target, data_dir, *, user, password: str) -> Moved:
                 )
                 entry._state.adding = True  # a new row in the team database
                 entry.save(using=team.alias, force_insert=True)
+            # Everyone's roles are in now: their logins' groups follow them.
+            with _connect(target) as conn:
+                team_roles.grant_tables(conn, target.name)
     except DatabaseError as error:
         raise TeamError(_friendly(error, target)) from None
     team_admin.wrap(target, password, username=user.get_username())

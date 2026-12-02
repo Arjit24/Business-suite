@@ -40,7 +40,7 @@ from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
-from core import audit, mailer, team, team_admin, team_login, team_roles
+from core import audit, db_grants, mailer, team, team_admin, team_login, team_roles
 from core.models import AuditEntry, BusinessProfile, RecoveryKey, User
 from core.roles import Role, assign_role, get_role, has_role
 
@@ -111,6 +111,7 @@ def add_user(*, username, role, first_name="", last_name="", email="", by=None):
     assign_role(user, role)
     if admin is not None:  # last: if it fails, the new account is rolled back
         team_roles.put_login(admin, username=username, user_pk=user.pk, password=password)
+        db_grants.sync_person(admin, user)
     return user, password
 
 
@@ -123,13 +124,16 @@ def update_user(user, *, role, is_active, first_name, last_name, email, by=None)
     if losing_owner and is_last_owner(user):
         raise AccountError("This is the only Owner. Make someone else an Owner first.")
     switching = user.is_active != is_active
-    admin = _admin() if team.is_on() and switching else None
+    regrouping = not user.is_superuser and get_role(user) != role
+    admin = _admin() if team.is_on() and (switching or regrouping) else None
     user.first_name, user.last_name, user.email = first_name, last_name, email.strip()
     user.is_active = is_active
     user.save()
     if not user.is_superuser:
         assign_role(user, role)
-    if admin is not None:
+    if admin is not None and regrouping:
+        db_grants.sync_person(admin, user)  # the database follows the new role
+    if admin is not None and switching:
         if is_active:
             team_roles.switch_on(admin, user.pk)
         else:
