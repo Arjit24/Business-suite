@@ -37,10 +37,11 @@ from django.db import connection, connections, transaction
 from django.db.migrations.loader import MigrationLoader
 from django.db.migrations.recorder import MigrationRecorder
 from django.db.models.fields.files import FieldFile
+from django.utils import timezone
 
-from core import audit
+from core import audit, dblock
 from core.exports import csv_text
-from core.models import AuditEntry
+from core.models import AuditEntry, JobRun
 
 FORMAT_VERSION = 1
 MANIFEST = "manifest.json"
@@ -50,6 +51,7 @@ MEDIA = "media/"
 AUTO_PREFIX = "auto-"
 BEFORE_RESTORE_PREFIX = "before-restore-"
 AUTO_INTERVAL = 24 * 60 * 60
+AUTO_JOB = "auto_backup"  # its JobRun name in team mode
 MAX_UNPACKED_BYTES = 4 * 1024**3
 SQLITE_HEADER = b"SQLite format 3\x00"
 # Rebuilt by migrate, or only meaningful on this computer.
@@ -238,7 +240,22 @@ def find_backup(name: str) -> Path | None:
 
 def auto_backup(*, force=False) -> Path | None:
     """Take the automatic backup if the last one is over a day old, and keep
-    only the newest SUITE_BACKUP_KEEP. Returns the new file, or None."""
+    only the newest SUITE_BACKUP_KEEP. Returns the new file, or None.
+
+    A single-computer install looks at the backups in its folder. When the
+    database is shared (team mode, Postgres), the last one is the business's,
+    recorded in the database (`JobRun`) and checked under a lock, so one
+    install a day takes it, into its own backup folder."""
+    if dblock.shared():
+        with dblock.held(AUTO_JOB) as got:
+            if not got:
+                return None  # another install is taking it right now
+            last = JobRun.last(AUTO_JOB)
+            if not force and last and (timezone.now() - last).total_seconds() < AUTO_INTERVAL:
+                return None
+            path = _save_auto()
+            JobRun.record(AUTO_JOB, [path.name])
+            return path
     automatic = [b for b in list_backups() if b["automatic"]]
     if (
         not force
@@ -246,6 +263,10 @@ def auto_backup(*, force=False) -> Path | None:
         and time.time() - automatic[0]["created"].timestamp() < AUTO_INTERVAL
     ):
         return None
+    return _save_auto()
+
+
+def _save_auto() -> Path:
     path = save_backup(AUTO_PREFIX)
     for old in [b for b in list_backups() if b["automatic"]][settings.SUITE_BACKUP_KEEP :]:
         old["path"].unlink(missing_ok=True)
