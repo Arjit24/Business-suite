@@ -16,7 +16,7 @@
   On this computer Orvel keeps its data in a local file, so the app's own audit log is the record of changes.
 </div>
 {% else %}
-<p class="muted">A change marked <strong>not in the audit log</strong> has no matching entry in the app's audit log: it may have been made directly in the database. Restoring a backup and a few routine updates (such as the last-emailed time) show this way too.</p>
+<p class="muted">A change marked <strong>not in the audit log</strong> has no matching entry in the app's audit log: it may have been made directly in the database. Restoring a backup and a few routine updates (such as the last-emailed time) show this way too. The app's own audit entries are listed only when you pick their table, core_auditentry.</p>
 <form method="get" class="filters">
   <label>Table
     <select name="table">

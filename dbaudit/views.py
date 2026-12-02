@@ -3,6 +3,7 @@ from django.db import connection
 from django.shortcuts import render
 from django.views.decorators.http import require_safe
 
+from core.models import AuditEntry
 from core.roles import Role, role_required
 from dbaudit import install, matching
 from dbaudit.models import Change
@@ -22,6 +23,9 @@ def changes(request):
         only_unlogged = request.GET.get("unlogged") == "1"
         if table:
             found = found.filter(table_name=table)
+        else:
+            # The app's own log entries double the list; pick the table to see them.
+            found = found.exclude(table_name=AuditEntry._meta.db_table)
         if login:
             found = found.filter(db_user=login)
         if only_unlogged:

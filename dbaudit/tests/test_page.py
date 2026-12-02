@@ -61,6 +61,8 @@ def test_changes_made_outside_the_app_are_flagged(client):
     assert "Not in the audit log" in page and "Logged" in page
     flagged = client.get(URL, {"unlogged": "1"})
     assert [c.changed_columns for c in flagged.context["page"].object_list] == [["name"]]
+    listed = {c.table_name for c in client.get(URL).context["page"].object_list}
+    assert "core_auditentry" not in listed
     by_table = client.get(URL, {"table": "core_user"}).context["page"].object_list
     assert {c.table_name for c in by_table} == {"core_user"}
     assert "Database changes</a>" in client.get(reverse("audit_log")).content.decode()
