@@ -13,22 +13,34 @@ Three ways to get back into an account:
 
 Passwords and keys are never written to the audit log; the fact that one
 changed, and who changed it, is.
+
+Team mode (core.team_login): each person also has their own database login,
+whose password comes from their Orvel password. Everything here keeps it in
+step: adding someone creates it, a password change or reset changes it, and
+switching someone off stops it signing in and ends its connections. A person
+changes their own on their own connection; everything else needs the Owner's
+admin connection, unlocked only while an Owner who keeps it on this computer
+is signed in here (`NEEDS_ADMIN` otherwise). Emailed reset links don't work in
+team mode (the page they open has no way into the database); the Owner resets
+passwords instead, and an Owner's recovery key opens the admin connection kept
+on their computer.
 """
 
+import contextlib
 import secrets
 
 from django.contrib.auth import password_validation
 from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core.cache import cache
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Q
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
-from core import audit, mailer
+from core import audit, mailer, team, team_admin, team_login, team_roles
 from core.models import AuditEntry, BusinessProfile, RecoveryKey, User
 from core.roles import Role, assign_role, get_role, has_role
 
@@ -38,8 +50,25 @@ RECOVERY_TRIES = 5  # per username and address, per 15 minutes
 RECOVERY_WINDOW = 15 * 60
 
 
+NEEDS_ADMIN = (
+    "Your team's database needs its admin login for this. Sign in as an Owner on the computer "
+    "where team mode was set up, or keep the admin login on this one (Settings → Team mode)."
+)
+
+
 class AccountError(ValueError):
     """Something can't be done; the message says why, in plain words."""
+
+
+def _admin(admin=None):
+    """The team database's admin connection, unlocked on this computer.
+    AccountError when it isn't."""
+    if admin is not None:
+        return admin
+    login = team_login.current()
+    if login is None or login.admin is None:
+        raise AccountError(NEEDS_ADMIN)
+    return login.admin
 
 
 def _random(groups: int, size: int = 4) -> str:
@@ -70,6 +99,7 @@ def is_last_owner(user) -> bool:
 def add_user(*, username, role, first_name="", last_name="", email="", by=None):
     """A new account with a temporary password. Returns (user, password)."""
     username = username.strip()
+    admin = _admin() if team.is_on() else None
     if User.objects.filter(username__iexact=username).exists():
         raise AccountError("Someone already has that username.")
     password = temporary_password()
@@ -79,6 +109,8 @@ def add_user(*, username, role, first_name="", last_name="", email="", by=None):
     user.must_change_password = True
     user.save(update_fields=["must_change_password"])
     assign_role(user, role)
+    if admin is not None:  # last: if it fails, the new account is rolled back
+        team_roles.put_login(admin, username=username, user_pk=user.pk, password=password)
     return user, password
 
 
@@ -90,38 +122,86 @@ def update_user(user, *, role, is_active, first_name, last_name, email, by=None)
     losing_owner = get_role(user) == Role.OWNER and (role != Role.OWNER or not is_active)
     if losing_owner and is_last_owner(user):
         raise AccountError("This is the only Owner. Make someone else an Owner first.")
+    switching = user.is_active != is_active
+    admin = _admin() if team.is_on() and switching else None
     user.first_name, user.last_name, user.email = first_name, last_name, email.strip()
     user.is_active = is_active
     user.save()
     if not user.is_superuser:
         assign_role(user, role)
+    if admin is not None:
+        if is_active:
+            team_roles.switch_on(admin, user.pk)
+        else:
+            team_roles.switch_off(admin, user.pk)
+            team_login.forget_user(user.pk)
+    if team.is_on() and role != Role.OWNER:
+        team_admin.remove(user.get_username())  # can't unlock the admin login any more
     return user
 
 
 # --- passwords ------------------------------------------------------------------------
 
 
-def set_password(user, raw: str, *, must_change=False, by=None, what="changed") -> None:
-    """Check it against the password rules, then save it. ValidationError if weak."""
+def _own(user) -> team_login.Login | None:
+    """The Login of this request, if it is `user`'s own."""
+    login = team_login.current()
+    return login if login is not None and login.user_id == str(user.pk) else None
+
+
+def set_password(user, raw: str, *, must_change=False, by=None, what="changed", admin=None) -> None:
+    """Check it against the password rules, then save it. ValidationError if weak.
+
+    In team mode the person's database login changes too, in the same
+    transaction when it's their own (on their own connection), otherwise
+    through the admin connection (AccountError without one)."""
     password_validation.validate_password(raw, user)
-    user.set_password(raw)
-    user.must_change_password = must_change
-    user.save(update_fields=["password", "must_change_password"])
-    _log(user, what, by=by)
+    own = _own(user) if team.is_on() and admin is None else None
+    if team.is_on() and own is None:
+        admin = _admin(admin)
+    with transaction.atomic():
+        user.set_password(raw)
+        user.must_change_password = must_change
+        user.save(update_fields=["password", "must_change_password"])
+        _log(user, what, by=by)
+        secret = None
+        if own is not None:
+            with connection.cursor() as cursor:
+                secret = team_roles.change_own_password(cursor, raw)
+        elif admin is not None:
+            team_roles.put_login(admin, username=user.get_username(), user_pk=user.pk, password=raw)
+    if secret is not None:
+        own.secret = secret  # new connections use the new password
+        if own.admin is not None:
+            team_admin.wrap(own.admin, raw, username=user.get_username())
+    elif admin is not None:
+        team_login.forget_user(user.pk)
+        if get_role(user) == Role.OWNER and admin is not None:
+            team_admin.wrap(admin, raw, username=user.get_username())
 
 
 def reset_to_temporary(user, *, by) -> str:
     """An Owner gives someone a temporary password. Returns it, to show once."""
+    admin = _admin() if team.is_on() else None
     password = temporary_password()
-    user.set_password(password)
-    user.must_change_password = True
-    user.save(update_fields=["password", "must_change_password"])
-    _log(user, f"reset by {by.get_username()}", by=by)
+    with transaction.atomic():
+        user.set_password(password)
+        user.must_change_password = True
+        user.save(update_fields=["password", "must_change_password"])
+        _log(user, f"reset by {by.get_username()}", by=by)
+        if admin is not None:
+            team_roles.put_login(
+                admin, username=user.get_username(), user_pk=user.pk, password=password
+            )
+    if admin is not None:
+        team_login.forget_user(user.pk)  # signed out on this computer
+        team_admin.remove(user.get_username(), team_admin.PASSWORD)  # can't be opened now
     return password
 
 
 def email_ready() -> bool:
-    return mailer.is_set_up()
+    """Can reset links be emailed? Never in team mode (see the top of this module)."""
+    return not team.is_on() and mailer.is_set_up()
 
 
 def reset_link(request, user) -> str:
@@ -132,6 +212,8 @@ def reset_link(request, user) -> str:
 
 def email_reset_link(request, user, *, by=None) -> None:
     """Send the person a link to choose a new password. MailError if it can't."""
+    if team.is_on():
+        raise AccountError("In team mode, reset the password here and give it to them instead.")
     if not user.email:
         raise AccountError(f"{user.get_username()} has no email address.")
     business = BusinessProfile.get().name or "Orvel"
@@ -173,12 +255,24 @@ def forgot_password(request, identifier: str) -> int:
 # --- recovery keys --------------------------------------------------------------------
 
 
-def new_recovery_key(user) -> str:
-    """Make (or replace) an Owner's recovery key. Returns it once, in plain text."""
+def new_recovery_key(user, *, admin=None) -> str:
+    """Make (or replace) an Owner's recovery key. Returns it once, in plain text.
+
+    In team mode, when the admin connection is unlocked here, a copy of it is
+    kept under the new key, so the key can reset the Owner's password on this
+    computer later."""
     if not has_role(user, Role.OWNER):
         raise AccountError("Only Owners have a recovery key.")
     key = _random(5)  # about 100 bits
     RecoveryKey.objects.update_or_create(user=user, defaults={"key_hash": make_password(key)})
+    if team.is_on():
+        if admin is None:
+            login = _own(user)
+            admin = login.admin if login is not None else None
+        if admin is not None:
+            team_admin.wrap(admin, key, username=user.get_username(), kind=team_admin.RECOVERY)
+        else:
+            team_admin.remove(user.get_username(), team_admin.RECOVERY)
     return key
 
 
@@ -198,25 +292,40 @@ def recover(request, username: str, key: str, new_password: str) -> str:
     tries = _tries_key(username, address)
     if cache.get(tries, 0) >= RECOVERY_TRIES:
         raise AccountError("Too many tries. Wait 15 minutes and try again.")
-    user = User.objects.filter(username__iexact=username.strip(), is_active=True).first()
-    found = RecoveryKey.objects.filter(user=user).first() if user else None
     typed = key.strip().upper().replace(" ", "")
-    if not (found and has_role(user, Role.OWNER) and check_password(typed, found.key_hash)):
-        cache.add(tries, 0, RECOVERY_WINDOW)
-        cache.incr(tries)
+    admin = None
+    if team.is_on():
+        # The key opens the admin connection kept on this computer, which is
+        # the only way into the database for someone who isn't signed in.
+        admin = team_admin.unwrap(typed, username=username, kind=team_admin.RECOVERY)
+        if admin is None:
+            _recovery_failed(tries, username, record=False)
+    with team_login.acting_as(admin.user, admin.password) if admin else contextlib.nullcontext():
+        user = User.objects.filter(username__iexact=username.strip(), is_active=True).first()
+        found = RecoveryKey.objects.filter(user=user).first() if user else None
+        if not (found and has_role(user, Role.OWNER) and check_password(typed, found.key_hash)):
+            _recovery_failed(tries, username)
+        password_validation.validate_password(new_password, user)
+        with transaction.atomic():
+            set_password(
+                user, new_password, what="reset with the recovery key", by=user, admin=admin
+            )
+            fresh = new_recovery_key(user, admin=admin)
+    cache.delete(tries)
+    return fresh
+
+
+def _recovery_failed(tries: str, username: str, *, record=True):
+    cache.add(tries, 0, RECOVERY_WINDOW)
+    cache.incr(tries)
+    if record:  # in team mode with no way into the database, the count is all there is
         audit.record(
             AuditEntry.Action.LOGIN_FAILED,
             object_type="core.user",
             object_label=username[:150],
             changes={"recovery_key": [None, "didn't match"]},
         )
-        raise AccountError("That username and recovery key don't match.")
-    password_validation.validate_password(new_password, user)
-    with transaction.atomic():
-        set_password(user, new_password, what="reset with the recovery key", by=user)
-        fresh = new_recovery_key(user)
-    cache.delete(tries)
-    return fresh
+    raise AccountError("That username and recovery key don't match.")
 
 
 # --- making people change a temporary password ------------------------------------------

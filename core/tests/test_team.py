@@ -1,4 +1,4 @@
-"""Team mode (core.team): settings, the keychain, the setup page and the
+"""Team mode (core.team): settings, the setup page and the
 "can't reach your database" page. The tests that need a real Postgres server
 run when DATABASE_URL (or SUITE_TEST_TEAM_URL) points at one."""
 
@@ -12,16 +12,14 @@ from pathlib import Path
 from unittest import mock
 
 import certifi
-import keyring
 import pytest
 from django.conf import settings
 from django.contrib.auth.decorators import login_not_required
 from django.db import OperationalError
 from django.test import Client, override_settings
 from django.urls import path
-from keyring.backend import KeyringBackend
 
-from core import team, team_views
+from core import team, team_admin, team_login, team_roles, team_views
 from core.models import BusinessProfile, User
 from core.roles import Role, assign_role
 
@@ -29,32 +27,6 @@ NEON = (
     "psql 'postgresql://neondb_owner:s3cret-Pass@ep-quiet-sun-123.eu-central-1.aws.neon.tech"
     "/neondb?sslmode=require&channel_binding=require'"
 )
-
-
-class MemoryKeyring(KeyringBackend):
-    priority = 1
-
-    def __init__(self):
-        super().__init__()
-        self.items = {}
-
-    def get_password(self, service, username):
-        return self.items.get((service, username))
-
-    def set_password(self, service, username, password):
-        self.items[(service, username)] = password
-
-    def delete_password(self, service, username):
-        self.items.pop((service, username), None)
-
-
-@pytest.fixture
-def chain():
-    previous = keyring.get_keyring()
-    memory = MemoryKeyring()
-    keyring.set_keyring(memory)
-    yield memory
-    keyring.set_keyring(previous)
 
 
 # --- the connection string -----------------------------------------------------
@@ -102,35 +74,34 @@ def test_connection_checks_the_certificate():
     assert "sslrootcert" not in team.connect_options("localhost")
 
 
-# --- team.json and the keychain ------------------------------------------------
+# --- team.json ----------------------------------------------------------------
 
 
-def test_config_has_no_password(tmp_path, chain):
+def test_config_holds_only_the_gate_login(tmp_path):
     target = team.parse(NEON)
-    team.save_config(tmp_path, target)
-    team.store_secret(target)
+    team.save_config(tmp_path, target, gate_role="neondb_gate", gate_password="g8te", business="B")
     file = tmp_path / "team.json"
-    assert "s3cret" not in file.read_text()
+    assert "s3cret" not in file.read_text() and "neondb_owner" not in file.read_text()
     assert stat.S_IMODE(file.stat().st_mode) == 0o600
     config = team.load_config(tmp_path)
     assert config["host"] == target.host and config["name"] == "neondb"
-    assert config["gate_role"] == ""
+    assert config["gate_role"] == "neondb_gate" and config["business"] == "B"
 
     db = team.database_settings(config)
-    assert db["ENGINE"] == "django.db.backends.postgresql"
-    assert (db["USER"], db["PASSWORD"]) == ("neondb_owner", "s3cret-Pass")
+    assert db["ENGINE"] == "core.db_backends.team"
+    assert (db["USER"], db["PASSWORD"]) == ("neondb_gate", "g8te")
     assert db["CONN_MAX_AGE"] > 0 and db["CONN_HEALTH_CHECKS"] is True
     assert db["OPTIONS"]["sslmode"] == "verify-full"
 
+    other = team.other_settings(tmp_path)
+    assert other["SESSION_ENGINE"] == "django.contrib.sessions.backends.file"
+    assert Path(other["SESSION_FILE_PATH"]).is_dir()
+    assert "core.team_auth.TeamBackend" in other["AUTHENTICATION_BACKENDS"]
+    assert "django.contrib.auth.backends.ModelBackend" not in other["AUTHENTICATION_BACKENDS"]
+
+    (tmp_path / "team-admin.json").write_text("[]")
     team.remove_config(tmp_path)
-    assert not file.exists()
-    assert chain.items == {}
-
-
-def test_without_a_keychain_entry_it_uses_the_gate_login(tmp_path, chain):
-    (tmp_path / "team.json").write_text(json.dumps({"host": "h", "name": "d", "gate_role": "g"}))
-    db = team.database_settings(team.load_config(tmp_path))
-    assert (db["USER"], db["PASSWORD"]) == ("g", "")
+    assert not file.exists() and not (tmp_path / "team-admin.json").exists()
 
 
 def test_load_config(tmp_path):
@@ -148,12 +119,9 @@ def _desktop_database(data_dir) -> dict:
         "import json, suite.settings.desktop as s; "
         "db = s.DATABASES['default']; "
         "print(json.dumps({'engine': db['ENGINE'], 'options': db.get('OPTIONS', {}),"
-        " 'team': s.SUITE_TEAM}))"
+        " 'team': s.SUITE_TEAM, 'sessions': s.SESSION_ENGINE}))"
     )
-    env = os.environ | {
-        "SUITE_DATA_DIR": str(data_dir),
-        "PYTHON_KEYRING_BACKEND": "keyring.backends.null.Keyring",
-    }
+    env = os.environ | {"SUITE_DATA_DIR": str(data_dir)}
     out = subprocess.run(  # noqa: S603
         [sys.executable, "-c", code],
         env=env,
@@ -169,20 +137,25 @@ def test_desktop_settings_switch_on_team_json(tmp_path):
     found = _desktop_database(tmp_path)
     assert found["engine"] == "django.db.backends.sqlite3"
     assert found["team"] is None
+    assert found["sessions"] == "django.contrib.sessions.backends.db"
 
     team.save_config(tmp_path, team.parse(NEON))
     found = _desktop_database(tmp_path)
-    assert found["engine"] == "django.db.backends.postgresql"
+    assert found["engine"] == "core.db_backends.team"
     assert found["options"]["sslmode"] == "verify-full"
     assert found["team"]["name"] == "neondb"
+    assert found["sessions"] == "django.contrib.sessions.backends.file"
 
 
 # --- the setup page ------------------------------------------------------------
 
 
+PASSWORD = "correct-horse-battery-staple"
+
+
 @pytest.fixture
 def owner(db):
-    user = User.objects.create_user("asha", password="correct-horse-battery-staple")
+    user = User.objects.create_user("asha", password=PASSWORD)
     assign_role(user, Role.OWNER)
     profile = BusinessProfile.get()
     profile.name = "Asha Tea House"
@@ -220,7 +193,7 @@ def test_not_on_servers(client, owner):
     assert "Team mode</span>" not in page  # no menu entry
 
 
-def test_test_then_move_in(client, owner, team_dir, chain):
+def test_test_then_move_in(client, owner, team_dir):
     client.force_login(owner)
     page = client.get("/settings/team/").content.decode()
     assert "Paste the connection string" in page and "/settings/team/neon/" in page
@@ -233,35 +206,51 @@ def test_test_then_move_in(client, owner, team_dir, chain):
     assert "pages will feel slow" in page
     assert "s3cret" not in page
 
-    with mock.patch.object(team, "move_in", return_value=Path("before-team-x.zip")) as move:
-        page = client.post("/settings/team/", {"action": "move_in", "confirm": "yes"})
+    move_in = {"action": "move_in", "confirm": "yes", "password": PASSWORD}
+    moved = team.Moved(Path("before-team-x.zip"), {"sam": "K7QP-3MZX-W9TA"})
+    with (
+        mock.patch.object(team, "move_in", return_value=moved) as move,
+        mock.patch.object(team, "probe", return_value=_probe()),
+    ):
+        page = client.post("/settings/team/", move_in | {"password": "wrong"}, follow=True)
+        assert "That isn&#x27;t your password" in page.content.decode()
+        assert not move.called
+        page = client.post("/settings/team/", move_in)
     assert move.call_args.args[0].password == "s3cret-Pass"
     assert move.call_args.args[1] == team_dir
-    assert "Close Orvel and open it again" in page.content.decode()
+    assert move.call_args.kwargs == {"user": owner, "password": PASSWORD}
+    page = page.content.decode()
+    assert "Close Orvel and open it again" in page
+    assert "K7QP-3MZX-W9TA" in page and "sam" in page
 
     # The tested string is gone once used.
-    page = client.post("/settings/team/", {"action": "move_in", "confirm": "yes"}, follow=True)
+    page = client.post("/settings/team/", move_in, follow=True)
     assert "Test the connection again" in page.content.decode()
 
 
-def test_join_existing_business(client, owner, team_dir, chain):
+def test_join_existing_business(client, owner, team_dir):
     client.force_login(owner)
     found = _probe(team.ORVEL, business="Asha Tea House", has_business=True)
-    with mock.patch.object(team, "probe", return_value=found):
+    with (
+        mock.patch.object(team, "probe", return_value=found),
+        mock.patch.object(team_roles, "read_gate", return_value=("neondb_gate", "g8te")),
+    ):
         page = client.post("/settings/team/", {"action": "test", "connection": NEON})
         assert "already holds <strong>Asha Tea House" in page.content.decode()
         page = client.post("/settings/team/", {"action": "join", "confirm": "yes"})
     assert "Close Orvel and open it again" in page.content.decode()
-    assert team.load_config(team_dir)["name"] == "neondb"
-    assert "s3cret-Pass" in next(iter(chain.items.values()))
+    config = team.load_config(team_dir)
+    assert config["name"] == "neondb" and config["gate_role"] == "neondb_gate"
+    assert config["business"] == "Asha Tea House"
     assert "s3cret" not in (team_dir / "team.json").read_text()
+    assert not (team_dir / "team-admin.json").exists()
 
     # Until the app restarts, it says so instead of offering anything.
     page = client.get("/settings/team/").content.decode()
     assert "Close Orvel and open it again" in page and "Test the connection" not in page
 
 
-def test_newer_or_foreign_databases_are_refused(client, owner, team_dir, chain):
+def test_newer_or_foreign_databases_are_refused(client, owner, team_dir):
     client.force_login(owner)
     newer = _probe(team.ORVEL, business="B", has_business=True, newer_migrations=True)
     with mock.patch.object(team, "probe", return_value=newer):
@@ -286,20 +275,41 @@ def test_bad_strings_and_unreachable_servers_show_a_message(client, owner, team_
     assert "Couldn" in text and "hidden-pw" not in text
 
 
-def test_leave(client, owner, team_dir, chain):
+def test_leave(client, owner, team_dir):
     target = team.parse(NEON)
-    config = team.save_config(team_dir, target)
-    team.store_secret(target)
-    client.force_login(owner)
+    config = team.save_config(team_dir, target, gate_role="g", gate_password="p")
     with (
         override_settings(SUITE_TEAM=config),
         mock.patch.object(team_views, "_current_round_trip", return_value=12.0),
     ):
+        sign_in_as_team(client, owner)
         page = client.get("/settings/team/").content.decode()
         assert "Leave team mode" in page and "12.0 ms" in page
+        assert "Keep it here" in page  # the admin login isn't on this computer
         page = client.post("/settings/team/", {"action": "leave", "confirm": "yes"})
     assert "will use its own data again" in page.content.decode()
-    assert team.load_config(team_dir) is None and chain.items == {}
+    assert team.load_config(team_dir) is None
+
+
+def sign_in_as_team(client, user, *, admin=None):
+    """Signed in as in team mode, without a team database: a Login in memory
+    whose credentials are the test database's own."""
+    from django.db import connection
+
+    from core import team_login
+
+    client.force_login(user)
+    login = team_login.Login(
+        role_name=connection.settings_dict["USER"] or "",
+        secret=connection.settings_dict["PASSWORD"] or "",
+        user_id=str(user.pk),
+        rank=int(Role.OWNER),
+        admin=admin,
+    )
+    session = client.session
+    session[team_login.SESSION_KEY] = team_login.hold(login)
+    session.save()
+    return login
 
 
 def test_neon_guide(client, owner, team_dir):
@@ -370,10 +380,15 @@ def empty_database():
     yield team.Target(admin["host"], admin["port"], name, admin["user"], admin["password"])
     with psycopg.connect(**admin) as conn:
         conn.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+        # Logins belong to the server, not the database: drop the ones it made.
+        for (role,) in conn.execute(
+            "SELECT rolname FROM pg_roles WHERE starts_with(rolname, %s)", [f"{name}_"]
+        ).fetchall():
+            conn.execute(f'DROP ROLE "{role}"')
 
 
 @needs_postgres
-def test_probe_move_in_and_join(owner, empty_database, tmp_path, chain):
+def test_probe_move_in_and_join(owner, empty_database, tmp_path):
     from contacts import services as contacts
     from core.modules import enable
 
@@ -385,9 +400,61 @@ def test_probe_move_in_and_join(owner, empty_database, tmp_path, chain):
     assert found.state == team.EMPTY and found.can_move_in and found.can_create
     assert found.round_trip_ms >= 0 and found.server_version
 
-    saved = team.move_in(target, tmp_path, user=owner)
-    assert saved.name.startswith(team.BEFORE_TEAM_PREFIX)
-    assert team.load_config(tmp_path)["name"] == target.name
+    sam = User.objects.create_user("sam", password="sams-old-password")
+    User.objects.create_user("gone", password="x", is_active=False)
+    with override_settings(SUITE_TEAM_DIR=tmp_path):
+        moved = team.move_in(target, tmp_path, user=owner, password=PASSWORD)
+        admin = team_admin.unwrap(PASSWORD, username="asha")
+    assert moved.backup.name.startswith(team.BEFORE_TEAM_PREFIX)
+    assert list(moved.temporary) == ["sam"]
+    config = team.load_config(tmp_path)
+    assert config["name"] == target.name and config["business"] == "Asha Tea House"
+    assert config["gate_role"] == team_roles.gate_role(target.name)
+    assert admin == target  # the admin login, locked with the Owner's password
+
+    import psycopg
+
+    def connect(user, password):
+        return psycopg.connect(
+            host=target.host, port=target.port, dbname=target.name, user=user, password=password
+        )
+
+    def login_info(username):
+        with connect(config["gate_role"], config["gate_password"]) as conn:
+            return conn.execute("SELECT * FROM orvel_gate.login_info(%s)", [username]).fetchone()
+
+    # Each active person has their own login, from their (new) password.
+    asha = login_info("Asha")
+    assert asha[0] == team_roles.person_role(target.name, owner.pk)
+    secret = team_login.derive(
+        PASSWORD, asha[1], time_cost=asha[2], memory_cost=asha[3], parallelism=asha[4]
+    )
+    with connect(asha[0], secret) as conn:
+        assert conn.execute("SELECT count(*) FROM contacts_contact").fetchone()[0] == 1
+    found = login_info("sam")
+    secret = team_login.derive(
+        moved.temporary["sam"],
+        found[1],
+        time_cost=found[2],
+        memory_cost=found[3],
+        parallelism=found[4],
+    )
+    with connect(found[0], secret) as conn:
+        changed = conn.execute(
+            "SELECT must_change_password FROM core_user WHERE username = 'sam'"
+        ).fetchone()[0]
+    assert changed is True
+    assert login_info("gone") is None and login_info("nobody") is None
+    with pytest.raises(psycopg.OperationalError):
+        connect(asha[0], "wrong").close()
+    # The gate login reads no tables.
+    with connect(config["gate_role"], config["gate_password"]) as conn:
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            conn.execute("SELECT * FROM core_user")
+        conn.rollback()
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            conn.execute("SELECT * FROM orvel_gate.login")
+    del sam
 
     found = team.probe(target)
     assert found.state == team.ORVEL and found.business == "Asha Tea House"
@@ -403,20 +470,22 @@ def test_probe_move_in_and_join(owner, empty_database, tmp_path, chain):
         password=target.password,
     ) as conn:
         names = [r[0] for r in conn.execute("SELECT name FROM contacts_contact")]
-        moved = conn.execute(
+        entries = conn.execute(
             "SELECT count(*) FROM core_auditentry WHERE object_type = 'team_mode'"
         ).fetchone()[0]
-        users = [r[0] for r in conn.execute("SELECT username FROM core_user")]
+        users = sorted(r[0] for r in conn.execute("SELECT username FROM core_user"))
         logged = " ".join(str(r[0]) for r in conn.execute("SELECT changes FROM core_auditentry"))
-    assert names == ["Acme Traders"] and users == ["asha"] and moved == 1
+    assert names == ["Acme Traders"] and users == ["asha", "gone", "sam"] and entries == 1
     if target.password:
         assert target.password not in logged
 
     with pytest.raises(team.TeamError, match="isn't empty"):
-        team.move_in(target, tmp_path)
+        team.move_in(target, tmp_path, user=owner, password=PASSWORD)
 
     team.leave(tmp_path)
+    assert not (tmp_path / "team-admin.json").exists()
     assert team.join(target, tmp_path).business == "Asha Tea House"
+    assert team.load_config(tmp_path)["gate_password"] == config["gate_password"]
 
     with psycopg.connect(
         host=target.host,

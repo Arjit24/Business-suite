@@ -22,9 +22,9 @@ hiddenimports = []
 for package in [*APPS, "django", "axes", "whitenoise", "waitress", "webview", "argon2",
                 "reportlab", "openpyxl", "defusedxml", "PIL", "platformdirs",
                 "dj_database_url", "uharfbuzz",
-                # Team mode (core.team): Postgres, the keychain, certificate authorities.
-                "django.db.backends.postgresql", "psycopg", "psycopg_binary", "keyring",
-                "certifi"]:
+                # Team mode (core.team): Postgres, certificate authorities.
+                "django.db.backends.postgresql", "psycopg", "psycopg_binary", "certifi",
+                "cryptography"]:
     hiddenimports += collect_submodules(package)
 hiddenimports = [
     name for name in hiddenimports

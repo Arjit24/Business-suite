@@ -15,7 +15,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_safe
 from django.views.defaults import server_error as django_server_error
 
-from core import backup, team
+from core import backup, team, team_login
 from core.roles import Role, role_required
 
 # A tested connection string waits here (in memory only, never in the session,
@@ -81,15 +81,31 @@ def team_setup(request):
                     context["probe"] = team.probe(target)
                     raise team.TeamError("Tick the box to confirm.")
                 if action == "move_in":
-                    saved = team.move_in(target, settings.SUITE_TEAM_DIR, user=request.user)
+                    password = request.POST.get("password", "")
+                    if not request.user.check_password(password):
+                        context["probe"] = team.probe(target)
+                        raise team.TeamError("That isn't your password.")
+                    _strong_enough(request.user, password)
+                    moved = team.move_in(
+                        target, settings.SUITE_TEAM_DIR, user=request.user, password=password
+                    )
                     context["done"] = "moved"
-                    context["saved"] = saved.name
+                    context["saved"] = moved.backup.name
+                    context["temporary"] = sorted(moved.temporary.items())
                 else:
                     context["probe"] = team.join(target, settings.SUITE_TEAM_DIR)
                     context["done"] = "joined"
                 context["where"] = target.where
                 _forget(request)
                 return render(request, "core/team_done.html", context)
+            elif action == "unlock" and context["on"]:
+                _keep_admin_here(request)
+                messages.success(
+                    request,
+                    "The database's admin login is kept on this computer now, locked with your "
+                    "password.",
+                )
+                return redirect("team_setup")
             elif action == "leave" and context["on"]:
                 if request.POST.get("confirm") != "yes":
                     raise team.TeamError("Tick the box to confirm.")
@@ -102,7 +118,50 @@ def team_setup(request):
             messages.error(request, str(error))
     if context["on"]:
         context["round_trip"] = _current_round_trip()
+        login = team_login.current()
+        context["admin_here"] = bool(login and login.admin)
     return render(request, "core/team_setup.html", context)
+
+
+def _strong_enough(user, password) -> None:
+    """Team mode needs a long password; check before moving in."""
+    from django.contrib.auth import password_validation
+    from django.core.exceptions import ValidationError
+
+    from core.passwords import TeamModeLengthValidator
+
+    try:
+        TeamModeLengthValidator(always=True).validate(password, user)
+        password_validation.validate_password(password, user)
+    except ValidationError as error:
+        raise team.TeamError(
+            " ".join(error.messages) + " Change your password first (Security), then move in."
+        ) from None
+
+
+def _keep_admin_here(request) -> None:
+    """An Owner keeps the admin connection on this computer, encrypted under
+    their password, so they can add people and reset passwords here."""
+    from core import team_admin, team_roles
+
+    login = team_login.current()
+    if login is None:
+        raise team.TeamError("Sign in again first.")
+    if not request.user.check_password(request.POST.get("password", "")):
+        raise team.TeamError("That isn't your password.")
+    target = team.parse(request.POST.get("connection", ""))
+    if not team.same_database(target, settings.SUITE_TEAM or {}):
+        raise team.TeamError("That connection string is for another database.")
+    try:
+        team_roles.read_gate(target)  # proves it is this database's admin
+    except team_roles.RoleError as error:
+        raise team.TeamError(str(error)) from None
+    except team.TeamError:
+        raise
+    except Exception as error:  # noqa: BLE001
+        raise team.TeamError(team._friendly(error, target)) from None
+    team_admin.wrap(target, request.POST["password"], username=request.user.get_username())
+    login.admin = target
 
 
 @role_required(Role.OWNER)

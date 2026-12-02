@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 from django.conf import settings
 from django.utils.functional import SimpleLazyObject
 
@@ -35,8 +37,13 @@ def mark_active(groups, path):
 def suite(request):
     """Business name, module menu and settings links for templates/base.html."""
     user = getattr(request, "user", None)
+    team_mode = bool(getattr(settings, "SUITE_TEAM", None))
 
     def profile():
+        if team_mode and not (user and user.is_authenticated):
+            # Nobody is signed in, so there's no way into the team database
+            # (core.team_login): use the name saved when this computer joined.
+            return SimpleNamespace(name=settings.SUITE_TEAM.get("business") or "", currency="")
         if not hasattr(request, "_suite_profile"):
             request._suite_profile = BusinessProfile.objects.only("name", "currency").first()
         return request._suite_profile  # never creates the row

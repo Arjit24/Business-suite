@@ -28,7 +28,10 @@ SUITE_TEAM_DIR = DATA_DIR  # where team.json goes
 SUITE_TEAM = team.load_config(DATA_DIR)  # None: this computer's own database
 
 if SUITE_TEAM:
+    # Everyone connects as their own database login (core.team_login); the
+    # settings hold only the gate login. Sessions stay on this computer.
     DATABASES = {"default": team.database_settings(SUITE_TEAM)}
+    globals().update(team.other_settings(DATA_DIR))
 else:
     DATABASES = {
         "default": {
