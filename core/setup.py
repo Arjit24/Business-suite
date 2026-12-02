@@ -35,6 +35,8 @@ def profile_exists() -> bool:
 
 def is_complete() -> bool:
     global _complete
+    if getattr(settings, "SUITE_TEAM", None):
+        return True  # a team database always holds a business (core.team.move_in / join)
     if not _complete:
         _complete = profile_exists() and owner_exists()
     return _complete

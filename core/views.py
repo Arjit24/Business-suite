@@ -18,7 +18,19 @@ from django.utils.safestring import mark_safe
 from django.views.decorators.http import require_http_methods, require_safe
 from django.views.static import serve
 
-from core import accounts, audit, backup, cloud_backup, daily, mailer, modules, setup, two_factor
+from core import (
+    accounts,
+    audit,
+    backup,
+    cloud_backup,
+    daily,
+    mailer,
+    modules,
+    setup,
+    team_auth,
+    team_login,
+    two_factor,
+)
 from core.account_views import NEW_RECOVERY_KEY
 from core.forms import AuditFilterForm, BusinessProfileForm, SetupForm
 from core.models import AuditEntry, BusinessProfile, User
@@ -50,6 +62,13 @@ class LoginView(auth_views.LoginView):
         """Right password: sign in, or ask for the code first if the person
         has two-step sign-in on."""
         user = form.get_user()
+        login = getattr(self.request, "team_login", None)
+        if login is not None:  # team mode: this person's own database login
+            problem = team_auth.check_database(login)
+            if problem:
+                form.add_error(None, problem)
+                return self.form_invalid(form)
+            self.request.session[team_login.SESSION_KEY] = team_login.hold(login)
         if not two_factor.is_on(user):
             return super().form_valid(form)
         two_factor.remember_pending(self.request, user, user.backend, self.get_success_url())

@@ -1,9 +1,11 @@
 """Team mode: this install uses one Postgres database the business owns.
 
-`team.json` in the data folder says which database (host, port, name and the
-gate login of Phase 7 step 6). It never holds a password with rights. Until
-step 6, the Owner's admin connection string lives in the system keychain
-(`keyring`), never in a file, a log, the audit log or an export.
+`team.json` in the data folder says which database (host, port, name) and
+holds the gate login, whose only right is to look up how a person signs in
+(core.team_login). It never holds a password with any other right. Each
+person connects as their own login; the Owner's admin connection string is
+kept on their computer only encrypted under their password (core.team_admin),
+never in the clear, a log, the audit log or an export.
 
 Settings (`suite.settings.desktop`) read this module before Django is set up,
 so only the standard library is imported at the top; anything that needs
@@ -25,7 +27,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 CONFIG_NAME = "team.json"
-KEYRING_SERVICE = "Orvel team database"
+SESSIONS_DIR = "sessions"  # team mode keeps sign-ins on this computer, not in the database
 DEFAULT_PORT = 5432
 SLOW_MS = 80  # round trips slower than this make every page feel slow
 MIN_SERVER_VERSION = 140000  # Django 5.2 needs PostgreSQL 14 or newer
@@ -121,7 +123,7 @@ def connect_options(host: str, extra: dict | None = None) -> dict:
     return options
 
 
-# --- team.json and the keychain ------------------------------------------------
+# --- team.json -------------------------------------------------------------------
 
 
 def config_path(data_dir) -> Path:
@@ -141,13 +143,15 @@ def load_config(data_dir) -> dict | None:
     return config
 
 
-def save_config(data_dir, target: Target) -> dict:
-    """Write team.json (owner-only): where the database is, never a password."""
+def save_config(data_dir, target: Target, *, gate_role="", gate_password="", business="") -> dict:
+    """Write team.json (owner-only): where the database is, and the gate login."""
     config = {
         "host": target.host,
         "port": target.port,
         "name": target.name,
-        "gate_role": "",  # Phase 7 step 6 fills this in
+        "gate_role": gate_role,
+        "gate_password": gate_password,  # can only call orvel_gate.login_info
+        "business": business,  # shown on the sign-in page, which can't read the database
         "options": {k: v for k, v in target.options.items() if k == "channel_binding"},
     }
     path = config_path(data_dir)
@@ -160,73 +164,47 @@ def save_config(data_dir, target: Target) -> dict:
 
 
 def remove_config(data_dir) -> None:
-    config = load_config(data_dir)
-    if config:
-        forget_secret(config)
     config_path(data_dir).unlink(missing_ok=True)
-
-
-def _keyring_name(config: dict) -> str:
-    return f"{config['host']}:{config.get('port') or DEFAULT_PORT}/{config['name']}"
-
-
-def store_secret(target: Target) -> None:
-    """Keep the admin login in the system keychain. Step 6 replaces this with a
-    copy wrapped by the Owner's password."""
-    import keyring
-    from keyring.errors import KeyringError
-
-    config = {"host": target.host, "port": target.port, "name": target.name}
-    try:
-        keyring.set_password(
-            KEYRING_SERVICE,
-            _keyring_name(config),
-            json.dumps({"user": target.user, "password": target.password}),
-        )
-    except KeyringError:
-        raise TeamError(
-            "This computer's keychain didn't accept the database login. "
-            "Unlock the keychain and try again."
-        ) from None
-
-
-def load_secret(config: dict) -> tuple[str, str] | None:
-    """(user, password) from the keychain, or None when it has none."""
-    try:
-        import keyring
-
-        stored = keyring.get_password(KEYRING_SERVICE, _keyring_name(config))
-        if not stored:
-            return None
-        found = json.loads(stored)
-        return found["user"], found["password"]
-    except Exception:  # a broken keychain means "no login here"
-        return None
-
-
-def forget_secret(config: dict) -> None:
-    with contextlib.suppress(Exception):
-        import keyring
-
-        keyring.delete_password(KEYRING_SERVICE, _keyring_name(config))
+    (Path(data_dir) / "team-admin.json").unlink(missing_ok=True)  # core.team_admin.FILE_NAME
 
 
 def database_settings(config: dict) -> dict:
-    """Django's DATABASES["default"] for team mode."""
-    login = load_secret(config)
-    user, password = login if login else (config.get("gate_role") or "", "")
+    """Django's DATABASES["default"] for team mode: the gate login. Requests
+    by a signed-in person use their own login (core.db_backends.team)."""
     return {
-        "ENGINE": "django.db.backends.postgresql",
+        "ENGINE": "core.db_backends.team",
         "HOST": config["host"],
         "PORT": int(config.get("port") or DEFAULT_PORT),
         "NAME": config["name"],
-        "USER": user,
-        "PASSWORD": password,
+        "USER": config.get("gate_role") or "",
+        "PASSWORD": config.get("gate_password") or "",
         # Opening a TLS connection to a far-away server is slow; keep it open
         # and check it before reuse, so a dropped connection is replaced.
         "CONN_MAX_AGE": 300,
         "CONN_HEALTH_CHECKS": True,
         "OPTIONS": connect_options(config["host"], config.get("options")),
+    }
+
+
+def other_settings(data_dir) -> dict:
+    """Settings that change in team mode, besides the database.
+
+    - Sessions are files on this computer: the shared database must not hold
+      anything that would let one person act as another.
+    - django-axes counts failed sign-ins in memory (the gate login can't
+      write to the database before anyone is signed in).
+    - Signing in goes through the person's database login (core.team_auth).
+    """
+    sessions = Path(data_dir) / SESSIONS_DIR
+    sessions.mkdir(mode=0o700, exist_ok=True)
+    return {
+        "SESSION_ENGINE": "django.contrib.sessions.backends.file",
+        "SESSION_FILE_PATH": str(sessions),
+        "AXES_HANDLER": "axes.handlers.cache.AxesCacheHandler",
+        "AUTHENTICATION_BACKENDS": [
+            "axes.backends.AxesStandaloneBackend",
+            "core.team_auth.TeamBackend",
+        ],
     }
 
 
@@ -413,19 +391,36 @@ def _team_connection(target: Target):
             delattr(connections._connections, TEAM_ALIAS)
 
 
-def move_in(target: Target, data_dir, *, user=None) -> Path:
+@dataclass
+class Moved:
+    """What moving in did: the backup saved first, and the temporary passwords
+    everyone but the Owner who moved got (shown once, never stored)."""
+
+    backup: Path
+    temporary: dict = field(default_factory=dict, repr=False)  # username -> password
+
+
+def move_in(target: Target, data_dir, *, user, password: str) -> Moved:
     """Copy this install's data into an empty team database, then switch to it.
 
     Uses the backup path: a backup of the current data is saved first (it is
     also what gets loaded), the team database gets the same tables through
-    migrations, and the backup's records are loaded in one transaction.
-    Returns the backup. Nothing switches over if anything fails.
+    migrations, the gate login and everyone's own login are made, and the
+    backup's records are loaded in one transaction. Nothing switches over if
+    anything fails.
+
+    `user` is the Owner moving in and `password` their Orvel password (checked
+    by the caller): it makes their database login and encrypts the admin
+    connection on this computer (core.team_admin). Nobody else's password is
+    known here, so every other active person gets a temporary one, which they
+    change at their next sign-in.
     """
+    from django.contrib.auth.hashers import make_password
     from django.core.management import call_command
     from django.db import DatabaseError, transaction
 
-    from core import audit, backup
-    from core.models import AuditEntry
+    from core import accounts, audit, backup, team_admin, team_roles
+    from core.models import AuditEntry, User
 
     found = probe(target)
     if not found.can_move_in:
@@ -434,6 +429,12 @@ def move_in(target: Target, data_dir, *, user=None) -> Path:
         raise TeamError(
             "That login can't create tables. Use the database owner's connection string."
         )
+    people = list(User.objects.filter(is_active=True).only("pk", "username"))
+    temporary = {
+        person.get_username(): accounts.temporary_password()
+        for person in people
+        if person.pk != user.pk
+    }
     saved = backup.save_backup(BEFORE_TEAM_PREFIX)
     try:
         with (
@@ -443,29 +444,62 @@ def move_in(target: Target, data_dir, *, user=None) -> Path:
         ):
             data_path = archive.extract(backup.DATA, work)
             call_command("migrate", database=team.alias, interactive=False, verbosity=0)
+            gate, gate_password = team_roles.install(target)
+            for person in people:
+                team_roles.put_login(
+                    target,
+                    username=person.get_username(),
+                    user_pk=person.pk,
+                    password=temporary.get(person.get_username(), password),
+                )
             with transaction.atomic(using=team.alias):
                 backup._empty_backed_up_tables(team)
                 call_command("loaddata", data_path, database=team.alias, verbosity=0)
+                for username, temp in temporary.items():
+                    User.objects.using(team.alias).filter(username=username).update(
+                        password=make_password(temp), must_change_password=True
+                    )
                 # The move goes in the audit log here and in the team database.
                 entry = audit.record(
                     AuditEntry.Action.UPDATE,
                     object_type="team_mode",
                     object_label=f"Moved the data to the team database {target.where}",
-                    changes={"database": target.where, "backup": saved.name},
+                    changes={
+                        "database": target.where,
+                        "backup": saved.name,
+                        "temporary_passwords": sorted(temporary),
+                    },
                     user=user,
                 )
                 entry._state.adding = True  # a new row in the team database
                 entry.save(using=team.alias, force_insert=True)
     except DatabaseError as error:
         raise TeamError(_friendly(error, target)) from None
-    store_secret(target)
-    save_config(data_dir, target)
-    return saved
+    team_admin.wrap(target, password, username=user.get_username())
+    save_config(
+        data_dir,
+        target,
+        gate_role=gate,
+        gate_password=gate_password,
+        business=found.business or _business_name(),
+    )
+    return Moved(saved, temporary)
+
+
+def _business_name() -> str:
+    from core.models import BusinessProfile
+
+    found = BusinessProfile.objects.only("name").first()
+    return found.name if found else ""
 
 
 def join(target: Target, data_dir) -> Probe:
     """Use a database that already holds an Orvel business. This computer's own
-    data stays in its folder, unused until team mode is switched off."""
+    data stays in its folder, unused until team mode is switched off. The
+    connection string is used once, to read the gate login, and not kept:
+    an Owner can keep it here later, under their password (Team mode page)."""
+    from core import team_roles
+
     found = probe(target)
     if found.state != ORVEL or not found.has_business:
         raise TeamError("That database doesn't hold an Orvel business.")
@@ -473,9 +507,24 @@ def join(target: Target, data_dir) -> Probe:
         raise TeamError(
             "That business is on a newer version of Orvel. Update Orvel on this computer first."
         )
-    store_secret(target)
-    save_config(data_dir, target)
+    try:
+        gate, gate_password = team_roles.read_gate(target)
+    except team_roles.RoleError as error:
+        raise TeamError(str(error)) from None
+    except Exception as error:  # noqa: BLE001 - e.g. a database from before step 6
+        raise TeamError(_friendly(error, target)) from None
+    save_config(
+        data_dir, target, gate_role=gate, gate_password=gate_password, business=found.business
+    )
     return found
+
+
+def same_database(target: Target, config: dict) -> bool:
+    return (target.host, target.port, target.name) == (
+        config.get("host"),
+        int(config.get("port") or DEFAULT_PORT),
+        config.get("name"),
+    )
 
 
 def leave(data_dir) -> None:

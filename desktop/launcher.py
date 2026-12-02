@@ -142,8 +142,12 @@ def prepare_database(on_wait=None) -> None:
     import django
 
     django.setup()
-    from core import schema_guard
+    from core import schema_guard, team
 
+    if team.is_on():
+        # Nobody is signed in yet, and only the gate login is here: the
+        # version check and any update happen at sign-in (core.team_auth).
+        return
     if schema_guard.prepare(apply_migrations, on_wait=on_wait):
         log.info("Database updated")
 
@@ -232,17 +236,22 @@ def keep_daily_backups() -> None:
     def loop():
         while True:
             try:
-                made = backup.auto_backup()
-                if made:
-                    log.info("Saved automatic backup %s", made.name)
-                from core import cloud_backup
+                from core import cloud_backup, daily
+                from core.roles import Role
+                from core.team_auth import background
 
-                sent = cloud_backup.auto_send()
-                if sent:
-                    log.info("Sent encrypted backup %s", sent)
-                from core import daily
-
-                daily.run()  # recurring invoices, reminders: once a day
+                # In team mode: only while an Owner (backups) or a Manager
+                # (daily jobs) is signed in here, as them (core.team_auth).
+                with background(Role.OWNER) as can:
+                    made = backup.auto_backup() if can else None
+                    if made:
+                        log.info("Saved automatic backup %s", made.name)
+                    sent = cloud_backup.auto_send() if can else None
+                    if sent:
+                        log.info("Sent encrypted backup %s", sent)
+                with background(Role.MANAGER) as can:
+                    if can:
+                        daily.run()  # recurring invoices, reminders: once a day
             except Exception:
                 log.exception("Automatic backup failed")
             finally:

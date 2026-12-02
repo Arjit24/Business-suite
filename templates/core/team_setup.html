@@ -21,7 +21,22 @@
       <dt>Database</dt><dd class="mono">{{ config.name }}</dd>
       <dt>Round trip</dt><dd>{% if round_trip is not None %}{{ round_trip }} ms{% if round_trip > slow_ms %} <small class="muted">· slow: pages will take longer</small>{% endif %}{% else %}<span class="muted">can't measure right now</span>{% endif %}</dd>
     </dl>
-    <p class="muted">Everyone who opens Orvel on a computer connected to this database works on the same business. The database login is kept in this computer's keychain.</p>
+    <p class="muted">Everyone who opens Orvel on a computer connected to this database works on the same business. Each person connects as their own database login, made from their Orvel password; this computer keeps no password that can read your data.</p>
+  </article>
+  <article>
+    <header><h3>{% icon "lock" %} Admin login on this computer</h3>{% if admin_here %}{% badge "Unlocked" "green" %}{% else %}{% badge "Not here" "grey" %}{% endif %}</header>
+    {% if admin_here %}
+    <p>The database's admin login is kept on this computer, locked with your password. While you're signed in here you can add people, reset passwords and switch people off.</p>
+    {% else %}
+    <p>Adding people, resetting passwords and switching people off need the database's admin login. Paste the connection string from your database provider to keep it here, locked with your password.</p>
+    <form method="post" autocomplete="off">{% csrf_token %}<input type="hidden" name="action" value="unlock">
+      <label for="team-admin-conn">Connection string</label>
+      <textarea id="team-admin-conn" name="connection" rows="3" spellcheck="false" autocomplete="off" class="mono" required></textarea>
+      <label for="team-admin-pw">Your password</label>
+      <input id="team-admin-pw" type="password" name="password" autocomplete="current-password" required>
+      <button type="submit">{% icon "lock" %}Keep it here</button>
+    </form>
+    {% endif %}
   </article>
   <article style="border-color:#F5C2BD">
     <header><h3>{% icon "log-out" %} Leave team mode</h3></header>
@@ -47,7 +62,11 @@
     {% else %}
     <p>The database is empty. Move this computer's business into it: everything is copied, and a backup of it is saved here first. Afterwards this computer uses the team database.</p>
     <p class="muted">Uploaded pictures and documents stay on this computer for now.</p>
+    <p>Everyone gets their own login to the database, made from their Orvel password. Everyone else gets a temporary password, shown once on the next page, which they change when they next sign in. Team mode needs passwords of at least 12 characters.</p>
     <form method="post">{% csrf_token %}<input type="hidden" name="action" value="move_in">
+      <label for="team-move-pw">Your password</label>
+      <input id="team-move-pw" type="password" name="password" autocomplete="current-password" required>
+      <small class="helptext">It makes your own database login and locks the admin login on this computer.</small>
       <label class="checkbox"><input type="checkbox" name="confirm" value="yes" required>Copy {{ business_name }} into {{ probe.target.where }}</label>
       <div class="actions"><button type="submit">{% icon "upload" %}Move my data in</button></div>
     </form>
@@ -76,7 +95,7 @@
     <form method="post" autocomplete="off">{% csrf_token %}<input type="hidden" name="action" value="test">
       <label for="team-conn">Connection string</label>
       <textarea id="team-conn" name="connection" rows="3" spellcheck="false" autocomplete="off" class="mono" required></textarea>
-      <small class="helptext">It's checked first; nothing changes until you choose. The password is kept in this computer's keychain, never in a file.</small>
+      <small class="helptext">It's checked first; nothing changes until you choose. It is kept on this computer only locked with your password, never as it is.</small>
       <button type="submit">{% icon "server" %}Test the connection</button>
     </form>
   </article>
