@@ -188,6 +188,10 @@ SUITE_BACKUP_KEEP = 7  # automatic backups kept
 SUITE_CLOUD_BACKUP_CONFIG = BASE_DIR / "cloud-backup.json"  # set in desktop/server settings
 SUITE_EMAIL_CONFIG = BASE_DIR / "email.json"  # set in desktop/server settings
 SUITE_DAILY_STATE = BASE_DIR / "daily.json"  # set in desktop/server settings
+# Team mode (core.team): desktop settings set the folder for team.json and,
+# when it's there, the team database. None: not available / not in use.
+SUITE_TEAM_DIR = None
+SUITE_TEAM = None
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
