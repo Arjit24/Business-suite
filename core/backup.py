@@ -351,9 +351,11 @@ def _backed_up(model) -> bool:
     return not any(meta.app_label == rule or meta.label_lower == rule for rule in DUMP_EXCLUDE)
 
 
-def _empty_backed_up_tables() -> None:
+def _empty_backed_up_tables(conn=None) -> None:
     """Delete the rows a backup replaces. Content types, permissions and
-    sign-in records stay: migrate made them and the backup refers to them."""
+    sign-in records stay: migrate made them and the backup refers to them.
+    `conn` is another database connection (team mode moving in)."""
+    conn = conn or connection
     tables = sorted(
         {
             model._meta.db_table
@@ -362,17 +364,17 @@ def _empty_backed_up_tables() -> None:
         }
     )
     # Cascade also clears the admin history, which points at users.
-    statements = connection.ops.sql_flush(no_style(), tables, allow_cascade=True)
-    if connection.vendor == "postgresql":
+    statements = conn.ops.sql_flush(no_style(), tables, allow_cascade=True)
+    if conn.vendor == "postgresql":
         # Postgres won't truncate a table with foreign-key checks still pending
         # in this transaction: run them now, and defer them again for the load.
-        with connection.cursor() as cursor:
+        with conn.cursor() as cursor:
             cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
-        connection.ops.execute_sql_flush(statements)
-        with connection.cursor() as cursor:
+        conn.ops.execute_sql_flush(statements)
+        with conn.cursor() as cursor:
             cursor.execute("SET CONSTRAINTS ALL DEFERRED")
         return
-    connection.ops.execute_sql_flush(statements)
+    conn.ops.execute_sql_flush(statements)
 
 
 def _replace_media(archive) -> None:

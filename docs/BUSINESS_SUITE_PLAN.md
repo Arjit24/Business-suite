@@ -257,6 +257,10 @@ Modules talk to each other through **service functions and Django signals**, not
 
 **Status (2026-11-28): built.** Reports for any period (sales, purchases, expenses, stock value, hours, estimated profit, CSV); email through the business's own SMTP (send quotes and invoices, overdue reminders, follow-up emails); recurring invoices; daily jobs (`manage.py daily`).
 
+### Phase 7: Team mode (bring your own database)
+
+**Status (2026-12-02): planned** in `docs/PHASE7_TEAM_MODE.md`: every install of a team connects to one Postgres database the business owns (Neon free plan to start), with a Postgres login per person and permissions enforced by the database.
+
 ### Next: pick from "Next"
 Plugin system (first: CSV export, India GST/Tally pack), Expenses, Appointments, Dashboards, Employee directory, Leave, PWA, encrypted cloud backups, 2FA.
 

@@ -79,4 +79,5 @@ def suite(request):
         "asset_version": asset_version(),
         "suite_version": SUITE_VERSION,
         "suite_website": getattr(settings, "SUITE_WEBSITE_URL", ""),
+        "suite_team_available": bool(getattr(settings, "SUITE_TEAM_DIR", None)),
     }

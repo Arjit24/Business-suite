@@ -13,3 +13,5 @@ defusedxml==0.7.1  # openpyxl uses it to read Excel files safely
 segno==1.6.6  # QR codes for setting up two-step sign-in
 cryptography==50.0.2  # encrypts backups before they leave the computer (AES-GCM)
 psycopg[binary]==3.3.9
+keyring==25.7.0  # team mode: the database login in the system keychain (core.team)
+certifi==2026.11.20  # team mode: certificate authorities to check the database server
