@@ -7,8 +7,8 @@ compute)` keeps the answer for the rest of the request.
 
 Outside a request (management commands, daily jobs, tests that call
 functions directly) nothing is kept, so callers always see fresh data. Saving
-a BusinessProfile or ModuleState drops what was kept, so a page that changes
-them and then reads them sees the change.
+or deleting any row drops everything kept, so a page that changes something
+and then reads it sees the change.
 """
 
 from contextvars import ContextVar
@@ -53,12 +53,9 @@ def _finish(**kwargs):
 
 
 def _changed(sender, **kwargs):
-    from core.models import BusinessProfile, ModuleState
-
-    if sender is BusinessProfile:
-        forget("business_profile")
-    elif sender is ModuleState:
-        forget("enabled_modules")
+    # Any save or delete may change a kept answer (a person linked to an
+    # account, a module switched on), and pages that only read save nothing.
+    forget()
 
 
 request_started.connect(_start, dispatch_uid="core.request_cache.start")

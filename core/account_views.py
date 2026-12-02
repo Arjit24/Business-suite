@@ -7,6 +7,7 @@ from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.core.exceptions import ValidationError
+from django.db.models import Exists, OuterRef
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils.decorators import method_decorator
@@ -14,8 +15,8 @@ from django.views.decorators.http import require_http_methods, require_safe
 
 from core import accounts, mailer, two_factor
 from core.forms import ForgotPasswordForm, RecoverForm, UserForm
-from core.models import User
-from core.roles import Role, get_role, role_required
+from core.models import TwoFactor, User
+from core.roles import Role, get_role, role_required, with_roles
 
 ROLES = {"owner": Role.OWNER, "manager": Role.MANAGER, "staff": Role.STAFF}
 NEW_RECOVERY_KEY = "suite_new_recovery_key"  # session: show a fresh key once
@@ -27,14 +28,17 @@ NEW_RECOVERY_KEY = "suite_new_recovery_key"  # session: show a fresh key once
 @role_required(Role.OWNER)
 @require_safe
 def users(request):
-    people = User.objects.order_by("-is_active", "username")
+    confirmed = TwoFactor.objects.filter(user=OuterRef("pk"), confirmed_at__isnull=False)
+    people = User.objects.order_by("-is_active", "username").annotate(
+        has_two_factor=Exists(confirmed)
+    )
     rows = [
         {
             "user": u,
             "role": get_role(u) if u.is_active else None,
-            "two_factor": two_factor.is_on(u),
+            "two_factor": u.has_two_factor,
         }
-        for u in people
+        for u in with_roles(people)
     ]
     return render(request, "core/users.html", {"rows": rows, "email_ready": accounts.email_ready()})
 

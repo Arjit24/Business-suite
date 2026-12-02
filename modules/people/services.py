@@ -7,6 +7,7 @@ from django.db import transaction
 from django.db.models import Count, Q, QuerySet
 from django.utils import timezone
 
+from core.request_cache import cached
 from core.uploads import check_photo_or_pdf
 from modules.people.models import Department, Document, Employee
 
@@ -52,7 +53,8 @@ def employee_for(user) -> Employee | None:
     """The employee record linked to a sign-in account, if any."""
     if user is None or not user.is_authenticated:
         return None
-    return Employee.objects.filter(user=user).first()
+    # Asked for several times on most Leave pages: read it once per request.
+    return cached(f"employee_for:{user.pk}", Employee.objects.filter(user=user).first)
 
 
 def names(ids) -> dict:
@@ -73,7 +75,8 @@ def report_ids(user) -> list:
     me = employee_for(user)
     if me is None:
         return []
-    return list(Employee.objects.filter(manager=me).values_list("pk", flat=True))
+    reports = Employee.objects.filter(manager=me).values_list("pk", flat=True)
+    return list(cached(f"report_ids:{me.pk}", lambda: list(reports)))
 
 
 def can_see_private(user, employee: Employee) -> bool:

@@ -868,11 +868,16 @@ def report(kind, start, end) -> dict:
     found = Document.objects.filter(
         kind=kind, status=Status.ISSUED, issue_date__gte=start, issue_date__lt=end
     )
-    totals = found.aggregate(
-        subtotal=Sum("subtotal"), tax=Sum("tax_total"), total=Sum("total"), paid=Sum("amount_paid")
-    )
-    months = {}
-    for issue_date, total in found.values_list("issue_date", "total"):
+    # Totals, the count and the months from one pass over the documents.
+    totals = {"subtotal": ZERO, "tax": ZERO, "total": ZERO, "paid": ZERO}
+    months, count = {}, 0
+    rows = found.values_list("issue_date", "subtotal", "tax_total", "total", "amount_paid")
+    for issue_date, subtotal, tax, total, paid in rows:
+        count += 1
+        totals["subtotal"] += subtotal
+        totals["tax"] += tax
+        totals["total"] += total
+        totals["paid"] += paid
         key = _month_key(issue_date)
         months[key] = months.get(key, ZERO) + total
     by_contact = list(
@@ -888,11 +893,11 @@ def report(kind, start, end) -> dict:
     )
     payments = Payment.objects.filter(document__kind=kind, date__gte=start, date__lt=end)
     return {
-        "count": found.count(),
-        "subtotal": totals["subtotal"] or ZERO,
-        "tax": totals["tax"] or ZERO,
-        "total": totals["total"] or ZERO,
-        "outstanding": (totals["total"] or ZERO) - (totals["paid"] or ZERO),
+        "count": count,
+        "subtotal": totals["subtotal"],
+        "tax": totals["tax"],
+        "total": totals["total"],
+        "outstanding": totals["total"] - totals["paid"],
         "months": [{"month": k, "total": v} for k, v in sorted(months.items())],
         "by_contact": by_contact,
         "by_product": by_product,

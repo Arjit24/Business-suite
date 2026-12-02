@@ -51,18 +51,18 @@ def leave_settings() -> LeaveSettings:
 
 def leave_types(active_only: bool = False) -> QuerySet:
     """The kinds of leave, made with the usual ones the first time."""
-    found = LeaveType.objects.all()
-    if not found:  # evaluated once: iterating `found` later costs no query
-        for position, (name, allowance, paid, approval) in enumerate(DEFAULT_TYPES):
-            LeaveType.objects.create(
-                name=name,
-                allowance=allowance,
-                paid=paid,
-                needs_approval=approval,
-                position=position,
-            )
-        found = LeaveType.objects.all()
-    return found.filter(is_active=True) if active_only else found
+    found = LeaveType.objects.filter(is_active=True) if active_only else LeaveType.objects.all()
+    if found or LeaveType.objects.exists():  # `found` is kept: iterating it costs no query
+        return found
+    for position, (name, allowance, paid, approval) in enumerate(DEFAULT_TYPES):
+        LeaveType.objects.create(
+            name=name,
+            allowance=allowance,
+            paid=paid,
+            needs_approval=approval,
+            position=position,
+        )
+    return LeaveType.objects.filter(is_active=True) if active_only else LeaveType.objects.all()
 
 
 def holidays(start: date | None = None, end: date | None = None) -> QuerySet:

@@ -38,10 +38,11 @@ class ExpenseError(ValueError):
 
 def categories(active_only: bool = False) -> QuerySet:
     """The categories, made with the usual ones the first time."""
-    if not Category.objects.exists():
+    found = Category.objects.all()
+    if not found:  # evaluated once: iterating `found` later costs no query
         for position, name in enumerate(DEFAULT_CATEGORIES):
             Category.objects.create(name=name, position=position)
-    found = Category.objects.all()
+        found = Category.objects.all()
     return found.filter(is_active=True) if active_only else found
 
 
@@ -119,12 +120,16 @@ def delete_expense(expense: Expense) -> None:
 def by_month(months: int = 6, *, user=None) -> list[dict]:
     """Spent per month for the last `months` months, oldest first."""
     first = add_months(month_start(), -(months - 1))
-    rows = []
-    for i in range(months):
-        start = add_months(first, i)
-        spent = total(expenses(user=user, start=start, end=add_months(start, 1)))
-        rows.append({"start": start, "label": start.strftime("%b"), "total": spent})
-    return rows
+    starts = [add_months(first, i) for i in range(months)]
+    sums = {
+        f"m{i}": Sum("amount", filter=Q(date__gte=start, date__lt=add_months(start, 1)))
+        for i, start in enumerate(starts)
+    }
+    totals = expenses(user=user).aggregate(**sums)  # every month in one query
+    return [
+        {"start": start, "label": start.strftime("%b"), "total": totals[f"m{i}"] or ZERO}
+        for i, start in enumerate(starts)
+    ]
 
 
 def by_category(start, end, *, user=None) -> list[dict]:
@@ -215,9 +220,9 @@ def invoice_expenses(customer_id, *, user=None) -> dict:
 def report(start, end) -> dict:
     """Everything spent from `start` up to, not including, `end`."""
     found = expenses(start=start, end=end)
-    totals = found.aggregate(total=Sum("amount"), tax=Sum("tax_amount"))
+    totals = found.aggregate(total=Sum("amount"), tax=Sum("tax_amount"), count=Count("pk"))
     return {
-        "count": found.count(),
+        "count": totals["count"],
         "total": totals["total"] or ZERO,
         "tax": totals["tax"] or ZERO,
         "by_category": by_category(start, end),

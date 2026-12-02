@@ -149,13 +149,16 @@ def board(*, project=None, assignee=None) -> list[dict]:
     if project is None:
         found = found.filter(project__status__in=[Project.Status.PLANNED, Project.Status.ACTIVE])
     since = timezone.now() - timedelta(days=14)
-    columns = []
-    for value, label in Task.Status.choices:
-        column = found.filter(status=value)
-        if value == Task.Status.DONE:
-            column = column.filter(completed_at__gte=since)
-        columns.append({"status": value, "label": label, "tasks": list(column)})
-    return columns
+    shown = found.exclude(status=Task.Status.DONE) | found.filter(
+        status=Task.Status.DONE, completed_at__gte=since
+    )
+    by_status = {}
+    for task in shown:  # every column in one query
+        by_status.setdefault(task.status, []).append(task)
+    return [
+        {"status": value, "label": label, "tasks": by_status.get(value, [])}
+        for value, label in Task.Status.choices
+    ]
 
 
 def save_task(task: Task) -> Task:
