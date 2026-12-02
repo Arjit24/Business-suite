@@ -467,3 +467,29 @@ def test_staff_ask_for_leave_and_log_time_through_the_app(client, everyone):
     form = {"project": str(project.pk), "date": "2027-03-02", "hours": "2.5", "billable": "on"}
     assert client.post("/projects/time/new/", form).status_code == 302
     assert TimeEntry.objects.get().user == staff
+
+
+@needs_postgres
+def test_owners_back_up_everything_and_daily_jobs_run_as_managers(everyone):
+    import io
+    import json
+    import zipfile
+
+    from core import backup, daily
+    from modules.projects import services as projects
+    from modules.projects.models import Project
+
+    projects.log_time(
+        user=everyone["staff"], project=projects.save_project(Project(name="P")), hours=Decimal(1)
+    )
+    TwoFactor.objects.create(user=everyone["staff"], secret="S" * 32)
+    with as_database_login(everyone["owner"]):
+        data = io.BytesIO()
+        backup.write_backup(data)
+    with zipfile.ZipFile(data) as archive:
+        rows_ = json.loads(archive.read(backup.DATA))
+    models = {row["model"] for row in rows_}
+    assert {"core.user", "core.twofactor", "projects.timeentry"} <= models
+    assert all(row["fields"].get("password", "x") for row in rows_ if row["model"] == "core.user")
+    with as_database_login(everyone["manager"]):
+        daily.run(force=True)
