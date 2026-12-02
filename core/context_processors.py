@@ -37,9 +37,7 @@ def suite(request):
     user = getattr(request, "user", None)
 
     def profile():
-        if not hasattr(request, "_suite_profile"):
-            request._suite_profile = BusinessProfile.objects.only("name", "currency").first()
-        return request._suite_profile  # never creates the row
+        return BusinessProfile.current()  # never creates the row
 
     def business_name():
         found = profile()

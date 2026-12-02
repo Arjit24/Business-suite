@@ -141,10 +141,14 @@ def app_label_for(key: str) -> str:
 
 def enabled_keys() -> set[str]:
     from core.models import ModuleState
+    from core.request_cache import cached
 
-    known = _registry().keys()
-    on = ModuleState.objects.filter(enabled=True).values_list("key", flat=True)
-    return {key for key in on if key in known}
+    def read():
+        known = _registry().keys()
+        on = ModuleState.objects.filter(enabled=True).values_list("key", flat=True)
+        return frozenset(key for key in on if key in known)
+
+    return set(cached("enabled_modules", read))  # read once per request
 
 
 def is_enabled(key: str) -> bool:
