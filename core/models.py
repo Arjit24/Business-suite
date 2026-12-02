@@ -314,3 +314,27 @@ class JobRun(BaseModel):
         cls.objects.update_or_create(
             name=name, defaults={"ran_at": timezone.now(), "done": list(done)}
         )
+
+
+class TeamInvite(Audited, BaseModel):
+    """A one-time code that lets another computer join the team (team mode).
+
+    Only a hash of the code is kept: the code itself is shown once to the
+    Owner who made it. A new install uses it through the gate login and
+    `orvel_gate.use_invite` (core.team_invites), which marks it used, once.
+    """
+
+    audit_redact = frozenset({"code_hash"})
+
+    code_hash = models.CharField(max_length=64, unique=True)  # sha256 of the secret part
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+    used_on = models.CharField(max_length=100, blank=True)  # the joining computer's name
+    created_by_id = models.UUIDField(null=True, blank=True)
+    created_by_label = models.CharField(max_length=150, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Team invite by {self.created_by_label or 'system'}"
