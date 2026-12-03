@@ -195,10 +195,23 @@ def read(employee, *, notes: bool) -> dict | None:
     return values
 
 
+def _actor():
+    """The person whose keys are open here, if anyone's."""
+    held = user_keys.current()
+    if held is None or not held.keys:
+        return None
+    return get_user_model().objects.filter(pk=held.user_id, is_active=True).first()
+
+
 def _hr_or_wait() -> bytes | None:
-    """The HR key, or None when there's none yet (things wait in the clear
-    as before). Locked when there is one this person can't open."""
+    """The HR key (made now if an Owner is here and there's none yet, e.g.
+    People was switched on after they signed in), or None when there's none
+    yet (things wait in the clear as before). Locked when there is one this
+    person can't open."""
     found = hr_key()
+    if found is None and not exists():
+        actor = _actor()
+        found = ensure_hr_key(actor) if actor is not None else None
     if found is None and exists():
         raise Locked(
             "Private details are locked for you, so they can't be changed here. "
@@ -351,10 +364,7 @@ def _share(hr: bytes) -> None:
 
 def sync(user=None) -> None:
     """The "keys.sync" hook (see the top of this module)."""
-    held = user_keys.current()
-    if held is None or not held.keys:
-        return
-    actor = get_user_model().objects.filter(pk=held.user_id, is_active=True).first()
+    actor = _actor()
     if actor is None:
         return
     hr = ensure_hr_key(actor)

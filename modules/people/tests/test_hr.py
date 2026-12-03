@@ -85,6 +85,19 @@ def test_the_first_owner_to_sign_in_makes_the_hr_key(olga):
     assert HRKey.objects.count() == 1 and hr_holders() == {"olga"}
 
 
+def test_people_switched_on_after_the_owner_signed_in(olga):
+    from core.modules import disable
+
+    disable("people")
+    client = sign_in(olga)  # no HR key: People was off
+    assert not hr.exists()
+    enable("people")
+    sam = Employee.objects.create(name="Sam Lee")
+    with user_keys.using(held(client)):
+        services.save_private(sam, {"personal_phone": PHONE})
+    assert hr.exists() and PrivateRecord.objects.get(employee=sam).details
+
+
 def test_nothing_private_is_stored_in_the_clear(team):
     record = PrivateRecord.objects.get(employee=team.record)
     stored = json.dumps(list(PrivateRecord.objects.values()), default=str)
