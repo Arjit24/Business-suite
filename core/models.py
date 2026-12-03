@@ -347,3 +347,55 @@ class TeamInvite(Audited, BaseModel):
 
     def __str__(self):
         return f"Team invite by {self.created_by_label or 'system'}"
+
+
+class SharedSetting(Audited, BaseModel):
+    """Settings every install of a team uses (team mode): one row per kind,
+    "email" (core.mailer) and "cloud_backup" (core.cloud_backup).
+
+    A single-computer install keeps these in files in the data folder instead;
+    core.shared_settings chooses. `secret` (the mail password, storage keys)
+    is readable by Owners' logins only, and the whole "cloud_backup" row too
+    (core/db_access.py). `status` is what the app notes as it works (the last
+    cloud backup), not a setting, so it isn't in the audit log.
+    """
+
+    audit_redact = frozenset({"secret"})
+    audit_exclude = frozenset({"status"})
+
+    name = models.CharField(max_length=50, unique=True)
+    value = models.JSONField(default=dict, blank=True)
+    secret = models.JSONField(default=dict, blank=True)
+    status = models.JSONField(default=dict, blank=True)
+
+    def __str__(self):
+        return f"{self.name} settings"
+
+
+class OutgoingEmail(BaseModel):
+    """An email waiting to be sent by an Owner's computer (team mode).
+
+    In team mode only Owners' logins can read the mail password, so an email
+    asked for by anyone else (an invoice emailed by Staff, a Manager's
+    computer running the daily reminders) waits here until an install where
+    an Owner is signed in sends it (core.mailer.send_waiting). Sent emails
+    are deleted; the audit log keeps the record of both steps.
+    """
+
+    to = models.JSONField(default=list)
+    subject = models.CharField(max_length=200)
+    body = models.TextField()
+    attachments = models.JSONField(default=list, blank=True)  # [name, base64, mime]
+    about_type = models.CharField(max_length=100, blank=True)
+    about_id = models.CharField(max_length=64, blank=True)
+    about_label = models.CharField(max_length=200, blank=True)
+    asked_by_id = models.UUIDField(null=True, blank=True)
+    asked_by_label = models.CharField(max_length=150, blank=True)
+    tries = models.PositiveSmallIntegerField(default=0)
+    error = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"Email to {', '.join(self.to)}: {self.subject}"

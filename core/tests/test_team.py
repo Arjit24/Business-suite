@@ -526,3 +526,39 @@ def test_probe_other_database(empty_database):
         conn.execute("CREATE TABLE invoices (id int)")
     found = team.probe(target)
     assert found.state == team.OTHER and found.tables == 1 and not found.can_move_in
+
+
+@needs_postgres
+def test_moving_in_makes_this_computers_settings_the_teams(owner, empty_database, tmp_path):
+    """Phase 7 step 8: the email and cloud-backup settings files go into the
+    team database, readable by the Owner's login; the files stay here."""
+    import psycopg
+
+    from core import cloud_backup, mailer
+
+    target = empty_database
+    with override_settings(
+        SUITE_TEAM_DIR=tmp_path,
+        SUITE_EMAIL_CONFIG=tmp_path / "email.json",
+        SUITE_CLOUD_BACKUP_CONFIG=tmp_path / "cloud-backup.json",
+    ):
+        mailer.save({"host": "smtp.example.com", "from_email": "a@asha.example", "password": "pw"})
+        cloud_backup.save({"kind": "folder", "folder": "/backups", "key": "a2V5"})
+        team.move_in(target, tmp_path, user=owner, password=PASSWORD)
+        assert mailer.config_path().exists()
+
+    with psycopg.connect(
+        host=target.host,
+        port=target.port,
+        dbname=target.name,
+        user=target.user,
+        password=target.password,
+    ) as conn:
+        found = dict(conn.execute("SELECT name, secret FROM core_sharedsetting").fetchall())
+        moved = conn.execute(
+            "SELECT changes FROM core_auditentry WHERE object_type = 'team_mode'"
+        ).fetchone()[0]
+        logged = " ".join(str(r[0]) for r in conn.execute("SELECT changes FROM core_auditentry"))
+    assert found == {"email": {"password": "pw"}, "cloud_backup": {"key": "a2V5"}}
+    assert sorted(moved["settings"]) == ["cloud_backup", "email"]
+    assert "a2V5" not in logged and '"pw"' not in logged

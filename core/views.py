@@ -419,6 +419,7 @@ def backup_page(request):
             "remote_error": remote_error,
             "listed": request.GET.get("list") == "1",
             "min_passphrase": cloud_backup.MIN_PASSPHRASE,
+            "team": team.is_on(),
         },
     )
 
@@ -573,6 +574,15 @@ def email_settings(request):
                 messages.error(request, str(error))
             else:
                 messages.success(request, f"Test email sent to {post.get('to')}.")
+        elif action in ("send_waiting", "try_again", "discard"):
+            if action == "try_again":
+                mailer.try_again(post.get("id"))
+            elif action == "discard":
+                mailer.discard(post.get("id"), user=request.user)
+                messages.success(request, "Email discarded.")
+            if action != "discard":
+                done = mailer.send_waiting()
+                messages.info(request, "; ".join(done) or "Nothing was sent.")
         return redirect("email_settings")
     return render(
         request,
@@ -582,5 +592,8 @@ def email_settings(request):
             "security": mailer.SECURITY,
             "set_up": mailer.is_set_up(),
             "last_daily": daily.last_run(),
+            "team": team.is_on(),
+            "waiting": list(mailer.waiting()) if team.is_on() else [],
+            "max_tries": mailer.MAX_TRIES,
         },
     )

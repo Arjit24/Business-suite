@@ -40,4 +40,7 @@ grants = [
     write("orders.record_payments", "orders.Payment"),
     grant("orders.record_payments", ["UPDATE"], "orders.Document"),
     write("orders.manage_order_settings", "orders.TaxRate", "orders.NumberSequence"),
+    # Emailing a document from another person's computer in team mode: it
+    # waits for an Owner's computer to send it (core.mailer).
+    grant("orders.manage_orders", ["INSERT"], "core.OutgoingEmail"),
 ]
