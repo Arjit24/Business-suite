@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}Invite to this team{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="{% url 'users' %}">Users</a></li><li>Invite to this team</li></ul></nav>
+<article class="narrow wide">
+  <h1>Invite a computer to this team</h1>
+  <p>On the new computer, install Orvel, choose <strong>Join a team</strong> on its first page (or on Settings → Team mode) and paste this code. <strong>It is shown only now</strong>, works once and expires in {{ hours }} hours.</p>
+  <textarea class="mono" rows="5" readonly spellcheck="false" onclick="this.select()" aria-label="Invite code">{{ code }}</textarea>
+  <p class="muted">It holds the address of your team's database and the login that lets Orvel find people's sign-ins; it gives no access to your data. Send it the way you'd send a door code, to one person. People then sign in with their own account: add them on the Users page first.</p>
+  <div class="actions"><a role="button" href="{% url 'users' %}">Done</a></div>
+</article>
+{% endblock %}

@@ -15,7 +15,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_safe
 from django.views.defaults import server_error as django_server_error
 
-from core import backup, team, team_login
+from core import backup, team, team_invites, team_login
 from core.roles import Role, role_required
 
 # A tested connection string waits here (in memory only, never in the session,
@@ -94,8 +94,16 @@ def team_setup(request):
                     context["temporary"] = sorted(moved.temporary.items())
                 else:
                     context["probe"] = team.join(target, settings.SUITE_TEAM_DIR)
+                    context["business"] = context["probe"].business
                     context["done"] = "joined"
                 context["where"] = target.where
+                _forget(request)
+                return render(request, "core/team_done.html", context)
+            elif action == "invite" and not context["on"]:
+                context["business"] = team_invites.use(
+                    request.POST.get("invite", ""), settings.SUITE_TEAM_DIR
+                )
+                context["done"] = "joined"
                 _forget(request)
                 return render(request, "core/team_done.html", context)
             elif action == "unlock" and context["on"]:
@@ -189,10 +197,28 @@ def is_unreachable(error: BaseException | None) -> bool:
     return team.is_on() and isinstance(error, OperationalError | InterfaceError)
 
 
+def login_refused(error: BaseException | None) -> bool:
+    """The database refused the signed-in person's own login: they were
+    switched off (NOLOGIN, their connection ended) or their password was
+    reset, on another computer."""
+    if not team.is_on() or team_login.current() is None:
+        return False
+    return any(
+        found is not None and team_login.refused(found)
+        for found in (error, getattr(error, "__cause__", None))
+    )
+
+
 def server_error(request, *args, **kwargs):
     """handler500: in team mode, a dropped database gets the retry page
-    rather than "Server error"."""
-    if is_unreachable(sys.exc_info()[1]):
+    rather than "Server error", and a person whose database login was
+    switched off is signed out here too."""
+    error = sys.exc_info()[1]
+    if login_refused(error) and hasattr(request, "session"):
+        team_login.forget(request.session.get(team_login.SESSION_KEY))
+        request.session.flush()
+        return redirect("login")
+    if is_unreachable(error):
         try:
             return unreachable(request)
         except Exception:  # noqa: S110 - fall back to Django's plain page

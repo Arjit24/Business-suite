@@ -4,7 +4,8 @@ Every role here is named after the database, so two Orvel businesses on one
 Postgres server (roles are server-wide) never share one:
 
 - `<db>_gate`: logs in from every install; may only call
-  `orvel_gate.login_info`. It can read no tables.
+  `orvel_gate.login_info` and `orvel_gate.use_invite` (core.team_invites).
+  It can read no tables.
 - `<db>_member`: a group (no login) every person's login belongs to. With
   the role and permission groups of core.db_grants it may use exactly what
   the app's db_access declarations allow.
@@ -104,6 +105,7 @@ def install(admin) -> tuple[str, str]:
         for statement in (
             "GRANT USAGE ON SCHEMA orvel_gate TO {gate}, {member}",
             "GRANT EXECUTE ON FUNCTION orvel_gate.login_info(text) TO {gate}",
+            "GRANT EXECUTE ON FUNCTION orvel_gate.use_invite(text, text) TO {gate}",
             "GRANT EXECUTE ON FUNCTION "
             "orvel_gate.change_own_login(text, integer, integer, integer) TO {member}",
         ):
@@ -235,6 +237,20 @@ def login_state(admin, user_pk) -> str | None:
             [person_role(admin.name, user_pk)],
         ).fetchone()
     return None if row is None else ("on" if row[0] else "off")
+
+
+def login_states(cursor, dbname: str, user_pks) -> dict:
+    """{user pk: 'on' | 'off' | None} for many people in one query, on any
+    connection (pg_roles is readable by every login; it never shows passwords)."""
+    names = {person_role(dbname, pk): pk for pk in user_pks}
+    states = dict.fromkeys(names.values())
+    if names:
+        cursor.execute(
+            "SELECT rolname, rolcanlogin FROM pg_roles WHERE rolname = ANY(%s)", [list(names)]
+        )
+        for name, can_login in cursor.fetchall():
+            states[names[name]] = "on" if can_login else "off"
+    return states
 
 
 def change_own_password(cursor, password: str) -> str:

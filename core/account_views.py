@@ -7,6 +7,7 @@ from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.core.exceptions import ValidationError
+from django.db import connection
 from django.db.models import Exists, OuterRef
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -14,9 +15,9 @@ from django.urls import reverse_lazy
 from django.utils.decorators import method_decorator
 from django.views.decorators.http import require_http_methods, require_safe
 
-from core import accounts, mailer, team, team_roles, two_factor
+from core import accounts, mailer, team, team_invites, team_roles, two_factor
 from core.forms import ForgotPasswordForm, RecoverForm, UserForm
-from core.models import TwoFactor, User
+from core.models import TeamInvite, TwoFactor, User
 from core.roles import Role, get_role, role_required, with_roles
 
 ROLES = {"owner": Role.OWNER, "manager": Role.MANAGER, "staff": Role.STAFF}
@@ -26,22 +27,78 @@ NEW_RECOVERY_KEY = "suite_new_recovery_key"  # session: show a fresh key once
 # --- the Users page ---------------------------------------------------------------------
 
 
+# Team mode: what the Users page says about each person's database login.
+LOGIN_STATES = {
+    (True, "on"): ("Active", "green"),
+    (True, "off"): ("Switched off", "red"),
+    (True, None): ("Needs a password reset", "amber"),
+    (False, "on"): ("Still on", "red"),
+    (False, "off"): ("Switched off", "grey"),
+    (False, None): ("None", "grey"),
+}
+
+
+def _login_states(people) -> dict:
+    """{user pk: (label, tone)} for each person's database login (team mode)."""
+    with connection.cursor() as cursor:
+        found = team_roles.login_states(
+            cursor, connection.settings_dict["NAME"], [u.pk for u in people]
+        )
+    return {u.pk: LOGIN_STATES[(u.is_active, found[u.pk])] for u in people}
+
+
 @role_required(Role.OWNER)
 @require_safe
 def users(request):
     confirmed = TwoFactor.objects.filter(user=OuterRef("pk"), confirmed_at__isnull=False)
-    people = User.objects.order_by("-is_active", "username").annotate(
-        has_two_factor=Exists(confirmed)
+    people = with_roles(
+        User.objects.order_by("-is_active", "username").annotate(has_two_factor=Exists(confirmed))
     )
+    team_on = team.is_on()
+    states = _login_states(people) if team_on else {}
     rows = [
         {
             "user": u,
             "role": get_role(u) if u.is_active else None,
             "two_factor": u.has_two_factor,
+            "login": states.get(u.pk),
         }
-        for u in with_roles(people)
+        for u in people
     ]
-    return render(request, "core/users.html", {"rows": rows, "email_ready": accounts.email_ready()})
+    return render(
+        request,
+        "core/users.html",
+        {
+            "rows": rows,
+            "email_ready": accounts.email_ready(),
+            "team_on": team_on,
+            "invites": list(team_invites.waiting()) if team_on else [],
+        },
+    )
+
+
+@role_required(Role.OWNER)
+@require_http_methods(["POST"])
+def team_invite(request):
+    """Make a one-time code for another computer to join the team; shown once."""
+    try:
+        code = team_invites.create(request.user)
+    except team.TeamError as error:
+        messages.error(request, str(error))
+        return redirect("users")
+    return render(
+        request,
+        "core/team_invite.html",
+        {"code": code, "hours": int(team_invites.LIFETIME.total_seconds() // 3600)},
+    )
+
+
+@role_required(Role.OWNER)
+@require_http_methods(["POST"])
+def team_invite_cancel(request, pk):
+    team_invites.cancel(get_object_or_404(TeamInvite, pk=pk))
+    messages.success(request, "The invite is cancelled: its code no longer works.")
+    return redirect("users")
 
 
 def _shown_once(request, user, password, *, new):
@@ -92,6 +149,20 @@ def user_edit(request, pk):
         else:
             messages.success(request, f"Sent a reset link to {person.email}.")
         return redirect("user_edit", pk=person.pk)
+    if action == "switch_off":
+        try:
+            ended = accounts.switch_off(person, by=request.user)
+        except accounts.AccountError as error:
+            messages.error(request, str(error))
+            return redirect("user_edit", pk=person.pk)
+        done = f"{person.get_username()} is switched off and can't sign in."
+        if team.is_on():
+            done += (
+                f" Their database login is disabled; {ended} open connection"
+                f"{'' if ended == 1 else 's'} ended."
+            )
+        messages.success(request, done)
+        return redirect("users")
     if action == "two_factor_off":
         two_factor.turn_off(person)
         messages.success(request, f"Two-step sign-in is off for {person.get_username()}.")
@@ -132,6 +203,7 @@ def user_edit(request, pk):
             "email_ready": accounts.email_ready(),
             "two_factor": two_factor.is_on(person),
             "is_me": person.pk == request.user.pk,
+            "team_on": team.is_on(),
         },
     )
 

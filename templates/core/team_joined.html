@@ -1,0 +1,7 @@
+{% extends "core/auth_base.html" %}
+{% block title %}Joined a team{% endblock %}
+{% block content %}
+<h1>You've joined {{ business|default:"your team" }}</h1>
+<p>This computer is set up to use your team's database.</p>
+<p><strong>Close Orvel and open it again</strong>, then sign in with the account the Owner made for you.</p>
+{% endblock %}

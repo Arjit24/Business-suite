@@ -100,6 +100,16 @@
     </form>
   </article>
   <article>
+    <header><h3>{% icon "users" %} Join a team</h3></header>
+    <p>Your business already uses team mode on another computer? Paste the invite code the Owner made on their Users page.</p>
+    <form method="post" autocomplete="off">{% csrf_token %}<input type="hidden" name="action" value="invite">
+      <label for="team-invite">Invite code</label>
+      <textarea id="team-invite" name="invite" rows="3" spellcheck="false" autocomplete="off" class="mono" required placeholder="ORVEL1-…"></textarea>
+      <small class="helptext">It works once, for 24 hours. This computer's own data stays in its folder, unused while it's in the team.</small>
+      <button type="submit">{% icon "users" %}Join</button>
+    </form>
+  </article>
+  <article>
     <header><h3>{% icon "info" %} Before you start</h3></header>
     <ul>
       <li>You need a PostgreSQL database that belongs to your business. <a href="{% url 'team_neon' %}">Make a free one on Neon</a> in a few minutes.</li>

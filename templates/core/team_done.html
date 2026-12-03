@@ -15,7 +15,7 @@
     {% endif %}
     <p class="muted">Make a new recovery key on the Security page after you reopen Orvel: it then also unlocks the database's admin login on this computer.</p>
   {% elif done == "joined" %}
-    <p class="flash flash-success">{% icon "circle-check" %}<span>This computer is set up to use {{ probe.business|default:"the business" }} in {{ where }}.</span></p>
+    <p class="flash flash-success">{% icon "circle-check" %}<span>This computer is set up to use {{ business|default:"the business" }}{% if where %} in {{ where }}{% endif %}.</span></p>
   {% else %}
     <p class="flash flash-success">{% icon "circle-check" %}<span>This computer will use its own data again.</span></p>
   {% endif %}

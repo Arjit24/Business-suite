@@ -32,6 +32,13 @@
       <button type="submit" class="secondary">{% icon "mail" %}Email them a reset link</button>
     </form>
     {% endif %}
+    {% if person.is_active and not is_me %}
+    <hr>
+    <p>Switch {{ person.get_username }} off when they leave: they can't sign in any more{% if team_on %}, their database login is disabled at once and its open connections end{% endif %}. Their work stays.</p>
+    <form method="post" onsubmit="return confirm('Switch off {{ person.get_username|escapejs }} now?')">{% csrf_token %}<input type="hidden" name="action" value="switch_off">
+      <button type="submit" class="danger-outline">{% icon "ban" %}Switch off now</button>
+    </form>
+    {% endif %}
     {% if two_factor %}
     <hr>
     <p>Two-step sign-in is on. If they lost their phone <em>and</em> their backup codes, turn it off so they can sign in with just the password.</p>

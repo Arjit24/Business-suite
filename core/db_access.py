@@ -258,6 +258,9 @@ grants = [
         "core.RecoveryKey",
         "admin.LogEntry",
     ),
+    # Invites to the team: made and cancelled by Owners. A new computer uses
+    # one through orvel_gate.use_invite (SECURITY DEFINER), not the table.
+    write(Role.OWNER, "core.TeamInvite"),
     # Team mode keeps sessions and sign-in failures on each computer.
     write(NOBODY, "sessions.Session"),
     write(

@@ -4,6 +4,19 @@
 {% block content %}
 <h1>Set up Orvel</h1>
 <p class="muted">This runs once. You can change everything later.</p>
+{% if can_join %}
+<details class="card"{% if messages %} open{% endif %}>
+  <summary><strong>Join a team</strong> <span class="muted">· your business already uses Orvel on other computers</span></summary>
+  <form method="post" autocomplete="off">
+    {% csrf_token %}<input type="hidden" name="action" value="join">
+    <label for="join-invite">Invite code</label>
+    <textarea id="join-invite" name="invite" rows="4" class="mono" spellcheck="false" autocomplete="off" required placeholder="ORVEL1-…"></textarea>
+    <small class="helptext">The Owner makes one on their Users page (Invite to this team). It works once, for 24 hours.</small>
+    <button type="submit">Join</button>
+  </form>
+</details>
+<p class="muted">Or set up a new business on this computer:</p>
+{% endif %}
 {% if data_dir %}<p class="flash flash-info"><span>Your data is kept in <code>{{ data_dir }}</code>. Back it up from <em>Backup and export</em> once you're in.</span></p>{% endif %}
 <form method="post" novalidate>
   {% csrf_token %}

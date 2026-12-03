@@ -18,6 +18,12 @@ urlpatterns = [
     path("settings/password/", account_views.password_change, name="password_change"),
     path("settings/users/", account_views.users, name="users"),
     path("settings/users/new/", account_views.user_add, name="user_add"),
+    path("settings/users/invite/", account_views.team_invite, name="team_invite"),
+    path(
+        "settings/users/invite/<uuid:pk>/cancel/",
+        account_views.team_invite_cancel,
+        name="team_invite_cancel",
+    ),
     path("settings/users/<uuid:pk>/", account_views.user_edit, name="user_edit"),
     path("accounts/password/forgot/", account_views.password_forgot, name="password_forgot"),
     path(
