@@ -1,68 +1,68 @@
 """Database access to People (core.db_access).
 
-Everyone with `view_directory` reads the directory's columns of every
-employee; the private ones (`PRIVATE_COLUMNS`) only `manage_people` reads
-directly. A person reads their own through `people_private(employee id)`, a
-function that answers for their own record only (people.services uses it in
-team mode). Documents are rows of their own: the person's, or everyone's
-for `manage_people`.
+Everyone with `view_directory` reads the directory (every employee's work
+details). Private details are encrypted (modules.people.hr), and the rows that
+hold them are still limited: a private record and documents are readable by
+the person and by `manage_people` only (row-level security), and the
+details waiting to be encrypted after the update (`waiting_notes`) by
+`manage_people` only. Sealed keys are readable by the person they're sealed
+to; `manage_people` holders (Owners included) write them all, since they
+share the HR key and record keys with others.
 
 The functions here are also what Leave's policies use to tell whose record
 is whose: `people_employee_of(user id)` and `people_reports_of(user id)`.
 """
 
 from core.db_access import Policy, read, write
-from modules.people.models import PRIVATE_FIELDS
 
 EMPLOYEE = "people.Employee"
 DOCUMENT = "people.Document"
-PRIVATE_COLUMNS = PRIVATE_FIELDS
-PUBLIC_COLUMNS = (
+RECORD = "people.PrivateRecord"
+SEAL = "people.Seal"
+RECORD_COLUMNS = (  # all but waiting_notes
     "id",
     "created_at",
     "updated_at",
-    "name",
-    "job_title",
-    "department_id",
-    "manager_id",
-    "work_email",
-    "work_phone",
-    "user_id",
-    "employment",
-    "starts_on",
-    "ends_on",
+    "employee_id",
+    "record_key",
+    "details",
+    "notes",
+    "waiting",
 )
 
 
 def reading_directory(to):
     """Names, jobs and who reports to whom: no private details."""
-    return [read(to, "people.Department"), read(to, EMPLOYEE, columns=PUBLIC_COLUMNS)]
+    return [read(to, "people.Department", EMPLOYEE)]
 
 
 grants = [
     *reading_directory("people.view_directory"),
-    read("people.view_directory", DOCUMENT),  # their own documents only (policy below)
-    write("people.manage_people", "people.Department", EMPLOYEE, DOCUMENT),
+    read("people.view_directory", DOCUMENT, SEAL, "people.HRKey"),  # own rows (below)
+    read("people.view_directory", RECORD, columns=RECORD_COLUMNS),
+    write(
+        "people.manage_people",
+        "people.Department",
+        EMPLOYEE,
+        DOCUMENT,
+        RECORD,
+        SEAL,
+        "people.HRKey",
+    ),
 ]
 
 MANAGES = "{perm[people.manage_people]} OR {role[owner]}"
+OWN_EMPLOYEE = "employee_id = {schema}.people_employee_of({me})"
+OWN_KEY = "user_key_id IN (SELECT k.id FROM {schema}.core_userkey AS k WHERE k.user_id = {me})"
 
 policies = [
-    Policy(
-        DOCUMENT,
-        "own_or_manager",
-        "SELECT",
-        using=f"employee_id = {{schema}}.people_employee_of({{me}}) OR {MANAGES}",
-    ),
+    Policy(DOCUMENT, "own_or_manager", "SELECT", using=f"{OWN_EMPLOYEE} OR {MANAGES}"),
     Policy(DOCUMENT, "manager", "ALL", using=MANAGES),
+    Policy(RECORD, "own_or_manager", "SELECT", using=f"{OWN_EMPLOYEE} OR {MANAGES}"),
+    Policy(RECORD, "manager", "ALL", using=MANAGES),
+    Policy(SEAL, "own_or_manager", "SELECT", using=f"{OWN_KEY} OR {MANAGES}"),
+    Policy(SEAL, "manager", "ALL", using=MANAGES),
 ]
-
-_PRIVATE_TYPES = ", ".join(
-    f"{c} date" if c == "birthday" else f"{c} text" for c in PRIVATE_COLUMNS if c != "notes"
-)
-_PRIVATE_SELECT = ", ".join(
-    f"e.{c}" if c == "birthday" else f"e.{c}::text" for c in PRIVATE_COLUMNS if c != "notes"
-)
 
 functions = [
     """
@@ -81,18 +81,6 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION {schema}.people_reports_of(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION {schema}.people_reports_of(uuid) TO {member};
+DROP FUNCTION IF EXISTS {schema}.people_private(uuid);
 """,
-    f"""
-DROP FUNCTION IF EXISTS {{schema}}.people_private(uuid);
-CREATE FUNCTION {{schema}}.people_private(p_employee uuid)
-RETURNS TABLE ({_PRIVATE_TYPES})
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
-AS $$
-    SELECT {_PRIVATE_SELECT} FROM {{schema}}.people_employee AS e
-    JOIN orvel_gate.login AS l ON l.user_id = e.user_id
-    WHERE e.id = p_employee AND pg_has_role(session_user, l.role_name, 'MEMBER')
-$$;
-REVOKE ALL ON FUNCTION {{schema}}.people_private(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION {{schema}}.people_private(uuid) TO {{member}};
-""",  # noqa: S608 - column names from PRIVATE_FIELDS
 ]

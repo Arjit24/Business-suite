@@ -73,7 +73,8 @@ PAGES = [
     ),
     ("services", "/appointments/services/", None),
     ("people", "/people/", None),
-    ("employee", lambda: _detail("/people/", "modules.people.models.Employee"), None),
+    # the record, its encrypted private details and the sealed HR key that opens them
+    ("employee", lambda: _detail("/people/", "modules.people.models.Employee"), 17),
     # your record, settings, kinds, balances (2), requests to decide, the year's requests
     ("leave", "/leave/", 17),
     ("leave_team", "/leave/team/", None),

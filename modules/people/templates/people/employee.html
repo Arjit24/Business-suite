@@ -31,6 +31,9 @@
   {% if private %}
   <article>
     <header><h3>Personal</h3><span class="muted">{% icon "lock" "icon-sm" %}Managers{% if is_me %} and you{% endif %} only</span></header>
+    {% if why_locked %}<p class="muted">{{ why_locked }}</p>
+    <p><a role="button" class="secondary" href="{% url 'unlock' %}?next={{ request.path|urlencode }}">{% icon "lock" %}Unlock</a></p>
+    {% else %}
     <dl>
       <dt>Email</dt><dd>{{ employee.personal_email|default:"—" }}</dd>
       <dt>Phone</dt><dd>{{ employee.personal_phone|default:"—" }}</dd>
@@ -39,6 +42,7 @@
       <dt>In an emergency</dt><dd>{% if employee.emergency_name or employee.emergency_phone %}{{ employee.emergency_name }}{% if employee.emergency_phone %} · <a href="tel:{{ employee.emergency_phone }}">{{ employee.emergency_phone }}</a>{% endif %}{% else %}—{% endif %}</dd>
     </dl>
     {% if employee.notes and perms.people.manage_people %}<p>{{ employee.notes|linebreaksbr }}</p>{% endif %}
+    {% endif %}
   </article>
   {% endif %}
   </div>

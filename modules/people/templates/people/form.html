@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load suite_ui %}
 {% block title %}{% if employee %}Edit {{ employee.name }}{% else %}Add employee{% endif %}{% endblock %}
 {% block content %}
 <nav aria-label="breadcrumb"><ul><li><a href="{% url 'people:index' %}">People</a></li><li>{% if employee %}{{ employee.name }}{% else %}Add employee{% endif %}</li></ul></nav>
@@ -11,6 +12,7 @@
       {% for field in form.work_fields %}<div>{{ field.label_tag }}{{ field.errors }}{{ field }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}</div>{% endfor %}
     </fieldset>
     <fieldset><legend>Private: only Managers and the person see these</legend>
+      {% if why_locked %}<p class="muted">{% icon "lock" "icon-sm" %} {{ why_locked }} <a href="{% url 'unlock' %}?next={{ request.path|urlencode }}">Unlock</a></p>{% endif %}
       {% for field in form.private_fields %}<div>{{ field.label_tag }}{{ field.errors }}{{ field }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}</div>{% endfor %}
     </fieldset>
     <div class="actions">

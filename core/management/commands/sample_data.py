@@ -147,6 +147,7 @@ class Command(BaseCommand):
                 modules.enable(key)
 
     def people_and_users(self):
+        from modules.people import services as people
         from modules.people.models import Department, Employee
 
         self.users, self.employees = {}, {}
@@ -173,8 +174,11 @@ class Command(BaseCommand):
                 work_phone=f"+91 80 4100 {self.rng.randint(1000, 9999)}",
                 user=user,
                 starts_on=self.day(self.rng.randint(120, 1600)),
-                birthday=self.day(self.rng.randint(9000, 15000)),
             )
+            # Encrypted the first time the Owner signs in (modules.people.hr).
+            birthday = self.day(self.rng.randint(9000, 15000))
+            with contextlib.suppress(people.PeopleError):
+                people.save_private(self.employees[username], {"birthday": birthday})
         self.owner = self.users["asha"]
 
     def contacts(self):
