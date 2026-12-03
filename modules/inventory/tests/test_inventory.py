@@ -328,7 +328,7 @@ def test_not_an_image_is_refused(client, tea):
 def test_dashboard_widget_shows_low_stock(client):
     Product.objects.create(sku="SUGAR", name="Sugar", reorder_level=5)
     signed_in(client, Role.STAFF)
-    content = client.get("/").content
+    content = client.get("/dashboard/panels/").content
     assert b'<span class="stat-value bad">1</span>' in content
     assert b"SUGAR \xc2\xb7 Sugar" in content
 

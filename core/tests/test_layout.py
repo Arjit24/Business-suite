@@ -107,5 +107,6 @@ def test_each_module_has_its_colour(client):
     page = client.get("/orders/purchase-orders/").content.decode()
     assert 'class="main tone-purchases"' in page  # the page takes its section's colour
     assert 'class="nav-group tone-contacts' in page
-    home = client.get("/").content.decode()
+    assert 'hx-get="/dashboard/panels/"' in client.get("/").content.decode()  # loads after
+    home = client.get("/dashboard/panels/").content.decode()
     assert '<div class="tone-orders" style="display:contents">' in home

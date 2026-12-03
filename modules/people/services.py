@@ -4,9 +4,10 @@
 from datetime import date, timedelta
 
 from django.db import transaction
-from django.db.models import Q, QuerySet
+from django.db.models import Count, Q, QuerySet
 from django.utils import timezone
 
+from core.request_cache import cached
 from core.uploads import check_photo_or_pdf
 from modules.people.models import Department, Document, Employee
 
@@ -52,7 +53,8 @@ def employee_for(user) -> Employee | None:
     """The employee record linked to a sign-in account, if any."""
     if user is None or not user.is_authenticated:
         return None
-    return Employee.objects.filter(user=user).first()
+    # Asked for several times on most Leave pages: read it once per request.
+    return cached(f"employee_for:{user.pk}", Employee.objects.filter(user=user).first)
 
 
 def names(ids) -> dict:
@@ -73,7 +75,8 @@ def report_ids(user) -> list:
     me = employee_for(user)
     if me is None:
         return []
-    return list(Employee.objects.filter(manager=me).values_list("pk", flat=True))
+    reports = Employee.objects.filter(manager=me).values_list("pk", flat=True)
+    return list(cached(f"report_ids:{me.pk}", lambda: list(reports)))
 
 
 def can_see_private(user, employee: Employee) -> bool:
@@ -121,10 +124,10 @@ def expiring_documents(days: int = 30, *, day: date | None = None) -> QuerySet:
 
 def summary(*, day: date | None = None) -> dict:
     day = day or timezone.localdate()
-    current = employees(day=day)
-    return {
-        "headcount": current.count(),
-        "joined_this_year": current.filter(starts_on__year=day.year).count(),
-        "starting_soon": Employee.objects.filter(starts_on__gt=day).count(),
-        "expiring": expiring_documents(day=day).count(),
-    }
+    current = Q(ends_on__isnull=True) | Q(ends_on__gte=day)
+    counts = Employee.objects.aggregate(
+        headcount=Count("pk", filter=current),
+        joined_this_year=Count("pk", filter=current & Q(starts_on__year=day.year)),
+        starting_soon=Count("pk", filter=Q(starts_on__gt=day)),
+    )
+    return {**counts, "expiring": expiring_documents(day=day).count()}

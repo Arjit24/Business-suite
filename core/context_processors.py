@@ -44,9 +44,7 @@ def suite(request):
             # Nobody is signed in, so there's no way into the team database
             # (core.team_login): use the name saved when this computer joined.
             return SimpleNamespace(name=settings.SUITE_TEAM.get("business") or "", currency="")
-        if not hasattr(request, "_suite_profile"):
-            request._suite_profile = BusinessProfile.objects.only("name", "currency").first()
-        return request._suite_profile  # never creates the row
+        return BusinessProfile.current()  # never creates the row
 
     def business_name():
         found = profile()
