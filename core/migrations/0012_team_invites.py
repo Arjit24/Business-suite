@@ -96,7 +96,7 @@ def backward(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [("core", "0010_team_gate")]
+    dependencies = [("core", "0011_team_identity")]
 
     operations = [
         migrations.CreateModel(

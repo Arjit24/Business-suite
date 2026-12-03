@@ -419,7 +419,7 @@ def move_in(target: Target, data_dir, *, user, password: str) -> Moved:
     from django.core.management import call_command
     from django.db import DatabaseError, transaction
 
-    from core import accounts, audit, backup, team_admin, team_roles
+    from core import accounts, audit, backup, storage, team_admin, team_roles
     from core.models import AuditEntry, User
 
     found = probe(target)
@@ -455,6 +455,9 @@ def move_in(target: Target, data_dir, *, user, password: str) -> Moved:
             with transaction.atomic(using=team.alias):
                 backup._empty_backed_up_tables(team)
                 call_command("loaddata", data_path, database=team.alias, verbosity=0)
+                # Uploads go into the team database too, so every computer can open
+                # them; this computer keeps its own copies (core.storage).
+                storage.add_files(backup.media_members(archive), using=team.alias)
                 for username, temp in temporary.items():
                     User.objects.using(team.alias).filter(username=username).update(
                         password=make_password(temp), must_change_password=True
@@ -473,6 +476,9 @@ def move_in(target: Target, data_dir, *, user, password: str) -> Moved:
                 )
                 entry._state.adding = True  # a new row in the team database
                 entry.save(using=team.alias, force_insert=True)
+            # Everyone's roles are in now: their logins' groups follow them.
+            with _connect(target) as conn:
+                team_roles.grant_tables(conn, target.name)
     except DatabaseError as error:
         raise TeamError(_friendly(error, target)) from None
     team_admin.wrap(target, password, username=user.get_username())

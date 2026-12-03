@@ -384,3 +384,96 @@ def test_restore_needs_the_admin_login(client, owner):
             follow=True,
         )
     assert "admin login" in page.content.decode() and not restore.called
+
+
+# --- step 7: the database follows roles ------------------------------------------------
+
+
+@needs_postgres
+def test_a_role_change_changes_what_the_login_may_do(client, team_owner, team_on):
+    sign_in(client, "asha", PASSWORD)
+    owner_login = login_of(client)
+    with team_login.as_login(owner_login):
+        sam, temporary = accounts.add_user(username="sam", role=Role.STAFF)
+    secret = own_secret("sam", temporary)
+    with connect(team_on, *secret) as conn, pytest.raises(psycopg.errors.InsufficientPrivilege):
+        conn.execute("SELECT count(*) FROM core_auditentry")  # Managers and Owners only
+    with team_login.as_login(owner_login):
+        accounts.update_user(
+            sam,
+            role=Role.MANAGER,
+            is_active=True,
+            first_name="",
+            last_name="",
+            email="",
+            by=team_owner,
+        )
+    with connect(team_on, *secret) as conn:
+        assert conn.execute("SELECT count(*) FROM core_auditentry").fetchone()[0] > 0
+    owner_login.admin = None  # on a computer without the admin login
+    with team_login.as_login(owner_login), pytest.raises(accounts.AccountError, match="admin"):
+        accounts.update_user(
+            sam,
+            role=Role.STAFF,
+            is_active=True,
+            first_name="",
+            last_name="",
+            email="",
+            by=team_owner,
+        )
+
+
+@needs_postgres
+def test_only_your_own_password_hash_and_private_details(client, team_owner, team_on):
+    from core.modules import enable
+    from modules.people.models import Employee
+
+    sign_in(client, "asha", PASSWORD)
+    with team_login.as_login(login_of(client)):
+        sam, temporary = accounts.add_user(username="sam", role=Role.STAFF)
+    enable("people")
+    Employee.objects.create(name="Sam", user=sam, personal_phone="111")
+    asha = Employee.objects.create(name="Asha", user=team_owner, personal_phone="999")
+    with connect(team_on, *own_secret("sam", temporary)) as conn:
+        hashes = dict(
+            conn.execute("SELECT username, orvel_gate.password_of(id) FROM core_user").fetchall()
+        )
+        assert hashes["sam"] and hashes["asha"] is None
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            conn.execute("SELECT password FROM core_user")
+        conn.rollback()
+        mine = conn.execute(
+            "SELECT personal_phone FROM people_private("
+            "(SELECT id FROM people_employee WHERE name = 'Sam'))"
+        ).fetchall()
+        assert mine == [("111",)]
+        theirs = conn.execute("SELECT * FROM people_private(%s)", [asha.pk]).fetchall()
+        assert theirs == []
+    client.logout()
+    sign_in(client, "sam", temporary)  # the app signs in on Sam's own login
+    assert client.get("/settings/password/").status_code == 200
+
+
+@needs_postgres
+def test_own_password_changes_are_logged_and_the_log_stays_closed(client, team_owner, team_on):
+    from dbaudit.models import Change
+
+    sign_in(client, "asha", PASSWORD)
+    with team_login.as_login(login_of(client)):
+        sam, temporary = accounts.add_user(username="sam", role=Role.STAFF)
+    client.logout()
+    sign_in(client, "sam", temporary)
+    new = "tea-leaves-and-river-stones"
+    form = {"old_password": temporary, "new_password1": new, "new_password2": new}
+    assert client.post("/settings/password/", form).status_code == 302
+    role = team_roles.person_role(team_on.name, sam.pk)
+    team_login.forget_all()  # read the log as the test's own (owner) login
+    connections.close_all()
+    logged = Change.objects.filter(table_name="orvel_gate.login", db_user=role)
+    assert logged.filter(action="update").exists()  # change_own_login, by Sam's login
+    with connect(team_on, *own_secret("sam", new)) as conn:
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            conn.execute("SELECT count(*) FROM dbaudit_change")
+        conn.rollback()
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            conn.execute("DELETE FROM dbaudit_change")

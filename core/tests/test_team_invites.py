@@ -243,3 +243,15 @@ def test_users_page_shows_login_states_and_switches_off(
         f"/settings/users/{team_owner.pk}/", {"action": "switch_off"}, follow=True
     )
     assert "switch off your own account" in response.content.decode()
+
+
+@needs_postgres
+def test_only_owners_reach_invites(team_owner, team_on, signed_in_owner):
+    with team_login.as_login(signed_in_owner):
+        sam, temporary = accounts.add_user(username="sam", role=Role.MANAGER)
+        team_invites.create(team_owner)
+    with (
+        connect(team_on, *own_secret("sam", temporary)) as conn,
+        pytest.raises(psycopg.errors.InsufficientPrivilege),
+    ):
+        conn.execute("SELECT count(*) FROM core_teaminvite")

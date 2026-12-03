@@ -3,13 +3,13 @@
 
 from datetime import date, timedelta
 
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Count, Q, QuerySet
 from django.utils import timezone
 
 from core.request_cache import cached
 from core.uploads import check_photo_or_pdf
-from modules.people.models import Department, Document, Employee
+from modules.people.models import PRIVATE_FIELDS, Department, Document, Employee
 
 VIEW = "people.view_directory"
 MANAGE = "people.manage_people"
@@ -19,10 +19,44 @@ class PeopleError(ValueError):
     """Something can't be done; the message says why, in plain words."""
 
 
+def public(found: QuerySet, *related: str, own: bool = True) -> QuerySet:
+    """Leave out the private details (of the employees, unless `own` is
+    False, and of the related employees named, e.g. "manager"): in team mode
+    only `manage_people` may read them, so they're loaded only where shown
+    (`load_private`)."""
+    mine = [""] if own and found.model is Employee else []
+    paths = mine + [f"{r}__" for r in related]
+    return found.defer(*(f"{path}{name}" for path in paths for name in PRIVATE_FIELDS))
+
+
+def load_private(employee: Employee, user) -> Employee:
+    """Fill in the private details for someone allowed to see them
+    (`can_see_private`). The person themselves reads their own through the
+    database function `people_private` in team mode (people.db_access), and
+    never sees the Managers' notes."""
+    if not employee.get_deferred_fields() & set(PRIVATE_FIELDS):
+        values = {name: getattr(employee, name) for name in PRIVATE_FIELDS}  # loaded already
+    elif user.has_perm(MANAGE) or not getattr(connection, "as_person", False):
+        values = Employee.objects.filter(pk=employee.pk).values(*PRIVATE_FIELDS).first() or {}
+    else:
+        own = [name for name in PRIVATE_FIELDS if name != "notes"]
+        with connection.cursor() as cursor:
+            columns = ", ".join(own)  # names from PRIVATE_FIELDS
+            cursor.execute(f"SELECT {columns} FROM people_private(%s)", [employee.pk])  # noqa: S608
+            row = cursor.fetchone()
+        values = dict(zip(own, row, strict=True)) if row else {}
+    for name in PRIVATE_FIELDS:
+        value = values.get(name)
+        setattr(employee, name, "" if value is None and name != "birthday" else value)
+    if not user.has_perm(MANAGE):
+        employee.notes = ""
+    return employee
+
+
 def employees(*, query: str = "", department=None, former: bool = False, day=None) -> QuerySet:
     """Current employees (or, with former=True, those who have left), by name."""
     day = day or timezone.localdate()
-    found = Employee.objects.select_related("department", "manager", "user")
+    found = public(Employee.objects.select_related("department", "manager", "user"), "manager")
     found = (
         found.filter(ends_on__lt=day)
         if former
@@ -42,9 +76,15 @@ def employees(*, query: str = "", department=None, former: bool = False, day=Non
     return found
 
 
-def get_employee(employee_id) -> Employee | None:
+def get_employee(employee_id, *, private: bool = False) -> Employee | None:
+    """One employee; with `private`, their private details too (only for
+    those with `manage_people`)."""
     try:
-        return Employee.objects.select_related("department", "manager", "user").get(pk=employee_id)
+        return public(
+            Employee.objects.select_related("department", "manager", "user"),
+            "manager",
+            own=not private,
+        ).get(pk=employee_id)
     except (Employee.DoesNotExist, ValueError, TypeError):
         return None
 
@@ -54,7 +94,7 @@ def employee_for(user) -> Employee | None:
     if user is None or not user.is_authenticated:
         return None
     # Asked for several times on most Leave pages: read it once per request.
-    return cached(f"employee_for:{user.pk}", Employee.objects.filter(user=user).first)
+    return cached(f"employee_for:{user.pk}", public(Employee.objects.filter(user=user)).first)
 
 
 def names(ids) -> dict:
@@ -64,7 +104,11 @@ def names(ids) -> dict:
 
 def manager_user(employee_id):
     """The sign-in account of the person this employee reports to, if any."""
-    employee = Employee.objects.select_related("manager__user").filter(pk=employee_id).first()
+    employee = (
+        public(Employee.objects.select_related("manager__user"), "manager")
+        .filter(pk=employee_id)
+        .first()
+    )
     if employee is None or employee.manager is None:
         return None
     return employee.manager.user

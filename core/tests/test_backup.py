@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 from django.conf import settings
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 
 from contacts import services as contacts
@@ -42,9 +44,7 @@ def business(owner):
     profile.save()
     enable("contacts")
     contacts.create_contact(kind="company", name="Acme Traders", is_customer=True)
-    media = Path(settings.MEDIA_ROOT) / "products"
-    media.mkdir()
-    (media / "tea.png").write_bytes(b"picture")
+    default_storage.save("products/tea.png", ContentFile(b"picture"))
     return profile
 
 
@@ -80,14 +80,15 @@ def test_restore_brings_everything_back(business, owner):
     saved = make_backup()
     Contact.objects.all().delete()
     contacts.create_contact(name="Someone new")
-    (Path(settings.MEDIA_ROOT) / "products" / "tea.png").unlink()
-    (Path(settings.MEDIA_ROOT) / "stray.txt").write_text("x")
+    default_storage.delete("products/tea.png")
+    default_storage.save("stray.txt", ContentFile(b"x"))
 
     safety = backup.restore(io.BytesIO(saved), user=owner)
 
     assert list(Contact.objects.values_list("name", flat=True)) == ["Acme Traders"]
-    assert (Path(settings.MEDIA_ROOT) / "products" / "tea.png").read_bytes() == b"picture"
-    assert not (Path(settings.MEDIA_ROOT) / "stray.txt").exists()
+    with default_storage.open("products/tea.png") as picture:
+        assert picture.read() == b"picture"
+    assert not default_storage.exists("stray.txt")
     restored = User.objects.get(username="asha")
     assert get_role(restored) == Role.OWNER  # group and its permissions intact
     assert restored.has_perm("contacts.view_contacts")
@@ -249,6 +250,7 @@ def test_saved_backup_download(client, business, owner):
     assert client.get("/settings/backup/files/nope.zip").status_code == 404
 
 
+@pytest.mark.database_owner  # team mode restores as the admin login (core.views._restore_from)
 def test_restore_page(client, business, owner):
     saved = make_backup()
     contacts.create_contact(name="Added later")

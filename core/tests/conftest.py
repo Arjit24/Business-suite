@@ -25,13 +25,21 @@ needs_postgres = pytest.mark.skipif(
 def team_on(tmp_path, transactional_db):
     """The test database as a team database: gate and member logins, team
     settings, and the admin connection (the test server's own login)."""
-    from django.contrib.auth.models import Group
+    from django.contrib.auth.models import Group, Permission
 
-    from core.modules import sync_permissions
+    from core.modules import app_label_for, manifests, sync_permissions
 
     for role in Role:  # an earlier transactional test emptied the tables
         Group.objects.get_or_create(name=role.group_name)
     sync_permissions()
+    # Flushing kept the permissions but not the groups: give them back.
+    for manifest in manifests():
+        label = app_label_for(manifest.key)
+        for codename, _, default_role in manifest.permissions:
+            perm = Permission.objects.get(content_type__app_label=label, codename=codename)
+            for role in Role:
+                if role >= default_role:
+                    Group.objects.get(name=role.group_name).permissions.add(perm)
     db = connection.settings_dict
     admin = team.Target(
         db["HOST"] or "localhost", int(db["PORT"] or 5432), db["NAME"], db["USER"], db["PASSWORD"]

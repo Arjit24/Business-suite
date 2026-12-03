@@ -44,6 +44,25 @@ class Department(Audited, BaseModel):
         return self.name
 
 
+# Shown only to Managers (`manage_people`) and the person themselves; in team
+# mode only `manage_people` may read these columns (people.db_access), and the
+# person reads their own through a function (services.load_private).
+PRIVATE_FIELDS = (
+    "address_line1",
+    "address_line2",
+    "city",
+    "region",
+    "postal_code",
+    "country",
+    "personal_email",
+    "personal_phone",
+    "birthday",
+    "emergency_name",
+    "emergency_phone",
+    "notes",
+)
+
+
 class Employee(Audited, AddressFields, BaseModel):
     class Employment(models.TextChoices):
         FULL_TIME = "full_time", "Full time"

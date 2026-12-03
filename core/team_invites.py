@@ -8,7 +8,7 @@ database keeps only its sha256, with an expiry 24 hours later.
 
 The new install pastes the code ("Join a team" on the first-start page or
 the Team mode page). It connects as the gate login and calls
-`orvel_gate.use_invite` (migration core/0011), which checks the secret,
+`orvel_gate.use_invite` (migration core/0012), which checks the secret,
 refuses a used or expired invite, marks it used (once: the row is locked),
 writes the audit entry and returns the business name. Only then is
 `team.json` written; after a restart people sign in with their own login.
