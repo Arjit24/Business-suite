@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     # Suite apps
     "core",
     "contacts",
+    "filestore",  # uploads kept in the database in team mode (core.storage)
     # Switchable modules: always installed, switched on per business (core.modules)
     "modules.crm",
     "modules.orders",
@@ -184,10 +185,19 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 # Serve straight from STATICFILES_DIRS, so the desktop app needs no collectstatic.
 WHITENOISE_USE_FINDERS = True
 
-# Uploaded files (product images). Desktop and server settings put them in the
-# data folder; they are served by core.views.media, which needs sign-in.
+# Uploaded files (product pictures, receipts, staff documents). Desktop and
+# server settings put the media folder in the data folder. core.storage keeps
+# them there, or in the database in team mode (Postgres); see its docstring.
+# Product pictures are served by filestore.views.media, which needs sign-in.
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
+STORAGES = {
+    "default": {"BACKEND": "core.storage.SuiteStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+SUITE_FILE_STORAGE = os.environ.get("SUITE_FILE_STORAGE") or "auto"  # auto, disk or database
+SUITE_FILE_CACHE_DIR = None  # default: file-cache beside MEDIA_ROOT
+SUITE_FILE_CACHE_MAX_BYTES = 500 * 1024 * 1024
 
 # Backups (core.backup). Desktop and server settings put them in the data folder.
 SUITE_BACKUP_DIR = BASE_DIR / "backups"

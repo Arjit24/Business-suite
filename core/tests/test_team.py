@@ -394,6 +394,10 @@ def test_probe_move_in_and_join(owner, empty_database, tmp_path):
 
     enable("contacts")
     contacts.create_contact(kind="company", name="Acme Traders", is_customer=True)
+    from django.core.files.base import ContentFile
+    from django.core.files.storage import default_storage
+
+    default_storage.save("products/tea.png", ContentFile(b"picture"))
     target = empty_database
 
     found = team.probe(target)
@@ -431,6 +435,9 @@ def test_probe_move_in_and_join(owner, empty_database, tmp_path):
     )
     with connect(asha[0], secret) as conn:
         assert conn.execute("SELECT count(*) FROM contacts_contact").fetchone()[0] == 1
+        # Uploads moved in too, so every computer can open them.
+        file = conn.execute("SELECT name, data FROM filestore_storedfile").fetchall()
+        assert [(name, bytes(data)) for name, data in file] == [("products/tea.png", b"picture")]
     found = login_info("sam")
     secret = team_login.derive(
         moved.temporary["sam"],

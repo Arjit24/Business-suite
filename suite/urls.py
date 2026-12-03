@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.views import LogoutView
-from django.urls import path
+from django.urls import include, path
 
 from core import account_views, team_views
 from core import views as core_views
@@ -34,7 +34,7 @@ urlpatterns = [
     path("settings/audit/", core_views.audit_log, name="audit_log"),
     path("settings/backup/", core_views.backup_page, name="backup"),
     path("settings/backup/files/<str:name>", core_views.backup_file, name="backup_file"),
-    path("media/<path:path>", core_views.media, name="media"),
+    path("", include("filestore.urls")),  # /media/… and /settings/files/
     path("healthz", views.healthz, name="healthz"),
     path("admin/", admin.site.urls),
     *module_urlpatterns(),  # /<module key>/…, e.g. /crm/

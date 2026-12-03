@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}Uploaded files{% endblock %}
+{% block content %}
+<div class="page-head"><hgroup><h1>Uploaded files</h1><p>Product pictures, receipts and staff documents. Each file can be up to {{ max_mb }} MB.</p></hgroup><a role="button" class="secondary" href="{% url 'backup' %}">{% icon "archive" %}Backup and export</a></div>
+
+<div class="stats">
+  <div class="stat"><span class="stat-label">Files</span><span class="stat-value">{{ total_count }}</span><span class="stat-note">{% if in_database %}kept in your team database{% else %}kept on this computer{% endif %}</span></div>
+  <div class="stat"><span class="stat-label">Space taken</span><span class="stat-value">{{ total_bytes|filesizeformat }}</span><span class="stat-note">included in every backup</span></div>
+</div>
+
+<article>
+  <header><h3>{% icon "database" %} By kind</h3></header>
+  {% if groups %}
+  <div class="table-wrap"><table><thead><tr><th>Kind</th><th class="num">Files</th><th class="num">Space</th></tr></thead><tbody>
+  {% for g in groups %}<tr><td>{{ g.label }}</td><td class="num">{{ g.count }}</td><td class="num">{{ g.bytes|filesizeformat }}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="muted">No files yet.</p>{% endif %}
+</article>
+
+{% if in_database %}
+<article>
+  <header><h3>{% icon "hard-drive" %} On this computer</h3></header>
+  <p>Files you open are kept here too, so they open faster next time: {{ cache_bytes|filesizeformat }}.</p>
+  {% if local_count %}
+  <p class="flash flash-warning">{% icon "triangle-alert" %}<span>{{ local_count }} file{{ local_count|pluralize }} from before team mode {{ local_count|pluralize:"is,are" }} still only on this computer. Move {{ local_count|pluralize:"it,them" }} into the database so everyone can open {{ local_count|pluralize:"it,them" }}.</span></p>
+  {% endif %}
+  <div class="actions">
+    {% if local_count %}<form method="post" class="inline">{% csrf_token %}<input type="hidden" name="action" value="move"><button type="submit">{% icon "upload" %}Move them into the database</button></form>{% endif %}
+    <form method="post" class="inline">{% csrf_token %}<input type="hidden" name="action" value="clear_cache"><button type="submit" class="secondary">Empty the copies</button></form>
+  </div>
+</article>
+{% endif %}
+{% endblock %}

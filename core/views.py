@@ -16,7 +16,6 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.safestring import mark_safe
 from django.views.decorators.http import require_http_methods, require_safe
-from django.views.static import serve
 
 from core import (
     accounts,
@@ -343,14 +342,6 @@ def audit_log(request):
         "core/audit_log.html",
         {"form": form, "page": page, "query": query.urlencode()},
     )
-
-
-@require_safe
-def media(request, path):
-    """Uploaded files (product images), for signed-in users only."""
-    response = serve(request, path, document_root=settings.MEDIA_ROOT)
-    response["Cache-Control"] = "private, max-age=3600"
-    return response
 
 
 # --- backup -----------------------------------------------------------------
