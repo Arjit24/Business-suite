@@ -19,3 +19,7 @@ class CoreConfig(AppConfig):
         from core.team_login import on_logout
 
         user_logged_out.connect(on_logout, dispatch_uid="core.team_login.on_logout")
+
+        from core.user_keys import on_logout as forget_keys
+
+        user_logged_out.connect(forget_keys, dispatch_uid="core.user_keys.on_logout")

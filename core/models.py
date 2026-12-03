@@ -347,3 +347,56 @@ class TeamInvite(Audited, BaseModel):
 
     def __str__(self):
         return f"Team invite by {self.created_by_label or 'system'}"
+
+
+class UserKey(Audited, BaseModel):
+    """A person's key pair, for data sealed to them (core.user_keys).
+
+    The public half is readable by everyone (anyone may seal something to a
+    person); the private half is kept only locked, in `KeyWrap`s under the
+    person's password (and an Owner's recovery key). Each person has one
+    current key. A key whose password nobody knows any more (after a reset)
+    is retired, not deleted: what was sealed to it stays openable with the old
+    password or the recovery key until someone re-seals it to the new key.
+    """
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="keys")
+    public_key = models.CharField(max_length=64)  # X25519, base64
+    retired_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["user", "-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user"],
+                condition=models.Q(retired_at__isnull=True),
+                name="core_userkey_one_current",
+            )
+        ]
+
+    def __str__(self):
+        return f"Key of {self.user}" + (" (retired)" if self.retired_at else "")
+
+
+class KeyWrap(Audited, BaseModel):
+    """A UserKey's private half, encrypted (AES-GCM) under a key derived
+    (Argon2id, its own salt) from the person's password or recovery key."""
+
+    class Kind(models.TextChoices):
+        PASSWORD = "password", "Password"
+        RECOVERY = "recovery", "Recovery key"
+
+    audit_redact = frozenset({"data", "kdf"})
+
+    key = models.ForeignKey(UserKey, on_delete=models.CASCADE, related_name="wraps")
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    kdf = models.JSONField(default=dict)  # salt and Argon2id settings
+    data = models.TextField()  # nonce + ciphertext, base64
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["key", "kind"], name="core_keywrap_one_per_kind")
+        ]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} lock of {self.key}"

@@ -24,6 +24,11 @@ is signed in here (`NEEDS_ADMIN` otherwise). Emailed reset links don't work in
 team mode (the page they open has no way into the database); the Owner resets
 passwords instead, and an Owner's recovery key opens the admin connection kept
 on their computer.
+
+Each person's own key pair (core.user_keys, which opens People's HR data)
+follows their password the same way: locked again under a new password when
+it's open, otherwise retired (never deleted) and a new one made, with the
+"keys.sync" hook letting whoever is signed in re-seal data to the new one.
 """
 
 import contextlib
@@ -40,7 +45,7 @@ from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
-from core import audit, db_grants, mailer, team, team_admin, team_login, team_roles
+from core import audit, db_grants, mailer, team, team_admin, team_login, team_roles, user_keys
 from core.models import AuditEntry, BusinessProfile, RecoveryKey, User
 from core.roles import Role, assign_role, get_role, has_role
 
@@ -109,9 +114,11 @@ def add_user(*, username, role, first_name="", last_name="", email="", by=None):
     user.must_change_password = True
     user.save(update_fields=["must_change_password"])
     assign_role(user, role)
+    user_keys.password_changed(user, password)  # their key pair, under the temporary password
     if admin is not None:  # last: if it fails, the new account is rolled back
         team_roles.put_login(admin, username=username, user_pk=user.pk, password=password)
         db_grants.sync_person(admin, user)
+    user_keys.sync(user)  # e.g. a new Manager gets People's HR key from the Owner
     return user, password
 
 
@@ -140,6 +147,9 @@ def update_user(user, *, role, is_active, first_name, last_name, email, by=None)
             _end_database_login(admin, user)
     if team.is_on() and role != Role.OWNER:
         team_admin.remove(user.get_username())  # can't unlock the admin login any more
+    if not is_active:
+        user_keys.forget_user(user.pk)
+    user_keys.sync(user)  # sealed data follows the new role
     return user
 
 
@@ -166,6 +176,8 @@ def switch_off(user, *, by=None) -> int:
     admin = _admin() if team.is_on() else None
     user.is_active = False
     user.save()  # audited
+    user_keys.forget_user(user.pk)
+    user_keys.sync(user)
     if admin is None:
         return 0
     team_admin.remove(user.get_username())
@@ -181,12 +193,18 @@ def _own(user) -> team_login.Login | None:
     return login if login is not None and login.user_id == str(user.pk) else None
 
 
-def set_password(user, raw: str, *, must_change=False, by=None, what="changed", admin=None) -> None:
+def set_password(
+    user, raw: str, *, must_change=False, by=None, what="changed", admin=None, private=None
+) -> bytes:
     """Check it against the password rules, then save it. ValidationError if weak.
 
     In team mode the person's database login changes too, in the same
     transaction when it's their own (on their own connection), otherwise
-    through the admin connection (AccountError without one)."""
+    through the admin connection (AccountError without one).
+
+    Their key pair is locked under the new password when it's open (`private`
+    or held for them in this request), otherwise renewed (core.user_keys).
+    Returns their current private key."""
     password_validation.validate_password(raw, user)
     own = _own(user) if team.is_on() and admin is None else None
     if team.is_on() and own is None:
@@ -196,6 +214,7 @@ def set_password(user, raw: str, *, must_change=False, by=None, what="changed", 
         user.must_change_password = must_change
         user.save(update_fields=["password", "must_change_password"])
         _log(user, what, by=by)
+        private, renewed = user_keys.password_changed(user, raw, private=private)
         secret = None
         if own is not None:
             with connection.cursor() as cursor:
@@ -210,6 +229,9 @@ def set_password(user, raw: str, *, must_change=False, by=None, what="changed", 
         team_login.forget_user(user.pk)
         if get_role(user) == Role.OWNER and admin is not None:
             team_admin.wrap(admin, raw, username=user.get_username())
+    if renewed:
+        user_keys.sync(user)
+    return private
 
 
 def reset_to_temporary(user, *, by) -> str:
@@ -221,6 +243,8 @@ def reset_to_temporary(user, *, by) -> str:
         user.must_change_password = True
         user.save(update_fields=["password", "must_change_password"])
         _log(user, f"reset by {by.get_username()}", by=by)
+        # Their old key can't be opened now: retired, kept for what's sealed to it.
+        user_keys.password_changed(user, password)
         if admin is not None:
             team_roles.put_login(
                 admin, username=user.get_username(), user_pk=user.pk, password=password
@@ -228,6 +252,7 @@ def reset_to_temporary(user, *, by) -> str:
     if admin is not None:
         team_login.forget_user(user.pk)  # signed out on this computer
         team_admin.remove(user.get_username(), team_admin.PASSWORD)  # can't be opened now
+    user_keys.sync(user)  # whoever resets re-seals what they can to the new key
     return password
 
 
@@ -287,16 +312,18 @@ def forgot_password(request, identifier: str) -> int:
 # --- recovery keys --------------------------------------------------------------------
 
 
-def new_recovery_key(user, *, admin=None) -> str:
+def new_recovery_key(user, *, admin=None, private=None) -> str:
     """Make (or replace) an Owner's recovery key. Returns it once, in plain text.
 
     In team mode, when the admin connection is unlocked here, a copy of it is
     kept under the new key, so the key can reset the Owner's password on this
-    computer later."""
+    computer later. Likewise their key pair (core.user_keys), when it's open
+    (`private`, or held for them in this request)."""
     if not has_role(user, Role.OWNER):
         raise AccountError("Only Owners have a recovery key.")
     key = _random(5)  # about 100 bits
     RecoveryKey.objects.update_or_create(user=user, defaults={"key_hash": make_password(key)})
+    user_keys.lock_with_recovery(user, key, private=private)
     if team.is_on():
         if admin is None:
             login = _own(user)
@@ -338,11 +365,23 @@ def recover(request, username: str, key: str, new_password: str) -> str:
         if not (found and has_role(user, Role.OWNER) and check_password(typed, found.key_hash)):
             _recovery_failed(tries, username)
         password_validation.validate_password(new_password, user)
+        # The key also opens their key pairs: the current one is kept (locked
+        # under the new password); retired ones are re-sealed from (`sync`).
+        opened = user_keys.open_with_recovery(user, typed)
+        key = user_keys.current_key(user)
         with transaction.atomic():
-            set_password(
-                user, new_password, what="reset with the recovery key", by=user, admin=admin
+            private = set_password(
+                user,
+                new_password,
+                what="reset with the recovery key",
+                by=user,
+                admin=admin,
+                private=opened.get(str(key.pk)) if key else None,
             )
-            fresh = new_recovery_key(user, admin=admin)
+            fresh = new_recovery_key(user, admin=admin, private=private)
+        current = user_keys.current_key(user)
+        opened[str(current.pk)] = private
+        user_keys.sync(user, user_keys.Held(str(user.pk), opened))
     cache.delete(tries)
     return fresh
 

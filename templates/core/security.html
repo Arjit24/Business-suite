@@ -24,7 +24,8 @@
 {% if is_owner %}
 <article>
   <header><h3>{% icon "shield-check" %} Recovery key</h3>{% if has_recovery_key %}{% badge "Saved" "green" %}{% else %}{% badge "None yet" "amber" %}{% endif %}</header>
-  <p>Your way back in as an Owner if you forget your password and email isn't set up. Making a new key stops the old one working.</p>
+  <p>Your way back in as an Owner if you forget your password and email isn't set up. It also opens your key to private staff details (People). Making a new key stops the old one working.</p>
+  {% if has_recovery_key and not recovery_opens_keys %}<p class="flash flash-info">{% icon "info" %}<span>Your recovery key was made before your password last changed, so it can't open private staff details. Make a new one.</span></p>{% endif %}
   <form method="post" class="inline"{% if has_recovery_key %} onsubmit="return confirm('Make a new recovery key? The old one stops working.')"{% endif %}>{% csrf_token %}<input type="hidden" name="action" value="recovery_key">
     <button type="submit" class="{% if has_recovery_key %}secondary{% endif %}">{% icon "refresh-cw" %}{% if has_recovery_key %}Make a new recovery key{% else %}Make your recovery key{% endif %}</button>
   </form>

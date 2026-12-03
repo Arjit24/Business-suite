@@ -245,6 +245,10 @@ grants = [
     # Two-step sign-in: each person's own (row-level security below).
     write(EVERYONE, "core.TwoFactor", "core.BackupCode"),
     read(EVERYONE, "core.RecoveryKey"),  # the Security page says whether you have one
+    # Each person's key pair (core.user_keys): public halves for everyone (to
+    # seal data to someone); the locked private halves only their own (below).
+    # Owners make them for others (a new account, a reset).
+    write(EVERYONE, "core.UserKey", "core.KeyWrap"),
     # Daily jobs run as a Manager, backups as an Owner.
     write(Role.MANAGER, "core.JobRun"),
     # Owners' settings pages.
@@ -281,4 +285,13 @@ policies = [
     Policy("core.TwoFactor", "own", "ALL", using=OWN_OR_OWNER),
     Policy("core.BackupCode", "own", "ALL", using=OWN_OR_OWNER),
     Policy("core.RecoveryKey", "own", "ALL", using=OWN_OR_OWNER),
+    Policy("core.UserKey", "everyone_reads", "SELECT", using="true"),
+    Policy("core.UserKey", "own", "ALL", using=OWN_OR_OWNER),
+    Policy(
+        "core.KeyWrap",
+        "own",
+        "ALL",
+        using="key_id IN (SELECT k.id FROM {schema}.core_userkey AS k WHERE k.user_id = {me}) "
+        "OR {role[owner]}",
+    ),
 ]

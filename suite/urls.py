@@ -16,6 +16,7 @@ urlpatterns = [
     path("accounts/two-step/", core_views.two_factor_step, name="two_factor"),
     path("settings/security/", core_views.security, name="security"),
     path("settings/password/", account_views.password_change, name="password_change"),
+    path("settings/unlock/", account_views.unlock, name="unlock"),
     path("settings/users/", account_views.users, name="users"),
     path("settings/users/new/", account_views.user_add, name="user_add"),
     path("settings/users/invite/", account_views.team_invite, name="team_invite"),

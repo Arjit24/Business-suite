@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}Unlock{% endblock %}
+{% block content %}
+<article class="narrow">
+  <h1>{% icon "lock" %} Unlock private details</h1>
+  {% if open %}<p>Your key is open for this session.{% if old_keys %} If something is still locked to a password you used before it was reset, type that old password here.{% endif %}</p>
+  {% else %}<p>Private staff details are locked with your password, and Orvel keeps them open only while you're signed in. After Orvel restarts, type your password once more to open them.</p>{% endif %}
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    {{ form.as_div }}
+    <div class="actions">
+      <button type="submit">Unlock</button>
+      <a role="button" class="secondary" href="{{ next }}">Cancel</a>
+    </div>
+  </form>
+</article>
+{% endblock %}
