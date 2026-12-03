@@ -220,6 +220,8 @@ USER_PUBLIC_COLUMNS = (
 # The password is read through orvel_gate.password_of (core.db_backends.team).
 USER_OWN_COLUMNS = ("password", "last_login", "must_change_password", "updated_at")
 
+SHARED_SETTING_PUBLIC_COLUMNS = ("id", "created_at", "updated_at", "name", "value", "status")
+
 grants = [
     # Every page: the business, which modules are on, who has which role.
     # Signing in checks the database's migrations (core.schema_guard).
@@ -261,6 +263,16 @@ grants = [
     # Invites to the team: made and cancelled by Owners. A new computer uses
     # one through orvel_gate.use_invite (SECURITY DEFINER), not the table.
     write(Role.OWNER, "core.TeamInvite"),
+    # Email and cloud-backup settings (core.shared_settings): Owners only,
+    # except the email row's plain settings (who it's from, the reminder
+    # choices), which every page that emails shows and the daily jobs need.
+    # The mail password and storage keys are in `secret`: Owners only.
+    read(EVERYONE, "core.SharedSetting", columns=SHARED_SETTING_PUBLIC_COLUMNS),
+    write(Role.OWNER, "core.SharedSetting"),
+    # Emails waiting for an Owner's computer (core.mailer): the daily jobs
+    # (Managers) add them; so does emailing a document (orders/db_access.py).
+    grant(Role.MANAGER, ["INSERT"], "core.OutgoingEmail"),
+    write(Role.OWNER, "core.OutgoingEmail"),
     # Team mode keeps sessions and sign-in failures on each computer.
     write(NOBODY, "sessions.Session"),
     write(
@@ -281,4 +293,9 @@ policies = [
     Policy("core.TwoFactor", "own", "ALL", using=OWN_OR_OWNER),
     Policy("core.BackupCode", "own", "ALL", using=OWN_OR_OWNER),
     Policy("core.RecoveryKey", "own", "ALL", using=OWN_OR_OWNER),
+    Policy("core.SharedSetting", "email_row", "SELECT", using="name = 'email'"),
+    Policy("core.SharedSetting", "owners", "ALL", using="{role[owner]}"),
+    # Whoever adds one is named as asking for it, never someone else.
+    Policy("core.OutgoingEmail", "ask_as_self", "INSERT", check="asked_by_id = {me}"),
+    Policy("core.OutgoingEmail", "owners", "ALL", using="{role[owner]}"),
 ]

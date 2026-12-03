@@ -69,7 +69,13 @@ DUMP_EXCLUDE = [
     # The database's own change log stays with the database (Postgres only).
     "dbaudit",
     "filestore",  # the files themselves go in media/, so either storage can restore them
+    # Team mode's email and cloud-backup settings hold passwords and storage
+    # keys, and emails waiting to be sent: never in a backup (a restore keeps
+    # the ones in use), as the files of a single-computer install never were.
+    "core.sharedsetting",
+    "core.outgoingemail",
 ]
+NEVER_COPIED_TABLES = {"core_sharedsetting", "core_outgoingemail"}
 
 
 class BackupError(Exception):
@@ -247,6 +253,8 @@ def _snapshot_tables(prefix) -> Path | None:
     tables = sorted(connection.introspection.table_names())
     if not tables:
         return None
+    # Not the shared settings' passwords and keys (see DUMP_EXCLUDE).
+    tables = [t for t in tables if t not in NEVER_COPIED_TABLES]
     path = backup_dir() / f"{prefix}{_stamp()}.zip"
     partial = path.with_suffix(".zip.part")
     quote = connection.ops.quote_name
