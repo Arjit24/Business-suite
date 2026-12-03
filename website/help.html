@@ -75,6 +75,7 @@
           </article>
         </div>
         <p class="small-print">Lost the recovery key too, and no other Owner? On a server, run <code>python manage.py changepassword USERNAME</code> where the app runs. Anyone with the computer and the data folder can do this, so keep both safe.</p>
+        <p class="small-print">After a password reset, staff's private details can show as locked for a while. They open again once someone allowed to see them signs in, or straight away if you type your old password under <em>Settings → Unlock</em>.</p>
         <h3>Lost your phone for two-step sign-in?</h3>
         <p>Use one of your backup codes instead of the 6-digit code. No codes left? Ask the Owner to turn off two-step sign-in for you under <em>Settings → Users</em>.</p>
       </section>
@@ -102,7 +103,7 @@
           <li><strong>The first page after a quiet spell</strong> can take a second while a free Neon project wakes up.</li>
         </ul>
         <h3>How your team's data is protected</h3>
-        <p>No computer keeps a password that opens the database. Each person signs in to the database as themselves, with a login made from their own Orvel password, and the database allows them only what Orvel allows them. Staff can't read private HR details or anyone's password, and nobody can change an issued invoice, rewrite stock history or erase the database's own record of changes.</p>
+        <p>No computer keeps a password that opens the database. Each person signs in to the database as themselves, with a login made from their own Orvel password, and the database allows them only what Orvel allows them. Private HR details and staff documents are encrypted, so only Owners, the people allowed to manage staff, and each person for their own record can open them, even with the database or a backup in hand. Staff can't read anyone's password, and nobody can change an issued invoice, rewrite stock history or erase the database's own record of changes.</p>
         <p>What it can't stop: someone who knows a person's password can do, with database tools, what that person can do in Orvel. The database records it either way. Use strong passwords, switch people off when they leave, and if your database plan offers it (paid plans do), allow connections only from your office's internet address.</p>
       </section>
 
@@ -120,7 +121,7 @@
           <li><strong>Where it is:</strong> in the folder you chose on first start (the desktop app), or the server's <code>/data</code> volume. Nothing is sent anywhere unless you set up email or cloud backups.</li>
           <li><strong>Backups:</strong> the desktop app saves a copy every day and before each update. Owners can download a backup any time from <em>Settings → Backup and export</em>, and restore it on any computer.</li>
           <li><strong>Moving to a new computer:</strong> install the app there, then restore a backup on the first-start screen or under <em>Backup and export</em>.</li>
-          <li><strong>Never locked in:</strong> export every record as spreadsheets whenever you like.</li>
+          <li><strong>Never locked in:</strong> export every record as spreadsheets whenever you like. Staff's private details are the one thing left out: they stay encrypted, in backups too.</li>
         </ul>
       </section>
     </div>

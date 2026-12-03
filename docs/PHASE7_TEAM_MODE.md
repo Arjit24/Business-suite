@@ -1,6 +1,6 @@
 # Phase 7: Team mode (bring your own database)
 
-Status: **in progress**: steps 1–9 are built and merged; step 10 is built (PR #23); 11 is left.
+Status: **built** (2026-12-02): all eleven steps are merged.
 
 | Step | What | Status |
 |---|---|---|
@@ -13,8 +13,8 @@ Status: **in progress**: steps 1–9 are built and merged; step 10 is built (PR 
 | 7 | Database grants from the module declarations | Merged (#20) |
 | 8 | Per-computer settings into the database | Merged (#22) |
 | 9 | Invite a computer, remove a person | Merged (#19) |
-| 10 | Encrypted HR data | Built (#23) |
-| 11 | Documentation, website and release | Not started |
+| 10 | Encrypted HR data | Merged (#23) |
+| 11 | Documentation, website and release | Merged (help page, README, CLAUDE.md) |
 
 Planned 2026-12-02. The owner chose this model after weighing website accounts, hosted Orvel and sync. Read `docs/BUSINESS_SUITE_PLAN.md` and `CLAUDE.md` first.
 
