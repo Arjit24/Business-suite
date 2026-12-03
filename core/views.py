@@ -39,16 +39,32 @@ from core.roles import Role, assign_role, has_role, role_required
 
 
 def home(request):
-    """Start page: the modules this user can open, plus their dashboard widgets."""
+    """Start page: a greeting and the "New" menu. The modules' numbers and
+    widgets come from dashboard_panels() once the page shows: they take a few
+    dozen queries, which is slow over a network database."""
     enabled = enabled_manifests()
     return render(
         request,
         "core/home.html",
         {
-            "widgets": [m for m in enabled if m.dashboard_widget],
             "stats": [m for m in enabled if m.dashboard_stats],
             "quick_actions": quick_actions_for(request.user),
             "hour": timezone.localtime().hour,
+            "today": timezone.localdate(),
+        },
+    )
+
+
+@require_safe
+def dashboard_panels(request):
+    """The dashboard's stat tiles and widgets, loaded by the start page."""
+    enabled = enabled_manifests()
+    return render(
+        request,
+        "core/_dashboard_panels.html",
+        {
+            "widgets": [m for m in enabled if m.dashboard_widget],
+            "stats": [m for m in enabled if m.dashboard_stats],
             "today": timezone.localdate(),
         },
     )

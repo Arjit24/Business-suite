@@ -285,7 +285,7 @@ def test_next_appointment_shows_on_the_contact(day, cut):
 
 def test_dashboard_shows_appointments(client):
     client.force_login(person("ravi", Role.STAFF))
-    assert b"Appointments today" in client.get(reverse("home")).content
+    assert b"Appointments today" in client.get(reverse("dashboard_panels")).content
 
 
 # --- booking online ---------------------------------------------------------------

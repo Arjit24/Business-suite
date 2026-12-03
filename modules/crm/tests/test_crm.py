@@ -237,6 +237,6 @@ def test_dashboard_widget(client, deal):
     services.create_activity(
         kind="call", subject="Ring", assigned_to=user, due_at=timezone.now() - timedelta(minutes=5)
     )
-    content = client.get("/").content
+    content = client.get("/dashboard/panels/").content
     assert b'<span class="stat-value">1,200</span>' in content
     assert b'<span class="stat-value bad">1</span>' in content  # one follow-up, overdue

@@ -9,7 +9,7 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Q, QuerySet, Sum
+from django.db.models import Count, Q, QuerySet
 from django.utils import timezone
 
 from contacts import services as contacts
@@ -38,13 +38,15 @@ class CrmError(ValueError):
 
 def stages() -> QuerySet:
     """All stages, creating the usual set the first time."""
-    if not Stage.objects.exists():
-        with transaction.atomic():
-            for position, (name, probability, outcome) in enumerate(DEFAULT_STAGES):
-                Stage.objects.get_or_create(
-                    name=name,
-                    defaults={"position": position, "probability": probability, "outcome": outcome},
-                )
+    found = Stage.objects.all()
+    if found:  # one query, and the stages are kept for whoever iterates them
+        return found
+    with transaction.atomic():
+        for position, (name, probability, outcome) in enumerate(DEFAULT_STAGES):
+            Stage.objects.get_or_create(
+                name=name,
+                defaults={"position": position, "probability": probability, "outcome": outcome},
+            )
     return Stage.objects.all()
 
 
@@ -125,12 +127,15 @@ def deals(*, query="", stage=None, owner=None, state="open") -> QuerySet:
 def board() -> list[dict]:
     """Columns for the pipeline board: open deals, and deals closed lately."""
     since = timezone.localdate() - timedelta(days=RECENTLY_CLOSED_DAYS)
+    shown = Deal.objects.filter(Q(stage__outcome=Outcome.OPEN) | Q(closed_on__gte=since))
+    by_stage = {}
+    for deal in shown.select_related("contact", "owner"):  # every column in one query
+        by_stage.setdefault(deal.stage_id, []).append(deal)
     columns = []
     for stage in stages():
-        found = Deal.objects.filter(stage=stage).select_related("contact", "owner")
-        if stage.is_closed:
-            found = found.filter(closed_on__gte=since)
-        found = list(found)
+        found = by_stage.get(stage.pk, [])
+        for deal in found:
+            deal.stage = stage
         columns.append(
             {
                 "stage": stage,
@@ -142,10 +147,10 @@ def board() -> list[dict]:
 
 
 def pipeline_summary() -> dict:
-    open_deals = deals(state="open")
-    total = open_deals.aggregate(total=Sum("value"))["total"] or ZERO
+    open_deals = list(Deal.objects.filter(stage__outcome=Outcome.OPEN).select_related("stage"))
+    total = sum((d.value for d in open_deals), ZERO)
     weighted = sum((d.weighted_value for d in open_deals), ZERO)
-    return {"count": open_deals.count(), "total": _cents(total), "weighted": _cents(weighted)}
+    return {"count": len(open_deals), "total": _cents(total), "weighted": _cents(weighted)}
 
 
 def _cents(value) -> Decimal:
@@ -227,10 +232,10 @@ def due_summary(user) -> dict:
     now = timezone.localtime()
     end_of_today = now.replace(hour=23, minute=59, second=59, microsecond=0)
     mine = follow_ups(user=user).filter(due_at__isnull=False)
-    return {
-        "due": mine.filter(due_at__lte=end_of_today).count(),
-        "overdue": mine.filter(due_at__lt=now).count(),
-    }
+    return mine.aggregate(
+        due=Count("pk", filter=Q(due_at__lte=end_of_today)),
+        overdue=Count("pk", filter=Q(due_at__lt=now)),
+    )
 
 
 # --- leads ------------------------------------------------------------------

@@ -1,0 +1,12 @@
+{% load suite_ui %}<div id="dashboard-panels">
+{% if module_menu %}
+  {% if stats %}
+  <div class="stats">
+    {% for module in stats %}<div class="tone-{{ module.key }}" style="display:contents">{% include module.dashboard_stats %}</div>{% endfor %}
+  </div>
+  {% endif %}
+  <div class="widgets">
+    {% for module in widgets %}<div class="tone-{{ module.key }}" style="display:contents">{% include module.dashboard_widget %}</div>{% endfor %}
+  </div>
+{% endif %}
+</div>

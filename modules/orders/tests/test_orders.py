@@ -480,7 +480,7 @@ def test_dashboard_widget(client, customer):
     invoice = services.create_document(Kind.INVOICE, contact=customer, lines=[line()], taxes=[])
     services.issue(invoice)
     signed_in(client, Role.STAFF)
-    content = client.get("/").content
+    content = client.get("/dashboard/panels/").content
     assert '<span class="stat-value">€100</span>'.encode() in content  # owed to you
     assert b"1 unpaid invoice<" in content
 

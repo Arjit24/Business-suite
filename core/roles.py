@@ -48,6 +48,22 @@ def get_role(user) -> Role | None:
     return getattr(user, _CACHE_ATTR)
 
 
+def with_roles(users) -> list:
+    """The users of a queryset, each with its role read in one query for all,
+    so get_role() on them costs nothing more (for lists of people)."""
+    from django.contrib.auth.models import Group
+    from django.db.models import Prefetch
+
+    roles = Prefetch(
+        "groups", queryset=Group.objects.filter(name__in=ROLE_GROUP_NAMES), to_attr="_role_groups"
+    )
+    found = list(users.prefetch_related(roles))
+    for user in found:
+        names = [Role.from_group_name(group.name) for group in user._role_groups]
+        setattr(user, _CACHE_ATTR, max(names, default=None))
+    return found
+
+
 def has_role(user, role: Role) -> bool:
     """True if the user's role is `role` or ranks above it."""
     current = get_role(user)

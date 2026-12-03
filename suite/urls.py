@@ -9,6 +9,7 @@ from suite import views
 
 urlpatterns = [
     path("", core_views.home, name="home"),
+    path("dashboard/panels/", core_views.dashboard_panels, name="dashboard_panels"),
     path("accounts/login/", core_views.LoginView.as_view(), name="login"),
     path("accounts/logout/", LogoutView.as_view(), name="logout"),
     path("accounts/two-step/", core_views.two_factor_step, name="two_factor"),
