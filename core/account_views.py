@@ -15,8 +15,8 @@ from django.urls import reverse_lazy
 from django.utils.decorators import method_decorator
 from django.views.decorators.http import require_http_methods, require_safe
 
-from core import accounts, mailer, team, team_invites, team_roles, two_factor
-from core.forms import ForgotPasswordForm, RecoverForm, UserForm
+from core import accounts, mailer, team, team_invites, team_roles, two_factor, user_keys
+from core.forms import ForgotPasswordForm, RecoverForm, UnlockForm, UserForm
 from core.models import TeamInvite, TwoFactor, User
 from core.roles import Role, get_role, role_required, with_roles
 
@@ -215,8 +215,14 @@ def user_edit(request, pk):
 def password_change(request):
     form = PasswordChangeForm(request.user, request.POST or None)
     if request.method == "POST" and form.is_valid():
+        held = user_keys.current()
+        if not user_keys.private_keys(request.user):  # forgotten since a restart: open it again
+            held = user_keys.unlock(request, request.user, form.cleaned_data["old_password"])
         try:
-            accounts.set_password(request.user, form.cleaned_data["new_password1"], by=request.user)
+            with user_keys.using(held):
+                accounts.set_password(
+                    request.user, form.cleaned_data["new_password1"], by=request.user
+                )
         except (accounts.AccountError, team_roles.RoleError) as error:
             form.add_error(None, str(error))
         else:
@@ -266,6 +272,9 @@ class PasswordResetConfirmView(auth_views.PasswordResetConfirmView):
         user.must_change_password = False
         user.save(update_fields=["must_change_password"])
         accounts._log(user, "reset with an emailed link", by=user)
+        # Their old key can't be opened now: retired, kept for what's sealed to it.
+        user_keys.password_changed(user, form.cleaned_data["new_password1"])
+        user_keys.sync(user)
         messages.success(self.request, "Your password is changed. Sign in with the new one.")
         return response
 
@@ -286,3 +295,47 @@ def password_recover(request):
         except ValidationError as error:
             form.add_error("new_password1", error)
     return render(request, "registration/password_recover.html", {"form": form, "new_key": new_key})
+
+
+# --- opening your keys again --------------------------------------------------------------
+
+UNLOCK_TRIES = 5  # per person, per 15 minutes
+
+
+@require_http_methods(["GET", "POST"])
+def unlock(request):
+    """Open your key pair again (core.user_keys): after the app restarted, or,
+    with an old password, what was locked to it before a reset."""
+    from django.core.cache import cache
+    from django.utils.http import url_has_allowed_host_and_scheme
+
+    target = request.POST.get("next") or request.GET.get("next") or "/"
+    if not url_has_allowed_host_and_scheme(target, {request.get_host()}):
+        target = "/"
+    form = UnlockForm(request.POST or None)
+    tries = f"unlock-tries:{request.user.pk}"
+    if request.method == "POST" and form.is_valid():
+        password = form.cleaned_data["password"]
+        if cache.get(tries, 0) >= UNLOCK_TRIES:
+            form.add_error(None, "Too many tries. Wait 15 minutes and try again.")
+        elif request.user.check_password(password):
+            user_keys.unlock(request, request.user, password)
+            messages.success(request, "Unlocked.")
+            return redirect(target)
+        elif user_keys.unlock(request, request.user, password, old=True):
+            messages.success(request, "Unlocked what was locked to your old password.")
+            return redirect(target)
+        else:
+            cache.add(tries, 0, 15 * 60)
+            cache.incr(tries)
+            form.add_error("password", "That isn't your password, or an old one.")
+    return render(
+        request,
+        "core/unlock.html",
+        {
+            "form": form,
+            "next": target,
+            "open": bool(user_keys.private_keys(request.user)),
+            "old_keys": user_keys.locked_to_old_keys(request.user),
+        },
+    )

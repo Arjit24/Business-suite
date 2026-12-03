@@ -220,3 +220,10 @@ class RecoverForm(forms.Form):
         if data.get("new_password1") != data.get("new_password2"):
             self.add_error("new_password2", "The two passwords don't match.")
         return data
+
+
+class UnlockForm(forms.Form):
+    password = forms.CharField(
+        widget=forms.PasswordInput(attrs={"autocomplete": "current-password", "autofocus": True}),
+        help_text="Your password, or one you used before it was reset.",
+    )

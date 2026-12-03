@@ -84,3 +84,20 @@ def as_database_login(user):
         connection.person_override = None
         with contextlib.suppress(Exception):  # an aborted transaction resets it anyway
             _raw("RESET ROLE")
+
+
+class _SessionRequest:
+    def __init__(self, session):
+        self.session = session
+
+
+def unlock_keys(client, user, password: str):
+    """Open `user`'s key pair (core.user_keys) for the client's session, as
+    signing in through the form does; force_login doesn't. Sign the client
+    in first. Returns the Held keys."""
+    from core import user_keys
+
+    session = client.session
+    held = user_keys.unlock(_SessionRequest(session), user, password)
+    session.save()
+    return held

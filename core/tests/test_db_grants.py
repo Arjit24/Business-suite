@@ -319,24 +319,32 @@ def test_expenses_are_each_recorders_own(everyone):
 @needs_postgres
 def test_people_private_details_and_documents(everyone):
     from modules.people import services
-    from modules.people.models import Document, Employee
+    from modules.people.models import Document, Employee, PrivateRecord
 
     staff, other = everyone["staff"], everyone["other"]
-    sam = Employee.objects.create(name="Sam", user=staff, personal_phone="111", notes="Note")
-    ravi = Employee.objects.create(name="Ravi", user=other, personal_phone="222")
+    sam = Employee.objects.create(name="Sam", user=staff)
+    ravi = Employee.objects.create(name="Ravi", user=other)
+    # Waiting to be encrypted (from before the update): rows still limited.
+    PrivateRecord.objects.create(employee=sam, waiting={"personal_phone": "111"}, waiting_notes="N")
+    PrivateRecord.objects.create(employee=ravi, waiting={"personal_phone": "222"})
     Document.objects.create(employee=sam, title="Contract", file="people/a.pdf")
     Document.objects.create(employee=ravi, title="Contract", file="people/b.pdf")
     with as_database_login(staff):
-        assert not can("SELECT personal_phone FROM people_employee")
-        assert can("SELECT name, job_title, manager_id FROM people_employee")
+        assert can("SELECT name, job_title, manager_id, employment FROM people_employee")
         assert {e.name for e in services.employees()} == {"Sam", "Ravi"}
+        assert rows("SELECT employee_id FROM people_privaterecord") == [(sam.pk,)]
+        assert not can("SELECT waiting_notes FROM people_privaterecord")  # Managers' notes
         own = services.load_private(services.get_employee(sam.pk), staff)
-        assert own.personal_phone == "111" and own.notes == ""  # never the Managers' notes
+        assert own.personal_phone == "111" and own.notes == ""
         assert rows("SELECT employee_id FROM people_document") == [(sam.pk,)]
         assert not can("UPDATE people_employee SET name = 'x' WHERE id = %s", [sam.pk])
+        assert not can("UPDATE people_privaterecord SET details = 'x'")
+        assert not can("DELETE FROM people_seal")
+        assert rows("SELECT id FROM people_seal") == []  # none sealed to them
     with as_database_login(everyone["manager"]):
         full = services.load_private(services.get_employee(ravi.pk), everyone["manager"])
         assert full.personal_phone == "222"
+        assert len(rows("SELECT id FROM people_privaterecord")) == 2
         assert len(rows("SELECT id FROM people_document")) == 2
 
 

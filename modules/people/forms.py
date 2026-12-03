@@ -1,51 +1,63 @@
 from django import forms
 from django.contrib.auth import get_user_model
 
+from core.models import AddressFields
 from modules.people import services
-from modules.people.models import Department, Document, Employee
+from modules.people.models import PRIVATE_FIELDS, Department, Document, Employee
 
 DATE = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
 
 
 WORK_FIELDS = ("name", "job_title", "department", "manager", "work_email", "work_phone", "user")
+ADDRESS = ("address_line1", "address_line2", "city", "region", "postal_code", "country")
+
+
+def private_form_fields() -> dict:
+    """The encrypted details (PRIVATE_FIELDS) as plain form fields: they're
+    saved through services.save_private, not on the model."""
+    fields = {name: AddressFields._meta.get_field(name).formfield() for name in ADDRESS}
+    fields.update(
+        personal_email=forms.EmailField(required=False),
+        personal_phone=forms.CharField(max_length=50, required=False),
+        birthday=forms.DateField(required=False, widget=DATE),
+        emergency_name=forms.CharField(label="Emergency contact", max_length=200, required=False),
+        emergency_phone=forms.CharField(label="Emergency phone", max_length=50, required=False),
+        notes=forms.CharField(
+            required=False,
+            widget=forms.Textarea(attrs={"rows": 3}),
+            help_text="Only Managers see notes.",
+        ),
+    )
+    return {name: fields[name] for name in PRIVATE_ORDER}
+
+
+PRIVATE_ORDER = (
+    "personal_email",
+    "personal_phone",
+    "birthday",
+    *ADDRESS,
+    "emergency_name",
+    "emergency_phone",
+    "notes",
+)
 
 
 class EmployeeForm(forms.ModelForm):
+    """Work details on the model; private details as extra fields, filled from
+    `private` (services.private_details) and left out when that's locked."""
+
     class Meta:
         model = Employee
-        fields = [
-            "name",
-            "job_title",
-            "department",
-            "manager",
-            "work_email",
-            "work_phone",
-            "user",
-            "employment",
-            "starts_on",
-            "ends_on",
-            "personal_email",
-            "personal_phone",
-            "birthday",
-            "address_line1",
-            "address_line2",
-            "city",
-            "region",
-            "postal_code",
-            "country",
-            "emergency_name",
-            "emergency_phone",
-            "notes",
-        ]
-        widgets = {
-            "starts_on": DATE,
-            "ends_on": DATE,
-            "birthday": DATE,
-            "notes": forms.Textarea(attrs={"rows": 3}),
-        }
+        fields = [*WORK_FIELDS, "employment", "starts_on", "ends_on"]
+        widgets = {"starts_on": DATE, "ends_on": DATE}
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, private=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.private_locked = private is None
+        if not self.private_locked:
+            for name, field in private_form_fields().items():
+                field.initial = private.get(name)
+                self.fields[name] = field
         others = services.employees()
         if not self.instance._state.adding:
             others = others.exclude(pk=self.instance.pk)
@@ -63,6 +75,12 @@ class EmployeeForm(forms.ModelForm):
 
     def private_fields(self):
         return [field for field in self if field.name not in WORK_FIELDS]
+
+    def private_values(self) -> dict | None:
+        """The private details typed in, or None when they were locked."""
+        if self.private_locked:
+            return None
+        return {name: self.cleaned_data.get(name) for name in PRIVATE_FIELDS}
 
     def save(self, commit=False):
         return super().save(commit=False)

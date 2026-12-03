@@ -432,8 +432,14 @@ def test_only_your_own_password_hash_and_private_details(client, team_owner, tea
     with team_login.as_login(login_of(client)):
         sam, temporary = accounts.add_user(username="sam", role=Role.STAFF)
     enable("people")
-    Employee.objects.create(name="Sam", user=sam, personal_phone="111")
-    asha = Employee.objects.create(name="Asha", user=team_owner, personal_phone="999")
+    from modules.people.models import PrivateRecord
+
+    mine = PrivateRecord.objects.create(
+        employee=Employee.objects.create(name="Sam", user=sam), waiting={"personal_phone": "111"}
+    )
+    PrivateRecord.objects.create(
+        employee=Employee.objects.create(name="Asha", user=team_owner), waiting_notes="999"
+    )
     with connect(team_on, *own_secret("sam", temporary)) as conn:
         hashes = dict(
             conn.execute("SELECT username, orvel_gate.password_of(id) FROM core_user").fetchall()
@@ -442,13 +448,11 @@ def test_only_your_own_password_hash_and_private_details(client, team_owner, tea
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             conn.execute("SELECT password FROM core_user")
         conn.rollback()
-        mine = conn.execute(
-            "SELECT personal_phone FROM people_private("
-            "(SELECT id FROM people_employee WHERE name = 'Sam'))"
-        ).fetchall()
-        assert mine == [("111",)]
-        theirs = conn.execute("SELECT * FROM people_private(%s)", [asha.pk]).fetchall()
-        assert theirs == []
+        found = conn.execute("SELECT id, waiting FROM people_privaterecord").fetchall()
+        assert found == [(mine.pk, {"personal_phone": "111"})]  # only their own
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            conn.execute("SELECT waiting_notes FROM people_privaterecord")
+        conn.rollback()
     client.logout()
     sign_in(client, "sam", temporary)  # the app signs in on Sam's own login
     assert client.get("/settings/password/").status_code == 200

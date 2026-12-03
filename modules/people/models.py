@@ -17,7 +17,7 @@ from django.db.models.functions import Lower
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import AddressFields, Audited, BaseModel
+from core.models import Audited, BaseModel
 from core.uploads import TYPES
 
 
@@ -44,9 +44,8 @@ class Department(Audited, BaseModel):
         return self.name
 
 
-# Shown only to Managers (`manage_people`) and the person themselves; in team
-# mode only `manage_people` may read these columns (people.db_access), and the
-# person reads their own through a function (services.load_private).
+# Shown only to Managers (`manage_people`) and the person themselves (never
+# the notes), and kept encrypted in PrivateRecord (modules.people.hr).
 PRIVATE_FIELDS = (
     "address_line1",
     "address_line2",
@@ -63,7 +62,7 @@ PRIVATE_FIELDS = (
 )
 
 
-class Employee(Audited, AddressFields, BaseModel):
+class Employee(Audited, BaseModel):
     class Employment(models.TextChoices):
         FULL_TIME = "full_time", "Full time"
         PART_TIME = "part_time", "Part time"
@@ -96,7 +95,8 @@ class Employee(Audited, AddressFields, BaseModel):
         help_text="If they sign in to Orvel: they can then see their own record.",
     )
 
-    # Private: Managers and the person themselves.
+    # Managers and the person themselves see these on the page; the rest of
+    # their private details are encrypted (PrivateRecord).
     employment = models.CharField(
         max_length=12, choices=Employment.choices, default=Employment.FULL_TIME
     )
@@ -104,12 +104,6 @@ class Employee(Audited, AddressFields, BaseModel):
     ends_on = models.DateField(
         "left on", null=True, blank=True, help_text="Their last day, once they leave."
     )
-    personal_email = models.EmailField(blank=True)
-    personal_phone = models.CharField(max_length=50, blank=True)
-    birthday = models.DateField(null=True, blank=True)
-    emergency_name = models.CharField("emergency contact", max_length=200, blank=True)
-    emergency_phone = models.CharField("emergency phone", max_length=50, blank=True)
-    notes = models.TextField(blank=True, help_text="Only Managers see notes.")
 
     class Meta:
         ordering = ["name"]
@@ -151,6 +145,9 @@ class Document(Audited, BaseModel):
     expires_on = models.DateField(
         null=True, blank=True, help_text="For a visa, licence or certificate that runs out."
     )
+    # The file is encrypted under its employee's record key (modules.people.hr);
+    # False only for files from before that, until an Owner signs in.
+    sealed = models.BooleanField(default=False, editable=False)
 
     class Meta:
         ordering = ["title"]
@@ -166,3 +163,70 @@ class Document(Audited, BaseModel):
         if self.expires_on is None:
             return False
         return self.expires_on <= timezone.localdate() + timedelta(days=days)
+
+
+# --- encrypted HR data (modules.people.hr) ------------------------------------------
+
+
+class HRKey(Audited, BaseModel):
+    """The business's HR key exists. The key itself is never stored: only
+    sealed to each person who may open it (`Seal`)."""
+
+    audit_redact = frozenset({"known"})
+
+    singleton = models.BooleanField(default=True, unique=True, editable=False)
+    known = models.TextField()  # a known value encrypted under the key, to tell it's right
+
+    def __str__(self):
+        return "HR key"
+
+
+class Seal(Audited, BaseModel):
+    """A key sealed to one person's key pair (core.user_keys): the HR key
+    (no employee: Owners and `manage_people`), or one employee's record key
+    (that employee's own sign-in account, so they open their own record)."""
+
+    audit_redact = frozenset({"data"})
+
+    user_key = models.ForeignKey("core.UserKey", on_delete=models.CASCADE, related_name="+")
+    employee = models.ForeignKey(
+        Employee, on_delete=models.CASCADE, null=True, blank=True, related_name="+"
+    )
+    data = models.TextField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user_key", "employee"], name="people_seal_one_per_record"
+            ),
+            models.UniqueConstraint(
+                fields=["user_key"],
+                condition=models.Q(employee__isnull=True),
+                name="people_seal_one_hr_key",
+            ),
+        ]
+
+    def __str__(self):
+        return "Sealed HR key" if self.employee_id is None else "Sealed record key"
+
+
+class PrivateRecord(Audited, BaseModel):
+    """An employee's private details, encrypted (AES-GCM): `details` under
+    the record's own key, which is kept under the HR key (`record_key`) and
+    sealed to the employee; `notes` (Managers only) under the HR key.
+
+    `waiting` and `waiting_notes` hold details in the clear only until the
+    first Owner signs in after the update (details from before encryption,
+    or from sample data): then they're encrypted and emptied."""
+
+    audit_redact = frozenset({"record_key", "details", "notes", "waiting", "waiting_notes"})
+
+    employee = models.OneToOneField(Employee, on_delete=models.CASCADE, related_name="private")
+    record_key = models.TextField(blank=True)
+    details = models.TextField(blank=True)
+    notes = models.TextField(blank=True)
+    waiting = models.JSONField(null=True, blank=True)
+    waiting_notes = models.TextField(blank=True)
+
+    def __str__(self):
+        return f"Private details of {self.employee}"

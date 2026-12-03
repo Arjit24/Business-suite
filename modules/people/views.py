@@ -1,12 +1,16 @@
+import mimetypes
+from pathlib import Path
+
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
-from django.http import FileResponse, Http404
+from django.db import transaction
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
 from core.exports import csv_response
-from modules.people import services
+from modules.people import hr, services
 from modules.people.forms import DepartmentForm, DocumentForm, EmployeeForm
 from modules.people.models import Department, Document, Employee
 
@@ -50,7 +54,7 @@ def me(request):
 
 def _employee(request, pk) -> Employee:
     """An employee the user may look at: former staff only for Managers."""
-    employee = services.get_employee(pk, private=request.user.has_perm(MANAGE))
+    employee = services.get_employee(pk)
     if employee is None:
         raise Http404
     if not employee.is_current() and not services.can_see_private(request.user, employee):
@@ -73,6 +77,11 @@ def employee_detail(request, pk):
             "employee": employee,
             "private": private,
             "is_me": employee.user_id is not None and employee.user_id == request.user.pk,
+            "why_locked": (
+                hr.why_locked(request.user, own=not request.user.has_perm(MANAGE))
+                if private and employee.private_locked
+                else ""
+            ),
             "reports": services.employees().filter(manager=employee),
             "documents": employee.documents.all() if private else [],
             "document_form": DocumentForm() if request.user.has_perm(MANAGE) else None,
@@ -84,16 +93,31 @@ def employee_detail(request, pk):
 @require_http_methods(["GET", "POST"])
 def employee_edit(request, pk=None):
     employee = get_object_or_404(Employee, pk=pk) if pk else None
-    form = EmployeeForm(request.POST or None, instance=employee)
+    private = services.private_for_form(employee, request.user)
+    form = EmployeeForm(request.POST or None, instance=employee, private=private)
     if request.method == "POST" and form.is_valid():
         try:
-            saved = services.save_employee(form.save())
+            with transaction.atomic():
+                saved = services.save_employee(form.save())
+                values = form.private_values()
+                if values is not None:
+                    services.save_private(saved, values)
         except services.PeopleError as error:
-            form.add_error("manager", str(error))
+            form.add_error("manager" if "loop" in str(error) else None, str(error))
         else:
+            if "user" in form.changed_data:
+                hr.sync()  # their own key to their record
             messages.success(request, f"Saved {saved.name}.")
             return redirect(saved)
-    return render(request, "people/form.html", {"form": form, "employee": employee})
+    return render(
+        request,
+        "people/form.html",
+        {
+            "form": form,
+            "employee": employee,
+            "why_locked": hr.why_locked(request.user) if private is None else "",
+        },
+    )
 
 
 @permission_required(MANAGE, raise_exception=True)
@@ -149,8 +173,12 @@ def document_add(request, pk):
     if form.is_valid():
         document = form.save(commit=False)
         document.employee = employee
-        document.save()
-        messages.success(request, f"Added “{document.title}”.")
+        try:
+            services.add_document(document, request.FILES["file"])
+        except services.PeopleError as error:
+            messages.error(request, str(error))
+        else:
+            messages.success(request, f"Added “{document.title}”.")
     else:
         for errors in form.errors.values():
             for error in errors:
@@ -162,12 +190,18 @@ def document_add(request, pk):
 @require_safe
 def document_file(request, pk):
     """The file, only for Managers and the person it belongs to."""
-    document = get_object_or_404(
-        services.public(Document.objects.select_related("employee"), "employee"), pk=pk
-    )
+    document = get_object_or_404(Document.objects.select_related("employee"), pk=pk)
     if not services.can_see_private(request.user, document.employee):
         raise Http404
-    response = FileResponse(document.file.open("rb"))
+    content = services.document_bytes(document)
+    if content is None:
+        messages.error(request, hr.why_locked(request.user, own=not request.user.has_perm(MANAGE)))
+        return redirect(document.employee)
+    name = Path(document.file.name).name
+    response = HttpResponse(
+        content, content_type=mimetypes.guess_type(name)[0] or "application/octet-stream"
+    )
+    response["Content-Disposition"] = f'inline; filename="{name}"'
     response["X-Content-Type-Options"] = "nosniff"
     response["Cache-Control"] = "private, no-store"
     return response

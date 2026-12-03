@@ -31,6 +31,7 @@ from core import (
     team_invites,
     team_login,
     two_factor,
+    user_keys,
 )
 from core.account_views import NEW_RECOVERY_KEY
 from core.forms import AuditFilterForm, BusinessProfileForm, SetupForm
@@ -86,6 +87,9 @@ class LoginView(auth_views.LoginView):
                 form.add_error(None, problem)
                 return self.form_invalid(form)
             self.request.session[team_login.SESSION_KEY] = team_login.hold(login)
+        # Their own key pair (People's HR data), held for this session; usable
+        # once signed in, after the two-step code if they have one.
+        user_keys.unlock(self.request, user, form.cleaned_data["password"])
         if not two_factor.is_on(user):
             return super().form_valid(form)
         two_factor.remember_pending(self.request, user, user.backend, self.get_success_url())
@@ -179,6 +183,7 @@ def security(request):
         "is_owner": has_role(user, Role.OWNER),
         "recovery_key": request.session.pop(NEW_RECOVERY_KEY, None),
         "has_recovery_key": accounts.has_recovery_key(user),
+        "recovery_opens_keys": user_keys.has_recovery_lock(user),
         "email_ready": accounts.email_ready(),
     }
     if found and not found.is_on:
@@ -241,8 +246,10 @@ def setup_wizard(request):
         setup.forget()
         if with_account:
             login(request, owner, backend="django.contrib.auth.backends.ModelBackend")
+            held = user_keys.unlock(request, owner, form.cleaned_data["password1"])
             # Their way back in without email: shown once, on the Security page.
-            request.session[NEW_RECOVERY_KEY] = accounts.new_recovery_key(owner)
+            with user_keys.using(held):
+                request.session[NEW_RECOVERY_KEY] = accounts.new_recovery_key(owner)
             messages.success(
                 request,
                 f"Welcome, {owner}. {form.cleaned_data['business_name']} is ready. "

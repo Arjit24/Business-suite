@@ -124,6 +124,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "core.user_keys.UserKeysMiddleware",  # the person's opened keys (People's HR data)
     "core.setup.SetupRequiredMiddleware",  # new install: everything goes to /setup/
     "django.contrib.auth.middleware.LoginRequiredMiddleware",
     "core.two_factor.RequireTwoFactorMiddleware",  # when Owners require two-step sign-in

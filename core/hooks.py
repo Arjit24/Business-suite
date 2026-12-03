@@ -38,6 +38,11 @@ HOOKS = {
         "() → list of str. Runs once a day (core.daily): make recurring invoices, "
         "send reminders. Return a line per thing done."
     ),
+    "keys.sync": (
+        "(user=None) → None. Someone's keys or role changed (core.user_keys), or "
+        "someone just opened theirs: re-seal what the module keeps for people, "
+        "with the keys of whoever is signed in (core.user_keys.private_keys())."
+    ),
     "orders.pdf": (
         "(document) → dict with any of: title, seller_lines, buyer_lines, "
         "columns [(heading, function(line) → str)], notes."
