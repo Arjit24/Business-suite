@@ -493,3 +493,35 @@ def test_owners_back_up_everything_and_daily_jobs_run_as_managers(everyone):
     assert all(row["fields"].get("password", "x") for row in rows_ if row["model"] == "core.user")
     with as_database_login(everyone["manager"]):
         daily.run(force=True)
+
+
+@needs_postgres
+def test_the_database_change_log_is_add_only_and_for_owners(everyone):
+    from dbaudit.models import Change
+
+    for name, user in everyone.items():
+        with as_database_login(user):
+            assert has_privilege("dbaudit_change", "SELECT") == (name == "owner"), name
+            for privilege in ("INSERT", "UPDATE", "DELETE", "TRUNCATE"):
+                assert not has_privilege("dbaudit_change", privilege), (name, privilege)
+            assert not can("DELETE FROM dbaudit_change")
+    before = Change.objects.filter(table_name="contacts_contact").count()
+    with as_database_login(everyone["staff"]):  # their changes are still logged
+        contacts.create_contact(kind="company", name="Acme", is_customer=True)
+    assert Change.objects.filter(table_name="contacts_contact").count() == before + 1
+
+
+@needs_postgres
+def test_uploaded_files_are_written_by_those_who_upload(everyone):
+    for user in everyone.values():  # every role records expenses, with receipts
+        with as_database_login(user):
+            assert has_privilege("filestore_storedfile", "SELECT")
+            assert has_privilege("filestore_storedfile", "INSERT")
+    staff_without_receipts = person("lee", Role.STAFF)
+    Group.objects.get(name="Staff").permissions.remove(
+        Permission.objects.get(codename="record_expenses")
+    )
+    db_grants.apply()
+    with as_database_login(User.objects.get(pk=staff_without_receipts.pk)):
+        assert has_privilege("filestore_storedfile", "SELECT")
+        assert not has_privilege("filestore_storedfile", "INSERT")

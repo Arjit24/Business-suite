@@ -527,3 +527,28 @@ def test_only_your_own_password_hash_and_private_details(client, team_owner, tea
     client.logout()
     sign_in(client, "sam", temporary)  # the app signs in on Sam's own login
     assert client.get("/settings/password/").status_code == 200
+
+
+@needs_postgres
+def test_own_password_changes_are_logged_and_the_log_stays_closed(client, team_owner, team_on):
+    from dbaudit.models import Change
+
+    sign_in(client, "asha", PASSWORD)
+    with team_login.as_login(login_of(client)):
+        sam, temporary = accounts.add_user(username="sam", role=Role.STAFF)
+    client.logout()
+    sign_in(client, "sam", temporary)
+    new = "tea-leaves-and-river-stones"
+    form = {"old_password": temporary, "new_password1": new, "new_password2": new}
+    assert client.post("/settings/password/", form).status_code == 302
+    role = team_roles.person_role(team_on.name, sam.pk)
+    team_login.forget_all()  # read the log as the test's own (owner) login
+    connections.close_all()
+    logged = Change.objects.filter(table_name="orvel_gate.login", db_user=role)
+    assert logged.filter(action="update").exists()  # change_own_login, by Sam's login
+    with connect(team_on, *own_secret("sam", new)) as conn:
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            conn.execute("SELECT count(*) FROM dbaudit_change")
+        conn.rollback()
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            conn.execute("DELETE FROM dbaudit_change")
