@@ -5,9 +5,9 @@ Postgres server (roles are server-wide) never share one:
 
 - `<db>_gate`: logs in from every install; may only call
   `orvel_gate.login_info`. It can read no tables.
-- `<db>_member`: a group (no login) every person's login belongs to. For now
-  it may read and write the app's tables, as the app itself could; step 7 of
-  Phase 7 narrows this per role and module.
+- `<db>_member`: a group (no login) every person's login belongs to. With
+  the role and permission groups of core.db_grants it may use exactly what
+  the app's db_access declarations allow.
 - `<db>_u_<id>`: one login per Orvel user, password derived from their Orvel
   password (core.team_login). Switching the user off sets NOLOGIN.
 
@@ -76,21 +76,11 @@ def _connect(admin):
 
 
 def grant_tables(conn, dbname: str) -> None:
-    """Let the member group use every table and sequence of the app's schema,
-    now and later (for tables the admin login creates in migrations)."""
-    sql = _sql()
-    member = sql.Identifier(member_role(dbname))
-    schema = sql.Identifier(conn.execute("SELECT current_schema()").fetchone()[0])
-    for statement in (
-        "GRANT USAGE ON SCHEMA {schema} TO {member}",
-        "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA {schema} TO {member}",
-        "GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA {schema} TO {member}",
-        "ALTER DEFAULT PRIVILEGES IN SCHEMA {schema} "
-        "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {member}",
-        "ALTER DEFAULT PRIVILEGES IN SCHEMA {schema} "
-        "GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO {member}",
-    ):
-        conn.execute(sql.SQL(statement).format(schema=schema, member=member))
+    """Give the member group, the role groups and the permission groups what
+    the db_access declarations allow (core.db_grants), and no more."""
+    from core import db_grants
+
+    db_grants.apply(conn, dbname)
 
 
 def install(admin) -> tuple[str, str]:
@@ -175,8 +165,8 @@ def put_login(admin, *, username: str, user_pk, password: str, active: bool = Tr
         )
         conn.execute(
             "INSERT INTO orvel_gate.login "
-            "(username, role_name, salt, time_cost, memory_cost, parallelism) "
-            "VALUES (%s, %s, %s, %s, %s, %s)",
+            "(username, role_name, salt, time_cost, memory_cost, parallelism, user_id) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s)",
             [
                 username.strip().lower(),
                 role,
@@ -184,8 +174,14 @@ def put_login(admin, *, username: str, user_pk, password: str, active: bool = Tr
                 params["time_cost"],
                 params["memory_cost"],
                 params["parallelism"],
+                str(user_pk),
             ],
         )
+        # Their role's groups, as far as this connection can see (a role
+        # assigned in a transaction not committed yet: db_grants.sync_person).
+        from core import db_grants
+
+        db_grants.sync_login(conn, dbname, role, user_pk)
     return role
 
 

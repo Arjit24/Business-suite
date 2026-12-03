@@ -171,6 +171,7 @@ def test_expired_session_signs_out(client, user):
     assert response["Location"].startswith(LOGIN)
 
 
+@pytest.mark.database_owner  # sessions in the database (team mode keeps them in files)
 def test_activity_extends_session(client, user):
     client.force_login(user)
     key = client.session.session_key

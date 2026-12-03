@@ -250,6 +250,7 @@ def test_saved_backup_download(client, business, owner):
     assert client.get("/settings/backup/files/nope.zip").status_code == 404
 
 
+@pytest.mark.database_owner  # team mode restores as the admin login (core.views._restore_from)
 def test_restore_page(client, business, owner):
     saved = make_backup()
     contacts.create_contact(name="Added later")

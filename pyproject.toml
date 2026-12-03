@@ -35,3 +35,6 @@ DJANGO_SETTINGS_MODULE = "suite.settings.test"
 testpaths = ["tests", "core", "contacts", "dbaudit", "filestore", "modules", "plugins", "desktop"]
 python_files = ["test_*.py"]
 addopts = "--strict-markers --strict-config -ra"
+markers = [
+    "database_owner: on Postgres, requests run as the database owner with the usual settings, not as the signed-in person's role",
+]

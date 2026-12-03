@@ -50,7 +50,7 @@ def me(request):
 
 def _employee(request, pk) -> Employee:
     """An employee the user may look at: former staff only for Managers."""
-    employee = services.get_employee(pk)
+    employee = services.get_employee(pk, private=request.user.has_perm(MANAGE))
     if employee is None:
         raise Http404
     if not employee.is_current() and not services.can_see_private(request.user, employee):
@@ -64,6 +64,8 @@ def employee_detail(request, pk):
     request.menu_path = "/people/"
     employee = _employee(request, pk)
     private = services.can_see_private(request.user, employee)
+    if private:
+        services.load_private(employee, request.user)
     return render(
         request,
         "people/employee.html",
@@ -160,7 +162,9 @@ def document_add(request, pk):
 @require_safe
 def document_file(request, pk):
     """The file, only for Managers and the person it belongs to."""
-    document = get_object_or_404(Document.objects.select_related("employee"), pk=pk)
+    document = get_object_or_404(
+        services.public(Document.objects.select_related("employee"), "employee"), pk=pk
+    )
     if not services.can_see_private(request.user, document.employee):
         raise Http404
     response = FileResponse(document.file.open("rb"))

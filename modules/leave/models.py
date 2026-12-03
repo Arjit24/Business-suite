@@ -188,3 +188,24 @@ class LeaveRequest(Audited, BaseModel):
     @property
     def is_live(self) -> bool:
         return self.status in self.LIVE
+
+
+class TimeAway(BaseModel):
+    """Approved leave without its kind or reason: who's off when. A database
+    view over LeaveRequest (migration 0002), so in team mode everyone with
+    `request_leave` sees who's away while only approvers, managers and the
+    person themselves read the requests (leave.db_access)."""
+
+    employee_id = models.UUIDField()
+    employee_name = models.CharField(max_length=200)
+    starts_on = models.DateField()
+    ends_on = models.DateField()
+    half_day = models.BooleanField(default=False)
+
+    class Meta:
+        managed = False
+        db_table = "leave_timeaway"
+        ordering = ["starts_on", "employee_name"]
+
+    def __str__(self):
+        return f"{self.employee_name}, {self.starts_on:%d %b %Y}"
