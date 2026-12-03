@@ -1,6 +1,6 @@
 # Phase 7: Team mode (bring your own database)
 
-Status: **in progress**: steps 1–7 and 9 are built and merged; step 10 is built (PR open); 8 and 11 are left.
+Status: **in progress**: steps 1–9 are built and merged; step 10 is built (PR #23); 11 is left.
 
 | Step | What | Status |
 |---|---|---|
@@ -11,9 +11,9 @@ Status: **in progress**: steps 1–7 and 9 are built and merged; step 10 is buil
 | 5 | Database rules and audit trail | Merged (#17) |
 | 6 | A Postgres login per person | Merged (#18) |
 | 7 | Database grants from the module declarations | Merged (#20) |
-| 8 | Per-computer settings into the database | Not started |
+| 8 | Per-computer settings into the database | Merged (#22) |
 | 9 | Invite a computer, remove a person | Merged (#19) |
-| 10 | Encrypted HR data | Built, PR open |
+| 10 | Encrypted HR data | Built (#23) |
 | 11 | Documentation, website and release | Not started |
 
 Planned 2026-12-02. The owner chose this model after weighing website accounts, hosted Orvel and sync. Read `docs/BUSINESS_SUITE_PLAN.md` and `CLAUDE.md` first.
@@ -139,6 +139,24 @@ Each step is one PR with tests, small commits, run on SQLite **and** Postgres (C
 **8. Move per-computer settings into the database.** *Depends on 6, 7.*
 - In team mode, email (SMTP) and cloud backup settings live in the database (readable only by the Owner's login), so every install uses the same ones. The daily jobs already run once per business (step 2).
 
+**Step 8 as built (2026-12-02).**
+
+*What was built.* `core.shared_settings` is the one place `core.mailer` and `core.cloud_backup` load and save their settings: the files in the data folder (`SUITE_EMAIL_CONFIG`, `SUITE_CLOUD_BACKUP_CONFIG`) on single-computer installs and servers, as before; in team mode the model `core.SharedSetting` (migration `core/0013_shared_settings`), one row per kind with three JSON columns: `value` (the settings), `secret` (the mail password; the storage secret key and the derived encryption key) and `status` (the last cloud backup, which the app notes as it works). Callers still see one dict. Moving in (`team.move_in`) copies both files into the team database in the same transaction as the data, and the move's audit entry lists them.
+
+*Who can read them* (`core/db_access.py`): Owners read and write everything. Everyone else reads only the email row (row-level security) and only its `id`, `name`, `value`, `status` and timestamps (column grants): the server, who mail is from and the reminder choices, which the "Email" page of a document shows and the daily jobs need. The `secret` column and the whole cloud-backup row are Owners' only. `shared_settings.can_read_secrets()` asks the database (`has_column_privilege`), and `load()` leaves the secret keys out for a login that can't read them.
+
+*Email from computers without the password* (the decision): rather than skipping, an email asked for by anyone whose login can't read the password waits in `core.OutgoingEmail` (migration 0013) and an Owner's computer sends it. That covers Staff and Managers emailing a document and a Manager's computer running the daily jobs (overdue reminders, CRM follow-ups): the jobs need no secrets, they run as before and their lines say "(waiting for an Owner's computer to send it)". `mailer.send` returns False when the email waits; the document page says it will go from an Owner's computer. The desktop app's background loop runs every 5 minutes in team mode (hourly otherwise) and, where an Owner is signed in, sends what waits (`mailer.send_waiting`, under a database lock so two Owners' computers don't send the same email), deleting each once sent; a failing one is tried 5 times, then kept. Owners see what waits on Settings → Email, with "Send now", "Try again" and "Discard". The audit log has one entry when an email is left waiting and one when it is sent (with who asked).
+- Grants: Managers (daily jobs) and `orders.manage_orders` may only INSERT, and row-level security makes `asked_by_id` the person's own id; only Owners read, change or delete waiting emails. Someone with that right who knows their password can, with SQL, leave any email (with any attachment) to be sent from the business's address. The app already lets them write the text of an email to anyone; the audit log names them.
+- Nothing is sent while no Owner has Orvel open: emails wait (the page shows them). A business that needs email to go at once should keep an Owner's computer open.
+
+*Cloud backup in team mode* runs once per business: `auto_send` takes a database lock and reads the shared "last sent" time, as an Owner (`team_auth.background`). A folder target must exist on each Owner's computer that sends; storage in the cloud (S3) works from any of them, and the backup page says so.
+
+*Secrets out of logs and backups.* `SharedSetting` is `Audited` with `secret` redacted and `status` left out; the Email page's own friendlier entry never had the password. The database change log (`dbaudit`, step 5) records column names only, never values, so it holds no secrets (a test checks the app's log; dbaudit has no value column). Backups leave out `core_sharedsetting` and `core_outgoingemail` (`DUMP_EXCLUDE`, and the before-update table copies too), as the files never were in backups; restoring keeps the settings in use.
+
+*Leaving and joining.* Moving in leaves the files where they are; leaving team mode (`team.leave`) uses them again, while the team's settings stay in the team database for the others. A computer that joins uses the team's settings; its own files are unused until it leaves. Changing the settings on one computer changes them for the whole team.
+
+*Tests.* `core/tests/test_shared_settings.py` (both stores, redaction, backups, the waiting emails, and on Postgres each role's reads and writes as its own login, and a Manager's email sent by the Owner's login); `test_team.py` checks moving in on Postgres.
+
 **9. Invite a computer, remove a person.** *Depends on 6.*
 - Owner's Users page: "Invite to this team" makes a one-time invite code holding host, database name and gate login (expires in 24 hours, single use). A new install's first-start screen gets "Join a team" → paste the code → sign in.
 - Users page shows each person's database login state; switching someone off disables it immediately (and ends their open connections with `pg_terminate_backend`).
@@ -159,7 +177,7 @@ Each step is one PR with tests, small commits, run on SQLite **and** Postgres (C
 **Step 10 as built (2026-12-02).**
 
 *What was built.*
-- **Each person has a key pair** (`core.user_keys`, `core.UserKey` + `core.KeyWrap`, migration `core/0013_user_keys`): X25519, the private half locked with AES-GCM under an Argon2id key from their password (same settings as team logins), and for Owners also under their recovery key. It is opened at sign-in (before the two-step code, but usable only once fully signed in) and held in this process's memory for the session (a random token in the session finds it; never the key itself, never on disk). Restarting Orvel forgets it: on a single computer, where the session outlives a restart, people type their password once more on **Settings → Unlock** (`/settings/unlock/`), which pages link to when details are locked.
+- **Each person has a key pair** (`core.user_keys`, `core.UserKey` + `core.KeyWrap`, migration `core/0014_user_keys`): X25519, the private half locked with AES-GCM under an Argon2id key from their password (same settings as team logins), and for Owners also under their recovery key. It is opened at sign-in (before the two-step code, but usable only once fully signed in) and held in this process's memory for the session (a random token in the session finds it; never the key itself, never on disk). Restarting Orvel forgets it: on a single computer, where the session outlives a restart, people type their password once more on **Settings → Unlock** (`/settings/unlock/`), which pages link to when details are locked.
 - **People's HR data** (`modules/people/hr.py`, migration `people/0003_encrypted_hr_data`): the private fields left the employee table for `PrivateRecord`. Details are encrypted under a per-record key; the record key is kept under the business **HR key** and sealed to the employee's own key pair; notes are under the HR key only (Managers, never the person). Document files are encrypted under the record key (`Document.sealed`). Every ciphertext names what and whose it is (AES-GCM associated data), so it can't be moved to another record. The HR key is never stored: `Seal` rows hold it sealed to the public key of every active Owner and `people.manage_people` holder; `HRKey` only says it exists.
 - **Why key pairs, not one wrap per password**: the plan said "wrapped with a key derived from their password", which would mean nobody can share the key with a new Manager until that Manager types their password while someone who holds the key is also there. With public keys, whoever holds the HR key seals it to anyone allowed, signed in or not; a password still protects each person's private key.
 - **Keeping seals in step** (`hr.sync`, answering the new `keys.sync` hook): it runs when someone signs in or unlocks, and right after an Owner adds someone, changes a role, switches someone off or resets a password (`core.accounts`), and when a record is linked to another account. With the HR key open it seals it to everyone newly allowed, seals record keys to their employees, and removes seals from people no longer allowed and from retired keys, never the last seal an allowed person's current key opens. Without the HR key open it does nothing; whoever holds it next does it.
@@ -180,7 +198,6 @@ Each step is one PR with tests, small commits, run on SQLite **and** Postgres (C
 - **Old audit entries** made before this update may hold private details in the clear (Employee changes were logged with values). The log is append-only, so they stay; new changes to private details are logged as "changed" without values.
 - **Moving in to team mode** gives everyone but the Owner a temporary password; their old keys are retired at their first sign-in and re-sealed by the Owner (who holds the HR key) at the Owner's next sign-in.
 - **Query budget**: the employee page reads the encrypted record and the sealed HR key: budget 17 (was 15).
-- **Migration numbers**: `core/0013_user_keys` may meet another branch's `core/0013` (step 8); renumber whichever merges second.
 
 **11. Documentation, website and release.**
 - `help.html` team mode section, Neon setup guide, recommended IP allow-list, what the security model protects and what it doesn't (the "what's left" paragraph above, in plain words).

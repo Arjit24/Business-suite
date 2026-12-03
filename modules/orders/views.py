@@ -472,11 +472,17 @@ def email_document(request, pk):
     values = {key: request.POST.get(key, start[key]) for key in ("to", "subject", "message")}
     if request.method == "POST" and not reason:
         try:
-            emails.send_document(document, user=request.user, **values)
+            sent = emails.send_document(document, user=request.user, **values)
         except emails.EmailError as error:
             messages.error(request, str(error))
         else:
-            messages.success(request, f"{document} emailed to {values['to']}.")
+            messages.success(
+                request,
+                f"{document} emailed to {values['to']}."
+                if sent
+                else f"{document} will be emailed to {values['to']} "
+                "from an Owner's computer, the next time one is open.",
+            )
             return redirect(document)
     return render(
         request,

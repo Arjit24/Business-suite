@@ -61,7 +61,7 @@ def move_back(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("core", "0013_user_keys"),
+        ("core", "0014_user_keys"),
         ("people", "0002_help_text_new_name"),
     ]
 

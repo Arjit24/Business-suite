@@ -9,7 +9,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("core", "0012_team_invites"),
+        ("core", "0013_shared_settings"),
     ]
 
     operations = [

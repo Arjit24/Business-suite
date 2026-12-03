@@ -24,7 +24,7 @@ def run() -> list[str]:
     business = BusinessProfile.get().name
     for person, items in by_person.items():
         try:
-            mailer.send(
+            sent = mailer.send(
                 to=[person.email],
                 subject=f"{len(items)} follow-up{'s' if len(items) != 1 else ''} due today",
                 body=render_to_string(
@@ -35,5 +35,8 @@ def run() -> list[str]:
         except mailer.MailError as error:
             done.append(f"Couldn't email {person.get_username()} their follow-ups: {error}")
             continue
-        done.append(f"Emailed {person.get_username()} {len(items)} follow-up(s)")
+        done.append(
+            f"Emailed {person.get_username()} {len(items)} follow-up(s)"
+            + ("" if sent else " (waiting for an Owner's computer to send it)")
+        )
     return done

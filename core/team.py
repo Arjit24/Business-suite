@@ -419,7 +419,7 @@ def move_in(target: Target, data_dir, *, user, password: str) -> Moved:
     from django.core.management import call_command
     from django.db import DatabaseError, transaction
 
-    from core import accounts, audit, backup, storage, team_admin, team_roles
+    from core import accounts, audit, backup, shared_settings, storage, team_admin, team_roles
     from core.models import AuditEntry, User
 
     found = probe(target)
@@ -458,6 +458,8 @@ def move_in(target: Target, data_dir, *, user, password: str) -> Moved:
                 # Uploads go into the team database too, so every computer can open
                 # them; this computer keeps its own copies (core.storage).
                 storage.add_files(backup.media_members(archive), using=team.alias)
+                # The email and cloud-backup settings become the team's.
+                carried = shared_settings.copy_files_into(team.alias)
                 for username, temp in temporary.items():
                     User.objects.using(team.alias).filter(username=username).update(
                         password=make_password(temp), must_change_password=True
@@ -471,6 +473,7 @@ def move_in(target: Target, data_dir, *, user, password: str) -> Moved:
                         "database": target.where,
                         "backup": saved.name,
                         "temporary_passwords": sorted(temporary),
+                        "settings": carried,
                     },
                     user=user,
                 )

@@ -8,8 +8,10 @@ the data or the passphrase. To restore on a new computer you need the
 passphrase; without it nobody, including us, can read the backups.
 
 The settings, the storage keys and the derived encryption key live in
-SUITE_CLOUD_BACKUP_CONFIG (in the data folder, readable only by this user),
-never in the database, so they aren't inside the backups themselves.
+SUITE_CLOUD_BACKUP_CONFIG (in the data folder, readable only by this user);
+in team mode they are the team's, in the database, readable by Owners'
+logins only (core.shared_settings). Either way they aren't inside the
+backups themselves (core.backup leaves the table out).
 
 File format (".suitebak"): MAGIC, the scrypt salt (16 bytes), a nonce prefix
 (8 bytes), then the backup zip in 1 MiB chunks, each sealed with AES-GCM
@@ -24,7 +26,6 @@ import datetime
 import hashlib
 import hmac
 import io
-import json
 import os
 import secrets
 import shutil
@@ -36,10 +37,9 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
-from django.conf import settings
 from django.utils import timezone
 
-from core import audit
+from core import audit, dblock, shared_settings
 from core.backup import BackupError, write_backup
 from core.models import AuditEntry
 
@@ -321,25 +321,20 @@ def _safe(name: str) -> str:
 # --- settings -----------------------------------------------------------------------------
 
 
+KIND = "cloud_backup"
+
+
 def config_path() -> Path:
-    return Path(settings.SUITE_CLOUD_BACKUP_CONFIG)
+    """The settings file of a single-computer install."""
+    return shared_settings.file_path(KIND)
 
 
 def load() -> dict:
-    try:
-        return json.loads(config_path().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+    return shared_settings.load(KIND)
 
 
 def save(config: dict) -> None:
-    path = config_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(".tmp")
-    fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as handle:
-        json.dump(config, handle, indent=2)
-    os.replace(temporary, path)
+    shared_settings.save(KIND, config)
 
 
 def is_set_up() -> bool:
@@ -385,7 +380,7 @@ def set_up(*, kind, passphrase, keep=DEFAULT_KEEP, user=None, **options) -> None
 
 
 def turn_off(*, user=None) -> None:
-    config_path().unlink(missing_ok=True)
+    shared_settings.delete(KIND)
     audit.record(
         AuditEntry.Action.DELETE, object_type="cloud_backup", object_label="Cloud backup", user=user
     )
@@ -431,7 +426,7 @@ def send(*, user=None, automatic=False) -> str:
     for old in remote.list()[config.get("keep", DEFAULT_KEEP) :]:
         remote.delete(old.name)
     config["last"] = {"at": timezone.now().isoformat(), "name": name, "size": size, "ok": True}
-    save(config)
+    shared_settings.save_status(KIND, config)
     audit.record(
         AuditEntry.Action.BACKUP,
         object_type="backup",
@@ -446,7 +441,7 @@ def note_failure(error: Exception) -> None:
     config = load()
     if config:
         config["last"] = {"at": timezone.now().isoformat(), "ok": False, "error": str(error)}
-        save(config)
+        shared_settings.save_status(KIND, config)
 
 
 def remote_backups() -> list[Remote]:
@@ -470,17 +465,19 @@ def fetch(name: str, passphrase: str) -> io.BytesIO:
 
 def auto_send() -> str | None:
     """The daily automatic copy (desktop launcher, `manage.py backup
-    --if-due`): send one if set up and the last is over a day old."""
-    if not is_set_up():
-        return None
-    last = load().get("last", {})
-    if last.get("ok") and last.get("at"):
-        with contextlib.suppress(ValueError):
-            when = datetime.datetime.fromisoformat(last["at"])
-            if timezone.now() - when < datetime.timedelta(hours=23):
-                return None
-    try:
-        return send(automatic=True)
-    except Exception as error:  # noqa: BLE001 (must never stop the app; recorded for the page)
-        note_failure(error)
-        return None
+    --if-due`): send one if set up and the last is over a day old. In team
+    mode, once per business: under a database lock, as an Owner."""
+    with dblock.held(KIND) as got:
+        if not got or not is_set_up():
+            return None
+        last = load().get("last", {})
+        if last.get("ok") and last.get("at"):
+            with contextlib.suppress(ValueError):
+                when = datetime.datetime.fromisoformat(last["at"])
+                if timezone.now() - when < datetime.timedelta(hours=23):
+                    return None
+        try:
+            return send(automatic=True)
+        except Exception as error:  # noqa: BLE001 (must never stop the app; recorded for the page)
+            note_failure(error)
+            return None
