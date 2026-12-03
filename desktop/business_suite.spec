@@ -14,19 +14,22 @@ ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))  # noqa: F821 (set by PyIns
 sys.path.insert(0, ROOT)
 from suite import APP_NAME, __version__  # noqa: E402
 
-APPS = ["suite", "core", "contacts", "modules", "plugins", "desktop"]
+APPS = ["suite", "core", "contacts", "filestore", "modules", "plugins", "desktop"]
 
 # Django finds apps, middleware, URLs, template tags and migrations by name
 # at run time, so PyInstaller can't see them by following imports.
 hiddenimports = []
 for package in [*APPS, "django", "axes", "whitenoise", "waitress", "webview", "argon2",
                 "reportlab", "openpyxl", "defusedxml", "PIL", "platformdirs",
-                "dj_database_url", "uharfbuzz"]:
+                "dj_database_url", "uharfbuzz",
+                # Team mode (core.team): Postgres, certificate authorities.
+                "django.db.backends.postgresql", "psycopg", "psycopg_binary", "certifi",
+                "cryptography"]:
     hiddenimports += collect_submodules(package)
 hiddenimports = [
     name for name in hiddenimports
     if not name.startswith((
-        "django.contrib.gis", "django.contrib.postgres", "django.db.backends.postgresql",
+        "django.contrib.gis", "django.contrib.postgres",
         "django.db.backends.mysql", "django.db.backends.oracle", "desktop.tests",
     ))
     and ".tests" not in name
@@ -48,7 +51,7 @@ datas += [
     if os.sep + "locale" + os.sep not in source
     or os.sep + os.path.join("locale", "en") + os.sep in source
 ]
-for package in ("axes", "webview", "reportlab"):
+for package in ("axes", "webview", "reportlab", "certifi"):
     datas += collect_data_files(package)
 
 icon_file = "business-suite.ico" if sys.platform.startswith("win") else "business-suite.icns"
@@ -58,7 +61,7 @@ analysis = Analysis(  # noqa: F821
     pathex=[ROOT],
     datas=datas,
     hiddenimports=hiddenimports,
-    excludes=["psycopg", "psycopg2", "pytest", "tkinter", "PyInstaller", "pip"],
+    excludes=["psycopg2", "pytest", "tkinter", "PyInstaller", "pip"],
     noarchive=False,
 )
 pyz = PYZ(analysis.pure)  # noqa: F821

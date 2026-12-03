@@ -222,6 +222,15 @@ class BusinessProfile(Audited, AddressFields, BaseModel):
         profile, _ = cls.objects.get_or_create(singleton=True)
         return profile
 
+    @classmethod
+    def current(cls) -> "BusinessProfile | None":
+        """The profile for reading, or None before setup: read once per request
+        (core.request_cache) and shared, so never change or save what it returns;
+        use get() for that."""
+        from core.request_cache import cached
+
+        return cached("business_profile", lambda: cls.objects.first())
+
 
 class ModuleState(Audited, BaseModel):
     """Whether a module is switched on for this business. Missing row = off.
@@ -284,3 +293,33 @@ class BackupCode(Audited, BaseModel):
 
     def __str__(self):
         return f"Backup code for {self.user}"
+
+
+class JobRun(BaseModel):
+    """When a once-a-day job last ran for the business: one row per job.
+
+    Used when the database is shared by several installs (team mode, Postgres),
+    so the daily jobs and the automatic backup run once per business rather
+    than once per computer; they read and write it under a `core.dblock` lock.
+    A single-computer install keeps this state in files instead.
+    """
+
+    name = models.CharField(max_length=50, unique=True)
+    ran_at = models.DateTimeField()
+    done = models.JSONField(default=list, blank=True)
+
+    def __str__(self):
+        return f"{self.name} at {self.ran_at:%Y-%m-%d %H:%M}"
+
+    @classmethod
+    def last(cls, name):
+        """When `name` last ran, or None."""
+        return cls.objects.filter(name=name).values_list("ran_at", flat=True).first()
+
+    @classmethod
+    def record(cls, name, done=()):
+        from django.utils import timezone
+
+        cls.objects.update_or_create(
+            name=name, defaults={"ran_at": timezone.now(), "done": list(done)}
+        )

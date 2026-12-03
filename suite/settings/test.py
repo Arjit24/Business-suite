@@ -14,6 +14,13 @@ ALLOWED_HOSTS = ["testserver", "localhost", "127.0.0.1"]
 
 # CI sets DATABASE_URL to an empty string for the SQLite run, so treat "" as unset.
 DATABASES = {"default": dj_database_url.parse(env_str("DATABASE_URL") or "sqlite://:memory:")}
+if DATABASES["default"]["ENGINE"] == "django.db.backends.postgresql":
+    # Team mode's backend: the same as Django's until a test signs someone in
+    # as their own database login (core.team_login).
+    DATABASES["default"]["ENGINE"] = "core.db_backends.team"
+
+# Team mode derives database passwords with Argon2id; cheap settings keep tests quick.
+SUITE_TEAM_KDF = {"time_cost": 1, "memory_cost": 256, "parallelism": 1}
 
 # Fast hashing keeps the test suite quick; real settings use the secure hashers.
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
@@ -25,6 +32,7 @@ SUITE_HOOKS_RAISE = True  # a failing plugin hook fails the test instead of bein
 
 # Uploads go to a throwaway folder.
 MEDIA_ROOT = Path(tempfile.mkdtemp(prefix="suite-test-media-"))
+SUITE_FILE_CACHE_DIR = Path(tempfile.mkdtemp(prefix="suite-test-file-cache-"))
 
 # Static files are served from the source folders (whitenoise finders); no collectstatic.
 STATIC_ROOT = None

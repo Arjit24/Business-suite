@@ -212,7 +212,7 @@ def failed(request, user) -> int:
 
 
 def required() -> bool:
-    profile = BusinessProfile.objects.only("require_two_factor").first()
+    profile = BusinessProfile.current()
     return bool(profile and profile.require_two_factor)
 
 

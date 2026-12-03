@@ -1,0 +1,26 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="{{ retry }}">
+  <title>Can't reach your database · Orvel</title>
+  <link rel="icon" href="{% static 'suite/icon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'suite/suite.css' %}">
+</head>
+<body>
+<main class="auth-main" id="main" style="min-height:100vh">
+  <div class="auth-card">
+    <img src="{% static 'suite/mark-live.svg' %}" alt="" width="48" height="48">
+    <h1>Can't reach your database</h1>
+    <p>Orvel keeps this business in your team database{% if where %} at <span class="mono">{{ where }}</span>{% endif %}, and it isn't answering right now.</p>
+    <ul>
+      <li>Check this computer is connected to the internet.</li>
+      <li>If others can't work either, check your database provider's status page.</li>
+    </ul>
+    <p class="muted">Nothing was lost. This page tries again every {{ retry }} seconds.</p>
+    <p><a role="button" href="">Try again now</a></p>
+  </div>
+</main>
+</body>
+</html>

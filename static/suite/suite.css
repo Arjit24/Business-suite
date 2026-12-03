@@ -337,6 +337,9 @@ article h2:first-child, .card h2:first-child { margin-top: 0; }
 /* Numbers on the dashboard and at the top of lists */
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
 .stat { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: 1.1rem 1.25rem; box-shadow: var(--shadow); display: block; color: inherit; }
+.stat.is-loading { min-height: 6.5rem; opacity: .55; animation: loading 1.2s ease-in-out infinite alternate; }
+@keyframes loading { to { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .stat.is-loading { animation: none; } }
 a.stat:hover { border-color: #C5CEF5; text-decoration: none; color: inherit; box-shadow: var(--shadow-lift); }
 .stat-label { display: flex; align-items: center; gap: 0.45rem; color: var(--muted); font-size: 0.8125rem; font-weight: 500; }
 .stat-value { display: block; margin-top: 0.4rem; font: 700 1.6rem/1.15 var(--font-display); letter-spacing: -0.02em; color: var(--ink); font-variant-numeric: tabular-nums; }

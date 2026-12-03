@@ -1,8 +1,8 @@
 from django.contrib import admin
 from django.contrib.auth.views import LogoutView
-from django.urls import path
+from django.urls import include, path
 
-from core import account_views
+from core import account_views, team_views
 from core import views as core_views
 from core.modules import module_urlpatterns
 from dbaudit import views as dbaudit_views
@@ -10,6 +10,7 @@ from suite import views
 
 urlpatterns = [
     path("", core_views.home, name="home"),
+    path("dashboard/panels/", core_views.dashboard_panels, name="dashboard_panels"),
     path("accounts/login/", core_views.LoginView.as_view(), name="login"),
     path("accounts/logout/", LogoutView.as_view(), name="logout"),
     path("accounts/two-step/", core_views.two_factor_step, name="two_factor"),
@@ -26,6 +27,8 @@ urlpatterns = [
     ),
     path("accounts/password/recover/", account_views.password_recover, name="password_recover"),
     path("settings/email/", core_views.email_settings, name="email_settings"),
+    path("settings/team/", team_views.team_setup, name="team_setup"),
+    path("settings/team/neon/", team_views.neon_guide, name="team_neon"),
     path("setup/", core_views.setup_wizard, name="setup"),
     path("settings/business/", core_views.business_profile, name="business_profile"),
     path("settings/modules/", core_views.module_settings, name="module_settings"),
@@ -33,8 +36,11 @@ urlpatterns = [
     path("settings/audit/database/", dbaudit_views.changes, name="db_changes"),
     path("settings/backup/", core_views.backup_page, name="backup"),
     path("settings/backup/files/<str:name>", core_views.backup_file, name="backup_file"),
-    path("media/<path:path>", core_views.media, name="media"),
+    path("", include("filestore.urls")),  # /media/… and /settings/files/
     path("healthz", views.healthz, name="healthz"),
     path("admin/", admin.site.urls),
     *module_urlpatterns(),  # /<module key>/…, e.g. /crm/
 ]
+
+# In team mode, a dropped database shows "Can't reach your database" and retries.
+handler500 = "core.team_views.server_error"

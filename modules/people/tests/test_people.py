@@ -2,6 +2,7 @@ import io
 from datetime import timedelta
 
 import pytest
+from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.urls import reverse
@@ -134,12 +135,10 @@ def test_documents_are_checked_and_private(client, asha):
     client.force_login(person("ravi", Role.STAFF))
     assert client.get(file_url).status_code == 404
     client.force_login(manager)
-    stored = document.file.path
+    stored = document.file.name
     client.post(reverse("people:document_delete", args=[document.pk]))
     assert not Document.objects.exists()
-    import os
-
-    assert not os.path.exists(stored)
+    assert not default_storage.exists(stored)
 
 
 def test_departments(client, asha):
@@ -154,7 +153,7 @@ def test_departments(client, asha):
 
 def test_dashboard_tile_for_managers(client, asha):
     client.force_login(person("meera", Role.MANAGER))
-    assert b"Staff" in client.get(reverse("home")).content
+    assert b"Staff" in client.get(reverse("dashboard_panels")).content
 
 
 def test_report_ids_and_manager_user(asha):

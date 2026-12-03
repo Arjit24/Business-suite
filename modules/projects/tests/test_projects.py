@@ -275,5 +275,5 @@ def test_invoice_page_makes_the_invoice(client, site, asha):
 def test_dashboard_shows_projects(client, site):
     user = signed_in(client, Role.STAFF)
     task(site, "Write copy", assignee=user)
-    content = client.get("/").content.decode()
+    content = client.get("/dashboard/panels/").content.decode()
     assert "Active projects" in content and "Write copy" in content
