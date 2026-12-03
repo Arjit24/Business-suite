@@ -211,7 +211,7 @@ def test_whos_off_hides_the_kind_from_staff(client, team):
     # Her People page says she's away, not why.
     [(label, value)] = extra_rows("people.employee", team["meera"])
     assert label == "Away" and "sick" not in value.lower()
-    assert b"Off today" in client.get(reverse("home")).content
+    assert b"Off today" in client.get(reverse("dashboard_panels")).content
 
 
 def test_balances_and_settings_are_for_managers(client, team):

@@ -131,7 +131,9 @@ def export(request, kind):
 @permission_required(VIEW, raise_exception=True)
 @require_safe
 def detail(request, pk):
-    document = get_object_or_404(Document.objects.select_related("source"), pk=pk)
+    # The page and its flow chart both list the documents made from this one.
+    found = Document.objects.select_related("source").prefetch_related("derived")
+    document = get_object_or_404(found, pk=pk)
     actions = services.actions(document)
     _in_menu(request, document.kind)
     return render(
@@ -152,7 +154,7 @@ def detail(request, pk):
             "kind_slug": URL_KINDS[document.kind],
             "stock_note": _stock_note(document),
             "lifecycle": services.lifecycle(document),
-            "business": BusinessProfile.get(),
+            "business": BusinessProfile.current() or BusinessProfile.get(),
         },
     )
 

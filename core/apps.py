@@ -7,7 +7,7 @@ class CoreConfig(AppConfig):
     verbose_name = "Core"
 
     def ready(self):
-        from core import audit, checks, db_access  # noqa: F401  (registers signals and checks)
+        from core import audit, checks, db_access, request_cache  # noqa: F401  (signals, checks)
         from core.db_grants import on_post_migrate as apply_grants
         from core.modules import on_post_migrate
 
