@@ -18,7 +18,7 @@ class Change(BaseModel):
         UPDATE = "update", "Changed"
         DELETE = "delete", "Deleted"
 
-    table_name = models.CharField(max_length=63)
+    table_name = models.CharField(max_length=127)  # schema.table outside ours
     row_id = models.CharField(max_length=64, blank=True)
     action = models.CharField(max_length=6, choices=Action.choices)
     changed_columns = models.JSONField(default=list)  # updates only

@@ -21,7 +21,7 @@ CREATE TABLE dbaudit_change (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-    table_name varchar(63) NOT NULL,
+    table_name varchar(127) NOT NULL,
     row_id varchar(64) NOT NULL DEFAULT '',
     action varchar(6) NOT NULL CHECK (action IN ('insert', 'update', 'delete')),
     changed_columns jsonb NOT NULL DEFAULT '[]'::jsonb,
@@ -79,7 +79,11 @@ BEGIN
         END IF;
     END IF;
     INSERT INTO dbaudit_change (table_name, row_id, action, changed_columns, db_user)
-    VALUES (TG_TABLE_NAME, coalesce(rid, ''), lower(TG_OP), to_jsonb(cols), session_user);
+    VALUES (
+        CASE WHEN TG_TABLE_SCHEMA = current_schema() THEN TG_TABLE_NAME
+             ELSE TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME END,
+        coalesce(rid, ''), lower(TG_OP), to_jsonb(cols), session_user
+    );
     RETURN NULL;
 END
 $$
@@ -130,7 +134,7 @@ class Migration(migrations.Migration):
                 ),
                 ("created_at", models.DateTimeField(auto_now_add=True)),
                 ("updated_at", models.DateTimeField(auto_now=True)),
-                ("table_name", models.CharField(max_length=63)),
+                ("table_name", models.CharField(max_length=127)),
                 ("row_id", models.CharField(blank=True, max_length=64)),
                 (
                     "action",

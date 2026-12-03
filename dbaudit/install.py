@@ -12,6 +12,11 @@ from django.db import connections
 TRIGGER = "dbaudit_log"
 LOG_TABLE = "dbaudit_change"
 
+# Orvel tables Django has no model for, made by RunSQL in their own schema:
+# team-mode sign-in (core 0010_team_gate). Logged as "schema.table", with
+# column names only, never values (the gate's setting holds a password).
+SQL_TABLES = {"orvel_gate.login": "username", "orvel_gate.setting": "key"}
+
 
 def _is_orvel_app(config) -> bool:
     base = settings.BASE_DIR
@@ -30,7 +35,11 @@ def orvel_tables() -> dict[str, str]:
             meta = model._meta
             if meta.managed and not meta.proxy and not meta.swapped:
                 found[meta.db_table] = meta.pk.column
-    return found
+    return {**found, **SQL_TABLES}
+
+
+def _quoted(connection, table: str) -> str:
+    return ".".join(connection.ops.quote_name(part) for part in table.split("."))
 
 
 def is_ready(connection) -> bool:
@@ -47,15 +56,22 @@ def missing(using="default") -> list[str]:
     connection = connections[using]
     if not is_ready(connection):
         return []
+    tables = orvel_tables()
     with connection.cursor() as cursor:
-        existing = set(connection.introspection.table_names(cursor))
         cursor.execute(
-            "SELECT c.relname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid "
-            "WHERE t.tgname = %s AND c.relnamespace = current_schema()::regnamespace",
+            "SELECT name FROM unnest(%s::text[]) AS name WHERE to_regclass(name) IS NOT NULL",
+            [[_quoted(connection, t) for t in tables]],
+        )
+        existing = {row[0] for row in cursor.fetchall()}
+        cursor.execute(
+            "SELECT CASE WHEN c.relnamespace = current_schema()::regnamespace THEN c.relname "
+            "ELSE n.nspname || '.' || c.relname END "
+            "FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid "
+            "JOIN pg_namespace n ON n.oid = c.relnamespace WHERE t.tgname = %s",
             [TRIGGER],
         )
         have = {row[0] for row in cursor.fetchall()}
-    return sorted(t for t in orvel_tables() if t in existing and t not in have)
+    return sorted(t for t in tables if _quoted(connection, t) in existing and t not in have)
 
 
 def install(using="default") -> list[str]:
@@ -64,13 +80,13 @@ def install(using="default") -> list[str]:
     tables = missing(using)
     if not tables:
         return []
-    quote = connection.ops.quote_name
     pk_columns = orvel_tables()
     with connection.cursor() as cursor:
         for table in tables:
             pk = pk_columns[table].replace("'", "''")
+            target = _quoted(connection, table)
             cursor.execute(
-                f"CREATE TRIGGER {TRIGGER} AFTER INSERT OR UPDATE OR DELETE ON {quote(table)} "
+                f"CREATE TRIGGER {TRIGGER} AFTER INSERT OR UPDATE OR DELETE ON {target} "
                 f"FOR EACH ROW EXECUTE FUNCTION dbaudit_log('{pk}')"
             )
     return tables

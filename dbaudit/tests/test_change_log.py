@@ -28,6 +28,8 @@ def test_orvel_tables_cover_this_repos_apps_only():
         tables
     )
     assert tables["core_user_groups"] == "id"
+    assert {"filestore_storedfile", "core_jobrun"} <= set(tables)  # steps 2 and 3
+    assert tables["orvel_gate.login"] == "username"  # step 6, made by RunSQL
 
 
 @pytest.mark.skipif(connection.vendor == "postgresql", reason="SQLite installs")
@@ -88,3 +90,14 @@ def test_the_log_is_insert_only():
         with pytest.raises(IntegrityError, match="can't be changed"), transaction.atomic():
             sql(statement)
     assert Change.objects.exists()
+
+
+@postgres_only
+def test_sign_in_gate_changes_are_logged_by_name_only():
+    sql("INSERT INTO orvel_gate.setting (key, value) VALUES ('test_secret', 'hunter2-not-real')")
+    sql("UPDATE orvel_gate.setting SET value = 'other' WHERE key = 'test_secret'")
+    rows = Change.objects.filter(table_name="orvel_gate.setting", row_id="test_secret")
+    assert sorted((r.action, tuple(r.changed_columns)) for r in rows) == [
+        ("insert", ()),
+        ("update", ("value",)),
+    ]
