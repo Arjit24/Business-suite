@@ -1,6 +1,22 @@
 # Phase 7: Team mode (bring your own database)
 
-Status: **planned** (2026-12-02). The owner chose this model after weighing website accounts, hosted Orvel and sync. Read `docs/BUSINESS_SUITE_PLAN.md` and `CLAUDE.md` first.
+Status: **in progress**: steps 1–7 and 9 are built and merged; 8, 10 and 11 are left.
+
+| Step | What | Status |
+|---|---|---|
+| 1 | Connect to a team database | Merged (#15) |
+| 2 | Version guard and locks | Merged (#14) |
+| 3 | Uploads stored in the database | Merged (#13) |
+| 4 | Fewer queries per page | Merged (#16) |
+| 5 | Database rules and audit trail | Merged (#17) |
+| 6 | A Postgres login per person | Merged (#18) |
+| 7 | Database grants from the module declarations | Merged (#20) |
+| 8 | Per-computer settings into the database | Not started |
+| 9 | Invite a computer, remove a person | Merged (#19) |
+| 10 | Encrypted HR data | Not started |
+| 11 | Documentation, website and release | Not started |
+
+Planned 2026-12-02. The owner chose this model after weighing website accounts, hosted Orvel and sync. Read `docs/BUSINESS_SUITE_PLAN.md` and `CLAUDE.md` first.
 
 ## The idea
 
