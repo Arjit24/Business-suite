@@ -17,7 +17,7 @@
         <div><label for="e-user">User name</label><input id="e-user" name="username" value="{{ config.username|default:'' }}" autocomplete="off"></div>
         <div><label for="e-pass">Password</label><input id="e-pass" type="password" name="password" autocomplete="new-password" placeholder="{% if config.password %}Leave empty to keep the saved one{% endif %}"></div>
       </div>
-      <small class="helptext">For Gmail or Outlook, make an "app password" in your account's security settings and use it here. It's kept in your data folder, not in backups.</small>
+      <small class="helptext">For Gmail or Outlook, make an "app password" in your account's security settings and use it here. {% if team %}These settings are the team's: every computer uses them. The password is kept in the team database, where only Owners can read it, and not in backups.{% else %}It's kept in your data folder, not in backups.{% endif %}</small>
       <div class="grid" style="margin:0">
         <div><label for="e-from">Send from</label><input id="e-from" name="from_email" value="{{ config.from_email|default:'' }}" placeholder="accounts@yourbusiness.com"></div>
         <div><label for="e-name">Name shown</label><input id="e-name" name="from_name" value="{{ config.from_name|default:business_name }}"></div>
@@ -40,6 +40,27 @@
         <button type="submit" class="secondary"{% if not set_up %} disabled{% endif %}>Send test email</button>
       </form>
     </article>
+    {% if team %}
+    <article id="waiting">
+      <header><h3>{% icon "mail" %} Waiting to be sent</h3>{% if waiting %}{% badge waiting|length "amber" %}{% endif %}</header>
+      <p class="muted">Only Owners can read the mail password, so emails from other people's computers (invoices, reminders, follow-ups) wait here until a computer where an Owner is signed in sends them, every few minutes.</p>
+      {% if waiting %}
+      <div class="table-wrap"><table>
+        <thead><tr><th>Email</th><th>Asked by</th><th></th></tr></thead>
+        <tbody>{% for item in waiting %}
+          <tr>
+            <td>{{ item.subject }}<br><small class="muted">To {{ item.to|join:", " }} · {{ item.created_at|date:"j M, H:i" }}</small>{% if item.error %}<br><small class="errorlist">{% if item.tries >= max_tries %}Stopped trying: {% endif %}{{ item.error }}</small>{% endif %}</td>
+            <td>{{ item.asked_by_label|default:"—" }}</td>
+            <td style="white-space:nowrap">
+              {% if item.tries >= max_tries %}<form method="post" class="inline">{% csrf_token %}<input type="hidden" name="action" value="try_again"><input type="hidden" name="id" value="{{ item.pk }}"><button type="submit" class="secondary">Try again</button></form>{% endif %}
+              <form method="post" class="inline" onsubmit="return confirm('Discard this email? It won\'t be sent.')">{% csrf_token %}<input type="hidden" name="action" value="discard"><input type="hidden" name="id" value="{{ item.pk }}"><button type="submit" class="danger-outline">Discard</button></form>
+            </td>
+          </tr>{% endfor %}</tbody>
+      </table></div>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="send_waiting"><button type="submit">{% icon "send" %}Send now</button></form>
+      {% else %}<p class="empty">Nothing is waiting.</p>{% endif %}
+    </article>
+    {% endif %}
     <article>
       <header><h3>{% icon "clock" %} Daily jobs</h3></header>
       <p class="muted">Reminders and recurring invoices run once a day while the app is open{% if last_daily %}; last on {{ last_daily }}{% endif %}. On a server, run <code>python manage.py daily</code> each morning.</p>

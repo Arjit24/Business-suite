@@ -49,6 +49,8 @@ from suite import APP_NAME, __version__  # noqa: E402
 
 log = logging.getLogger("desktop")
 BACKUP_CHECK_SECONDS = 60 * 60
+# Team mode: more often, so emails waiting for an Owner's computer go soon.
+TEAM_CHECK_SECONDS = 5 * 60
 UPDATE_NEEDED = f"Update {APP_NAME} to keep working"
 
 
@@ -236,7 +238,7 @@ def keep_daily_backups() -> None:
     def loop():
         while True:
             try:
-                from core import cloud_backup, daily
+                from core import cloud_backup, daily, mailer, team
                 from core.roles import Role
                 from core.team_auth import background
 
@@ -249,6 +251,10 @@ def keep_daily_backups() -> None:
                     sent = cloud_backup.auto_send() if can else None
                     if sent:
                         log.info("Sent encrypted backup %s", sent)
+                    # Emails other people's computers left for an Owner's
+                    # (only Owners' logins read the mail password).
+                    for line in mailer.send_waiting() if can else ():
+                        log.info("Email: %s", line)
                 with background(Role.MANAGER) as can:
                     if can:
                         daily.run()  # recurring invoices, reminders: once a day
@@ -256,7 +262,7 @@ def keep_daily_backups() -> None:
                 log.exception("Automatic backup failed")
             finally:
                 close_old_connections()
-            time.sleep(BACKUP_CHECK_SECONDS)
+            time.sleep(TEAM_CHECK_SECONDS if team.is_on() else BACKUP_CHECK_SECONDS)
 
     threading.Thread(target=loop, daemon=True, name="suite-backups").start()
 

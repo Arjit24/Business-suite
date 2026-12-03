@@ -33,6 +33,7 @@
   <header><h3>{% icon "lock" %} Encrypted cloud backup</h3>{% if cloud_on %}{% badge "On" "green" %}{% else %}{% badge "Off" "grey" %}{% endif %}</header>
   {% if cloud_on %}
     <p>Every day, a backup is encrypted on this computer and sent to <strong>{{ cloud_where }}</strong>. The newest {{ cloud.keep }} are kept there.</p>
+    {% if team %}<p class="muted">These settings are the team's: the backup is sent once a day from a computer where an Owner is signed in.{% if cloud.kind == "folder" %} That folder must exist on each Owner's computer; storage in the cloud (S3) works from any of them.{% endif %}</p>{% endif %}
     {% if cloud.last %}<p class="flash {% if cloud.last.ok %}flash-success{% else %}flash-error{% endif %}">{% if cloud.last.ok %}{% icon "circle-check" %}<span>Last sent {{ cloud_last_at|date:"j M Y, H:i" }}: {{ cloud.last.name }} ({{ cloud.last.size|filesizeformat }}).</span>{% else %}{% icon "circle-alert" %}<span>The last try failed: {{ cloud.last.error }}</span>{% endif %}</p>{% endif %}
     <div class="actions">
       <form method="post" class="inline">{% csrf_token %}<input type="hidden" name="action" value="cloud_send"><button type="submit">{% icon "upload" %}Send a backup now</button></form>

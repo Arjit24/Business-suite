@@ -58,15 +58,16 @@ def defaults(document: Document) -> dict:
     }
 
 
-def send_document(document: Document, *, to, subject, message, user=None) -> None:
+def send_document(document: Document, *, to, subject, message, user=None) -> bool:
     """Email the document as a PDF. A draft quote or purchase order is then
-    marked as sent."""
+    marked as sent. Returns False when the email waits for an Owner's
+    computer to send it (team mode, core.mailer)."""
     reason = can_email(document)
     if reason:
         raise EmailError(reason)
     attachment = (f"{document.number}.pdf", pdf.render(document), "application/pdf")
     try:
-        mailer.send(
+        sent = mailer.send(
             to=mailer.clean_addresses(to),
             subject=subject,
             body=message,
@@ -81,6 +82,7 @@ def send_document(document: Document, *, to, subject, message, user=None) -> Non
         from modules.orders import services
 
         services.mark_sent(document)
+    return sent
 
 
 def overdue_to_remind(every_days: int):
@@ -112,7 +114,7 @@ def send_reminders() -> list[str]:
             "days": (timezone.localdate() - document.due_date).days,
         }
         try:
-            mailer.send(
+            sent = mailer.send(
                 to=[address],
                 subject=f"Reminder: invoice {document.number} is overdue",
                 body=render_to_string("orders/email/reminder.txt", context),
@@ -123,5 +125,8 @@ def send_reminders() -> list[str]:
             done.append(f"Couldn't remind {document.contact_name} about {document.number}: {error}")
             continue
         Document.objects.filter(pk=document.pk).update(reminded_at=timezone.now())
-        done.append(f"Reminded {document.contact_name} about {document.number}")
+        done.append(
+            f"Reminded {document.contact_name} about {document.number}"
+            + ("" if sent else " (waiting for an Owner's computer to send it)")
+        )
     return done
