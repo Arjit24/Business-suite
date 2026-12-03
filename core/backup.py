@@ -5,7 +5,8 @@ A backup is a .zip holding:
   manifest.json      format, app version, when, which database, applied migrations
   data.json          every record, as Django JSON (works on SQLite and Postgres)
   database.sqlite3   an exact copy of the database, when it is SQLite
-  media/…            uploaded files (product pictures)
+  media/…            uploaded files (product pictures, receipts, staff documents),
+                     wherever core.storage keeps them (media folder or database)
   tables/…           before-update copies on Postgres only: each table as it
                      stood, for putting data back by hand (not restorable here)
 
@@ -42,7 +43,7 @@ from django.db.migrations.recorder import MigrationRecorder
 from django.db.models.fields.files import FieldFile
 from django.utils import timezone
 
-from core import audit, dblock
+from core import audit, dblock, storage
 from core.exports import csv_text
 from core.models import AuditEntry, JobRun
 
@@ -65,6 +66,9 @@ DUMP_EXCLUDE = [
     "sessions",
     "admin.logentry",
     "axes",
+    # The database's own change log stays with the database (Postgres only).
+    "dbaudit",
+    "filestore",  # the files themselves go in media/, so either storage can restore them
 ]
 
 
@@ -153,11 +157,9 @@ def write_backup(fileobj, *, business_name="") -> dict:
                 db_copy = os.path.join(work, SQLITE)
                 _copy_sqlite(db_copy)
                 archive.write(db_copy, SQLITE)
-            media_root = Path(settings.MEDIA_ROOT)
-            if media_root.is_dir():
-                for path in sorted(media_root.rglob("*")):
-                    if path.is_file():
-                        archive.write(path, MEDIA + path.relative_to(media_root).as_posix())
+            for name in storage.all_files():
+                with storage.open_file(name) as source, archive.open(MEDIA + name, "w") as dest:
+                    shutil.copyfileobj(source, dest)
     return manifest
 
 
@@ -427,8 +429,19 @@ def _restore_json(archive, manifest, work) -> None:
     with archive.open(DATA) as source, open(data_path, "wb") as dest:
         shutil.copyfileobj(source, dest)
     with transaction.atomic():
+        _relax_database_rules("on")
         _empty_backed_up_tables()
         call_command("loaddata", data_path, verbosity=0)
+        _relax_database_rules("off")
+
+
+def _relax_database_rules(state: str) -> None:
+    """The database's own rules (dbaudit) would refuse loading an issued
+    invoice's lines; they relax while restoring, and only for the tables'
+    owner. A local setting: it ends with the transaction at the latest."""
+    if connection.vendor == "postgresql":
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT set_config('orvel.restoring', %s, true)", [state])
 
 
 def _backed_up(model) -> bool:
@@ -464,20 +477,18 @@ def _empty_backed_up_tables(conn=None) -> None:
     conn.ops.execute_sql_flush(statements)
 
 
-def _replace_media(archive) -> None:
-    root = Path(settings.MEDIA_ROOT).resolve()
-    root.mkdir(parents=True, exist_ok=True)
-    for child in root.iterdir():
-        shutil.rmtree(child) if child.is_dir() else child.unlink()
+def media_members(archive):
+    """The backup's files as (name, open file) pairs, for core.storage."""
     for member in archive.infolist():
         if member.is_dir() or not member.filename.startswith(MEDIA):
             continue
-        target = (root / member.filename[len(MEDIA) :]).resolve()
-        if root not in target.parents:
-            continue  # never write outside the media folder, whatever the zip says
-        target.parent.mkdir(parents=True, exist_ok=True)
-        with archive.open(member) as source, open(target, "wb") as dest:
-            shutil.copyfileobj(source, dest)
+        with archive.open(member) as source:
+            yield member.filename[len(MEDIA) :], source
+
+
+def _replace_media(archive) -> None:
+    """Put the backup's files in place of the current ones (core.storage)."""
+    storage.replace_all(media_members(archive))
 
 
 def restore(fileobj, *, user=None) -> Path:

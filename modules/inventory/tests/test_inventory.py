@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from PIL import Image
 
 from core.models import AppendOnlyError, AuditEntry, User
@@ -69,8 +69,14 @@ def test_issue_refuses_to_go_below_zero(tea):
     with pytest.raises(services.InsufficientStock, match="TEA-01 \\(needs 2, 1 available\\)"):
         services.issue(tea, 2)
     assert services.on_hand(tea) == 1
-    services.issue(tea, 2, allow_negative=True)
-    assert services.on_hand(tea) == -1
+    if connection.vendor == "postgresql":
+        # The database refuses negative stock too (migration 0002_db_rules).
+        with pytest.raises(IntegrityError), transaction.atomic():
+            services.issue(tea, 2, allow_negative=True)
+        assert services.on_hand(tea) == 1
+    else:
+        services.issue(tea, 2, allow_negative=True)
+        assert services.on_hand(tea) == -1
 
 
 @pytest.mark.parametrize("bad", [0, -1, "NaN"])

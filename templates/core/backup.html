@@ -7,7 +7,7 @@
 <div class="grid">
   <article>
     <header><h3>{% icon "download" %} Download a backup</h3></header>
-    <p>A single file with all your data and pictures. Keep it somewhere safe, away from this computer. You can restore it here, or on a new install.</p>
+    <p>A single file with all your data and <a href="{% url 'files' %}">uploaded files</a>. Keep it somewhere safe, away from this computer. You can restore it here, or on a new install.</p>
     <form method="post">{% csrf_token %}<input type="hidden" name="action" value="backup"><button type="submit">{% icon "download" %}Download backup</button></form>
   </article>
   <article>
