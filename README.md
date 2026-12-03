@@ -2,7 +2,7 @@
 
 Open-source tools to run a small business (CRM, orders, inventory, projects and more) in one installable app. Your data stays where you choose: your computer, your server, your cloud.
 
-**Status:** 0.2.0 (main has more since): Contacts, CRM, Orders, Inventory, Projects, Expenses, Appointments, People, Leave and Reports work, plus email and recurring invoices, plugins (the first: India GST), two-step sign-in and encrypted cloud backups. Runs as a desktop app (macOS, Windows), on a server with Docker, or from source. See [`docs/BUSINESS_SUITE_PLAN.md`](docs/BUSINESS_SUITE_PLAN.md).
+**Status:** 0.3.0: Contacts, CRM, Orders, Inventory, Projects, Expenses, Appointments, People, Leave and Reports work, plus email and recurring invoices, plugins (the first: India GST), two-step sign-in, encrypted cloud backups, and team mode (several computers sharing one business through its own Postgres database). Runs as a desktop app (macOS, Windows), on a server with Docker, or from source. See [`docs/BUSINESS_SUITE_PLAN.md`](docs/BUSINESS_SUITE_PLAN.md).
 
 ![The dashboard](website/img/dashboard.jpg)
 
@@ -18,13 +18,14 @@ Open-source tools to run a small business (CRM, orders, inventory, projects and 
 - **CRM.** Leads, a pipeline board of deals, calls, meetings, notes and follow-ups with due dates. A won deal makes the contact a customer and can become a quote.
 - **Projects.** Projects for customers with a task board, deadlines, hour budgets, a timer and weekly timesheets. Billable hours go on a draft invoice in one click (when Orders is on).
 - **Appointments.** Services with their length and price, opening hours with breaks and days off, and a week calendar. An optional booking page lets customers pick a free time without an account; you confirm requests (or let them confirm themselves), and customers can cancel with the link they get. An appointment goes on an invoice in one click (when Orders is on).
-- **People.** A staff directory with job titles, departments and who reports to whom. Private details (personal contacts, birthday, address, emergency contact) and documents such as contracts and IDs are seen only by Managers and the person themselves; documents that run out are flagged.
+- **People.** A staff directory with job titles, departments and who reports to whom. Private details (personal contacts, birthday, address, emergency contact) and documents such as contracts and IDs are seen only by Managers and the person themselves; documents that run out are flagged. Private details and documents are encrypted with keys locked under the passwords of the people allowed to see them.
 - **Leave.** Kinds of leave with days a year, requests approved by a Manager or the person's own manager, days left per person each year (with carried-over days), public holidays and your working days, and a "who's off" view that never shows anyone else why.
 - **A dashboard that shows the flow.** What's owed and overdue, invoiced per month, top customers, the pipeline, low stock, your tasks and hours, and a chart of how a sale moves from quote to paid. Every document shows where it is in that flow.
 - **Backup and export.** Download a backup any time and restore it here or on a new install. The desktop app also keeps a daily backup and one before every update. Export everything as spreadsheets.
 - **First-run setup.** A fresh install asks for your business name, currency, timezone and an Owner account, then you're in.
 - **Roles.** Owner, Manager and Staff, plus per-module permissions. Owners decide who can see and change what.
 - **Audit log.** Every create, change and delete, every sign-in, import, backup and restore is recorded with who, when and what changed. Entries can't be edited or removed.
+- **Team mode.** Several computers share one business through a Postgres database the business owns (a free Neon project is enough to start). Each person signs in to the database with their own login, made from their Orvel password and never saved on any computer, so the database itself allows each person only what Orvel allows them. Database rules guard invoices, stock and payments, and the database keeps a change log nobody can edit. The Owner invites a computer with a one-time code and switches someone off in one click. See [`docs/PHASE7_TEAM_MODE.md`](docs/PHASE7_TEAM_MODE.md).
 - **Secure by default.** Every page needs sign-in (except the booking page, if you switch it on), passwords are hashed with Argon2, repeated wrong passwords lock the account for a while, and idle sessions expire.
 - **Yours to run.** Works offline with no external services. SQLite by default, Postgres if you prefer. The database and secret key live in a data folder outside the code.
 - **Not tied to a country.** The core has no country-, tax- or industry-specific rules; those will come as plugins.

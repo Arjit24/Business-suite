@@ -259,7 +259,7 @@ Modules talk to each other through **service functions and Django signals**, not
 
 ### Phase 7: Team mode (bring your own database)
 
-**Status (2026-12-02): planned** in `docs/PHASE7_TEAM_MODE.md`: every install of a team connects to one Postgres database the business owns (Neon free plan to start), with a Postgres login per person and permissions enforced by the database.
+**Status (2026-12-03): built**, released as 0.3.0 with the rename to Orvel (`docs/PHASE7_TEAM_MODE.md`): every install of a team connects to one Postgres database the business owns (Neon free plan to start), with a Postgres login per person and permissions enforced by the database; database rules and a change log; uploads and shared settings in the database; invites; HR details and documents encrypted with keys only the people allowed to see them can open.
 
 ### Next: pick from "Next"
 Plugin system (first: CSV export, India GST/Tally pack), Expenses, Appointments, Dashboards, Employee directory, Leave, PWA, encrypted cloud backups, 2FA.
