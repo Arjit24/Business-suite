@@ -61,7 +61,7 @@ def calendar(request):
             "this_week": services.week_start(services.today()),
             "today": services.today(),
             "mine": mine,
-            "summary": services.summary(now=now),
+            "summary": services.summary(now=now, with_next=True),
             "requested": requested[:20],
             "has_services": services.services(active_only=True).exists(),
             "settings": services.booking_settings(),

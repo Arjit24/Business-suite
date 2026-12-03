@@ -222,6 +222,15 @@ class BusinessProfile(Audited, AddressFields, BaseModel):
         profile, _ = cls.objects.get_or_create(singleton=True)
         return profile
 
+    @classmethod
+    def current(cls) -> "BusinessProfile | None":
+        """The profile for reading, or None before setup: read once per request
+        (core.request_cache) and shared, so never change or save what it returns;
+        use get() for that."""
+        from core.request_cache import cached
+
+        return cached("business_profile", lambda: cls.objects.first())
+
 
 class ModuleState(Audited, BaseModel):
     """Whether a module is switched on for this business. Missing row = off.

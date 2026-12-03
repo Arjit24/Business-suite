@@ -154,7 +154,7 @@ def test_departments(client, asha):
 
 def test_dashboard_tile_for_managers(client, asha):
     client.force_login(person("meera", Role.MANAGER))
-    assert b"Staff" in client.get(reverse("home")).content
+    assert b"Staff" in client.get(reverse("dashboard_panels")).content
 
 
 def test_report_ids_and_manager_user(asha):

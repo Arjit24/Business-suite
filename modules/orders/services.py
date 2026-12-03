@@ -654,10 +654,27 @@ def documents(kind="", *, status="", query="", contact_id=None) -> QuerySet:
 
 
 def unpaid_summary(kind=Kind.INVOICE) -> dict:
-    unpaid = documents(kind, status="unpaid")
-    overdue = unpaid.filter(due_date__lt=timezone.localdate())
-    owed = sum((d.balance for d in unpaid), ZERO)
-    return {"count": unpaid.count(), "owed": owed, "overdue": overdue.count()}
+    return unpaid_summaries()[kind]
+
+
+def unpaid_summaries() -> dict:
+    """{kind: {"count", "owed", "overdue"}} for invoices and bills, in one query."""
+    today = timezone.localdate()
+    numbers = {}
+    for kind in PAYABLE_KINDS:
+        this = Q(kind=kind)
+        numbers[f"{kind}_count"] = Count("pk", filter=this)
+        numbers[f"{kind}_owed"] = Sum(F("total") - F("amount_paid"), filter=this)
+        numbers[f"{kind}_overdue"] = Count("pk", filter=this & Q(due_date__lt=today))
+    found = documents(status="unpaid").aggregate(**numbers)
+    return {
+        kind: {
+            "count": found[f"{kind}_count"],
+            "owed": found[f"{kind}_owed"] or ZERO,
+            "overdue": found[f"{kind}_overdue"],
+        }
+        for kind in PAYABLE_KINDS
+    }
 
 
 def documents_for_contact(contact_id) -> QuerySet:
@@ -720,46 +737,52 @@ def _month_starts(count: int, today) -> list:
 
 def dashboard(months: int = 6) -> dict:
     """Numbers for the dashboard: how many documents sit at each step of the
-    sales and purchase flow, invoiced per month, and the biggest customers."""
+    sales and purchase flow, invoiced per month, and the biggest customers.
+    A handful of queries, whatever the number of months."""
     today = timezone.localdate()
     issued = Document.objects.filter(kind=Kind.INVOICE, status=Status.ISSUED)
     starts = _month_starts(months, today)
-    by_month = []
-    for i, start in enumerate(starts):
-        end = starts[i + 1] if i + 1 < len(starts) else None
-        found = issued.filter(issue_date__gte=start)
-        if end:
-            found = found.filter(issue_date__lt=end)
-        by_month.append(
-            {"label": start.strftime("%b"), "total": found.aggregate(t=Sum("total"))["t"] or ZERO}
-        )
     year_start = today.replace(month=1, day=1)
+    sums = {"year": Sum("total", filter=Q(issue_date__gte=year_start))}
+    for i, start in enumerate(starts):
+        month = Q(issue_date__gte=start)
+        if i + 1 < len(starts):
+            month &= Q(issue_date__lt=starts[i + 1])
+        sums[f"m{i}"] = Sum("total", filter=month)
+    totals = issued.aggregate(**sums)
+    by_month = [
+        {"label": start.strftime("%b"), "total": totals[f"m{i}"] or ZERO}
+        for i, start in enumerate(starts)
+    ]
+    steps = Document.objects.aggregate(
+        quotes=Count("pk", filter=Q(kind=Kind.QUOTE, status__in=[Status.DRAFT, Status.SENT])),
+        orders=Count("pk", filter=Q(kind=Kind.ORDER, status=Status.OPEN)),
+        purchase_orders=Count(
+            "pk",
+            filter=Q(kind=Kind.PURCHASE_ORDER, status__in=[Status.ORDERED, Status.PARTIAL]),
+        ),
+    )
     top = (
         issued.filter(issue_date__gte=year_start)
         .values("contact_name")
         .annotate(total=Sum("total"))
         .order_by("-total")[:5]
     )
-    unpaid = unpaid_summary()
+    unpaid = unpaid_summaries()
     return {
-        "quotes": documents(Kind.QUOTE).filter(status__in=[Status.DRAFT, Status.SENT]).count(),
-        "orders": documents(Kind.ORDER, status=Status.OPEN).count(),
-        "invoices_unpaid": unpaid["count"],
-        "owed": unpaid["owed"],
-        "overdue": unpaid["overdue"],
+        **steps,
+        "invoices_unpaid": unpaid[Kind.INVOICE]["count"],
+        "owed": unpaid[Kind.INVOICE]["owed"],
+        "overdue": unpaid[Kind.INVOICE]["overdue"],
         "paid_this_month": Payment.objects.filter(
             document__kind=Kind.INVOICE, date__gte=today.replace(day=1)
         ).aggregate(t=Sum("amount"))["t"]
         or ZERO,
-        "purchase_orders": documents(Kind.PURCHASE_ORDER)
-        .filter(status__in=[Status.ORDERED, Status.PARTIAL])
-        .count(),
-        "bills_unpaid": unpaid_summary(Kind.BILL)["count"],
+        "bills_unpaid": unpaid[Kind.BILL]["count"],
         "by_month": by_month,
         "month_max": max((m["total"] for m in by_month), default=ZERO),
         "top_customers": list(top),
-        "year_total": issued.filter(issue_date__gte=year_start).aggregate(t=Sum("total"))["t"]
-        or ZERO,
+        "year_total": totals["year"] or ZERO,
     }
 
 
@@ -845,11 +868,16 @@ def report(kind, start, end) -> dict:
     found = Document.objects.filter(
         kind=kind, status=Status.ISSUED, issue_date__gte=start, issue_date__lt=end
     )
-    totals = found.aggregate(
-        subtotal=Sum("subtotal"), tax=Sum("tax_total"), total=Sum("total"), paid=Sum("amount_paid")
-    )
-    months = {}
-    for issue_date, total in found.values_list("issue_date", "total"):
+    # Totals, the count and the months from one pass over the documents.
+    totals = {"subtotal": ZERO, "tax": ZERO, "total": ZERO, "paid": ZERO}
+    months, count = {}, 0
+    rows = found.values_list("issue_date", "subtotal", "tax_total", "total", "amount_paid")
+    for issue_date, subtotal, tax, total, paid in rows:
+        count += 1
+        totals["subtotal"] += subtotal
+        totals["tax"] += tax
+        totals["total"] += total
+        totals["paid"] += paid
         key = _month_key(issue_date)
         months[key] = months.get(key, ZERO) + total
     by_contact = list(
@@ -865,11 +893,11 @@ def report(kind, start, end) -> dict:
     )
     payments = Payment.objects.filter(document__kind=kind, date__gte=start, date__lt=end)
     return {
-        "count": found.count(),
-        "subtotal": totals["subtotal"] or ZERO,
-        "tax": totals["tax"] or ZERO,
-        "total": totals["total"] or ZERO,
-        "outstanding": (totals["total"] or ZERO) - (totals["paid"] or ZERO),
+        "count": count,
+        "subtotal": totals["subtotal"],
+        "tax": totals["tax"],
+        "total": totals["total"],
+        "outstanding": totals["total"] - totals["paid"],
         "months": [{"month": k, "total": v} for k, v in sorted(months.items())],
         "by_contact": by_contact,
         "by_product": by_product,

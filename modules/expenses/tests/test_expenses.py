@@ -184,5 +184,5 @@ def test_manager_sees_everything_and_exports(client):
 def test_dashboard_tile(client):
     spend("12.30")
     client.force_login(person("asha", Role.MANAGER))
-    content = client.get("/").content.decode()
+    content = client.get("/dashboard/panels/").content.decode()
     assert "Spent this month" in content and "€12</span>" in content  # whole euros on the dashboard
