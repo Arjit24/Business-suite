@@ -1,6 +1,6 @@
 # Phase 7: Team mode (bring your own database)
 
-Status: **in progress**: steps 1–7 and 9 are built and merged; 8, 10 and 11 are left.
+Status: **in progress**: steps 1–7 and 9 are built and merged; step 10 is built (PR open); 8 and 11 are left.
 
 | Step | What | Status |
 |---|---|---|
@@ -13,7 +13,7 @@ Status: **in progress**: steps 1–7 and 9 are built and merged; 8, 10 and 11 ar
 | 7 | Database grants from the module declarations | Merged (#20) |
 | 8 | Per-computer settings into the database | Not started |
 | 9 | Invite a computer, remove a person | Merged (#19) |
-| 10 | Encrypted HR data | Not started |
+| 10 | Encrypted HR data | Built, PR open |
 | 11 | Documentation, website and release | Not started |
 
 Planned 2026-12-02. The owner chose this model after weighing website accounts, hosted Orvel and sync. Read `docs/BUSINESS_SUITE_PLAN.md` and `CLAUDE.md` first.
@@ -155,6 +155,32 @@ Each step is one PR with tests, small commits, run on SQLite **and** Postgres (C
 **10. Encrypted HR data.** *Depends on 6, 7.*
 - Move People's private fields and documents into a separate table/app storage, encrypted with a business HR key (AES-GCM via `cryptography`). The key is wrapped once per person allowed to see private data, with a key derived from their password; granting or removing `people.manage_people` adds or removes their wrapped copy. The person's own record is readable through RLS plus a per-person wrap.
 - Single-computer installs use the same tables (key wrapped for the same people), so there's one code path.
+
+**Step 10 as built (2026-12-02).**
+
+*What was built.*
+- **Each person has a key pair** (`core.user_keys`, `core.UserKey` + `core.KeyWrap`, migration `core/0013_user_keys`): X25519, the private half locked with AES-GCM under an Argon2id key from their password (same settings as team logins), and for Owners also under their recovery key. It is opened at sign-in (before the two-step code, but usable only once fully signed in) and held in this process's memory for the session (a random token in the session finds it; never the key itself, never on disk). Restarting Orvel forgets it: on a single computer, where the session outlives a restart, people type their password once more on **Settings → Unlock** (`/settings/unlock/`), which pages link to when details are locked.
+- **People's HR data** (`modules/people/hr.py`, migration `people/0003_encrypted_hr_data`): the private fields left the employee table for `PrivateRecord`. Details are encrypted under a per-record key; the record key is kept under the business **HR key** and sealed to the employee's own key pair; notes are under the HR key only (Managers, never the person). Document files are encrypted under the record key (`Document.sealed`). Every ciphertext names what and whose it is (AES-GCM associated data), so it can't be moved to another record. The HR key is never stored: `Seal` rows hold it sealed to the public key of every active Owner and `people.manage_people` holder; `HRKey` only says it exists.
+- **Why key pairs, not one wrap per password**: the plan said "wrapped with a key derived from their password", which would mean nobody can share the key with a new Manager until that Manager types their password while someone who holds the key is also there. With public keys, whoever holds the HR key seals it to anyone allowed, signed in or not; a password still protects each person's private key.
+- **Keeping seals in step** (`hr.sync`, answering the new `keys.sync` hook): it runs when someone signs in or unlocks, and right after an Owner adds someone, changes a role, switches someone off or resets a password (`core.accounts`), and when a record is linked to another account. With the HR key open it seals it to everyone newly allowed, seals record keys to their employees, and removes seals from people no longer allowed and from retired keys, never the last seal an allowed person's current key opens. Without the HR key open it does nothing; whoever holds it next does it.
+- **First Owner sign-in**: the migration can't encrypt (the HR key needs a password), so it moves existing details into `PrivateRecord.waiting`/`waiting_notes`, readable exactly as before. The first Owner to sign in (or to save details, if People was switched on later) makes the HR key and encrypts everything waiting, documents included. Sample data waits the same way.
+- **Database grants** (team mode): `core_userkey` public halves readable by everyone, rows written by their person or Owners; `core_keywrap` only the person's own (Owners write them for a reset). `people_privaterecord` and `people_seal` rows: the person's own or `manage_people`; `waiting_notes` is a column only `manage_people` may read; writing is `manage_people`'s. The old `people_private()` function is dropped. Since the details are encrypted, a login with SQL sees only ciphertext anyway.
+
+*Passwords, resets and recovery (nothing is ever lost).*
+- **Changing your own password** locks the same key under the new one (the change page opens it with the old password first if Orvel restarted).
+- **A reset** (an Owner's temporary password, an emailed link, or a password changed outside Orvel, noticed at sign-in) can't open the old key, so it is **retired, never deleted**, and a new one made. If the Owner resetting holds the HR key, the seals move to the new key at once. Otherwise everything stays sealed to the retired key until either the person types their **old password on the Unlock page** (which opens the retired key and, if they hold the HR key, moves the seals themselves), or someone holding the HR key signs in (who re-seals the HR key and the person's record to their new key).
+- **The Owner's recovery key** opens their key pair (current and retired), so recovering keeps everything: the key is locked under the new password and the new recovery key, and seals on retired keys move to it. Recovery keys made before this update (or before a reset) can't open the key: the Security page says so and asks for a new one. **The recovery story**: as long as one Owner or Manager who holds the HR key remembers their password, or one Owner has a current recovery key, nothing is lost. If every holder loses both, the private details and documents can't be opened by anyone (the price of not keeping the key anywhere); the work details, documents' titles and dates stay.
+- **Losing access**: a demoted or switched-off person's seal is removed at the next sync. Removal stops future access in the app and (team mode) the database's row rules stop them reading records; it can't take back a copy of the HR key they may already have made. Rotating the HR key is left for later.
+
+*Backups and exports.*
+- **Backups** contain the encrypted data, the seals and the locked key pairs, never an open key. A restored backup opens with the passwords and recovery keys that were current when it was made.
+- **Exports** ("Download all data", `core.backup.write_export`) contain **no private details at all**, neither encrypted nor decrypted: the encrypted columns are redacted from the audit log and so left out of the export, like passwords. A CSV export would put HR data in the clear in someone's Downloads folder, which is what this step prevents. The People staff CSV keeps work details only, as before. Left for later: an Owner-only decrypted HR export, if asked for.
+
+*Where the design changed or is limited.*
+- **Old audit entries** made before this update may hold private details in the clear (Employee changes were logged with values). The log is append-only, so they stay; new changes to private details are logged as "changed" without values.
+- **Moving in to team mode** gives everyone but the Owner a temporary password; their old keys are retired at their first sign-in and re-sealed by the Owner (who holds the HR key) at the Owner's next sign-in.
+- **Query budget**: the employee page reads the encrypted record and the sealed HR key: budget 17 (was 15).
+- **Migration numbers**: `core/0013_user_keys` may meet another branch's `core/0013` (step 8); renumber whichever merges second.
 
 **11. Documentation, website and release.**
 - `help.html` team mode section, Neon setup guide, recommended IP allow-list, what the security model protects and what it doesn't (the "what's left" paragraph above, in plain words).
