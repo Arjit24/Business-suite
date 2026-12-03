@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     # Suite apps
     "core",
     "contacts",
+    "dbaudit",  # the database's own rules and change log (Postgres only)
     "filestore",  # uploads kept in the database in team mode (core.storage)
     # Switchable modules: always installed, switched on per business (core.modules)
     "modules.crm",

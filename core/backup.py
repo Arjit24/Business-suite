@@ -66,6 +66,8 @@ DUMP_EXCLUDE = [
     "sessions",
     "admin.logentry",
     "axes",
+    # The database's own change log stays with the database (Postgres only).
+    "dbaudit",
     "filestore",  # the files themselves go in media/, so either storage can restore them
 ]
 
@@ -427,8 +429,19 @@ def _restore_json(archive, manifest, work) -> None:
     with archive.open(DATA) as source, open(data_path, "wb") as dest:
         shutil.copyfileobj(source, dest)
     with transaction.atomic():
+        _relax_database_rules("on")
         _empty_backed_up_tables()
         call_command("loaddata", data_path, verbosity=0)
+        _relax_database_rules("off")
+
+
+def _relax_database_rules(state: str) -> None:
+    """The database's own rules (dbaudit) would refuse loading an issued
+    invoice's lines; they relax while restoring, and only for the tables'
+    owner. A local setting: it ends with the transaction at the latest."""
+    if connection.vendor == "postgresql":
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT set_config('orvel.restoring', %s, true)", [state])
 
 
 def _backed_up(model) -> bool:
