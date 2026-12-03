@@ -63,7 +63,7 @@
         <div class="help-cards">
           <article>
             <h3>Email is set up</h3>
-            <p>Type your username or email address. A link to choose a new password arrives by email. It works once and runs out after three days. (The Owner sets up email under <em>Settings → Email</em>.)</p>
+            <p>Type your username or email address. A link to choose a new password arrives by email. It works once and runs out after three days. (The Owner sets up email under <em>Settings → Email</em>. In team mode, ask the Owner instead.)</p>
           </article>
           <article>
             <h3>You're Staff or a Manager</h3>
@@ -79,9 +79,36 @@
         <p>Use one of your backup codes instead of the 6-digit code. No codes left? Ask the Owner to turn off two-step sign-in for you under <em>Settings → Users</em>.</p>
       </section>
 
+      <section id="team">
+        <h2>Share it with your team</h2>
+        <p>Team mode lets several computers work on one business. Instead of a file on one computer, the records live in a database that belongs to your business. You pay nothing to start: a free <a href="https://neon.com">Neon</a> project is enough for a small team, and if you outgrow it, you upgrade with Neon, not with us. Team mode needs the internet; a business on one computer doesn't need it at all.</p>
+        <h3>Set it up (the Owner, once)</h3>
+        <ol>
+          <li>Make a free project at Neon and pick the region nearest to you. Copy its connection string (the direct one, not the one with <code>-pooler</code> in it). Orvel's <em>Settings → Team mode</em> page has a step-by-step guide.</li>
+          <li>In Orvel, open <em>Settings → Team mode</em>, paste the connection string and choose <strong>Test the connection</strong>. It tells you if the database is far away and pages will feel slow.</li>
+          <li>Type your password and choose <strong>Move my data in</strong>. A backup is saved first. Everyone else gets a temporary password, shown once: pass each one on.</li>
+          <li>Make a new recovery key under <em>Settings → Security and password</em>, and keep it safe.</li>
+        </ol>
+        <h3>Add a computer</h3>
+        <p>The Owner opens <em>Settings → Users</em> and chooses <strong>Invite to this team</strong>. The code works once, within 24 hours. On the new computer, install Orvel, choose <strong>Join a team</strong> on the first screen, paste the code and sign in.</p>
+        <h3>When someone leaves</h3>
+        <p>Open their name under <em>Settings → Users</em> and choose <strong>Switch off now</strong>. They're signed out on every computer at once and can't get back in, through Orvel or otherwise.</p>
+        <h3>Good to know</h3>
+        <ul>
+          <li><strong>Passwords</strong> need at least 12 characters. Forgotten passwords are reset by the Owner; links by email don't work in team mode.</li>
+          <li><strong>Email</strong> is sent from an Owner's computer. Emails asked for by others wait there until an Owner has Orvel open.</li>
+          <li><strong>Backups</strong> run once a day, once for the whole team, from an Owner's computer.</li>
+          <li><strong>Updates:</strong> after installing a new version, the Owner signs in first; the others are asked to wait for that.</li>
+          <li><strong>The first page after a quiet spell</strong> can take a second while a free Neon project wakes up.</li>
+        </ul>
+        <h3>How your team's data is protected</h3>
+        <p>No computer keeps a password that opens the database. Each person signs in to the database as themselves, with a login made from their own Orvel password, and the database allows them only what Orvel allows them. Staff can't read private HR details or anyone's password, and nobody can change an issued invoice, rewrite stock history or erase the database's own record of changes.</p>
+        <p>What it can't stop: someone who knows a person's password can do, with database tools, what that person can do in Orvel. The database records it either way. Use strong passwords, switch people off when they leave, and if your database plan offers it (paid plans do), allow connections only from your office's internet address.</p>
+      </section>
+
       <section id="server">
         <h2>Run it on a server</h2>
-        <p>For a team using it from their browsers: a server, a NAS or an always-on computer with Docker. One command starts the app with a Postgres database:</p>
+        <p>Prefer browsers to installing the app on each computer? Run Orvel on a server, a NAS or an always-on computer with Docker. One command starts the app with a Postgres database:</p>
         <pre class="code"><code>docker compose -f docker/compose.yml up -d</code></pre>
         <p>Then open port 8000 on that machine in a browser and follow the same setup steps as the desktop app. For use over the internet, put it behind HTTPS (for example with Caddy), and set a strong database password. The server guide that comes with the code has the details.</p>
         <p class="small-print">The server version is being tested with a small group. To try it, ask for access.</p>
