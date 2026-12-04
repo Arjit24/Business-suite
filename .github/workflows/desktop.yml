@@ -5,17 +5,16 @@
 # and .zip on macOS, an installer and a .zip on Windows. The files are kept as
 # artifacts of the run. Pushing a tag like v0.1.0 also attaches them to a
 # draft GitHub release, to check and publish by hand.
+#
+# Only for version tags, or by hand (Actions -> Desktop -> Run workflow, on a
+# branch that changes the packaging). macOS minutes count ten times on a
+# private repository, so pull requests don't build the apps: build the Mac app
+# locally with PyInstaller (see CLAUDE.md) when a change touches packaging.
 name: Desktop
 
 on:
   push:
     tags: ["v*"]
-  pull_request:
-    paths:
-      - "desktop/**"
-      - "requirements/**"
-      - "suite/**"
-      - ".github/workflows/desktop.yml"
   workflow_dispatch:
 
 permissions:

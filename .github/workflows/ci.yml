@@ -2,9 +2,13 @@
 # Lint and tests go through the Makefile, so the same commands developers run are tested here.
 name: CI
 
+# Once per change: on pull requests, and on pushes to main (merges). Pushes to
+# other branches are covered by their pull request, so they don't run twice.
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
