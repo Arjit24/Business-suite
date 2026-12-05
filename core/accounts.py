@@ -45,7 +45,17 @@ from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
-from core import audit, db_grants, mailer, team, team_admin, team_login, team_roles, user_keys
+from core import (
+    audit,
+    db_grants,
+    mailer,
+    orvel_account,
+    team,
+    team_admin,
+    team_login,
+    team_roles,
+    user_keys,
+)
 from core.models import AuditEntry, BusinessProfile, RecoveryKey, User
 from core.roles import Role, assign_role, get_role, has_role
 
@@ -215,6 +225,7 @@ def set_password(
         user.save(update_fields=["password", "must_change_password"])
         _log(user, what, by=by)
         private, renewed = user_keys.password_changed(user, raw, private=private)
+        orvel_account.password_changed(user, raw)  # the device key on this computer
         secret = None
         if own is not None:
             with connection.cursor() as cursor:
@@ -245,6 +256,7 @@ def reset_to_temporary(user, *, by) -> str:
         _log(user, f"reset by {by.get_username()}", by=by)
         # Their old key can't be opened now: retired, kept for what's sealed to it.
         user_keys.password_changed(user, password)
+        orvel_account.password_changed(user, password)  # can't be opened now: forgotten
         if admin is not None:
             team_roles.put_login(
                 admin, username=user.get_username(), user_pk=user.pk, password=password

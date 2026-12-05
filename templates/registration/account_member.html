@@ -1,0 +1,22 @@
+{% extends "core/auth_base.html" %}
+{% load suite_ui %}
+{% block title %}Your member number{% endblock %}
+{% block content %}
+<h1>Your member number</h1>
+<p class="muted">The first time you sign in on this computer, enter the member number your Owner gave you. It starts with M. You won't need it here again: this computer remembers you.</p>
+{% if error %}<p role="alert" class="flash flash-error">{{ error }}</p>{% endif %}
+<form method="post" autocomplete="off">
+  {% csrf_token %}
+  <label for="id_member_number">Member number</label>
+  <input id="id_member_number" name="member_number" class="mono" required autofocus spellcheck="false"
+         autocapitalize="characters" maxlength="40" placeholder="M7QK-4M2X-9TRD-E61H-PZ0W">
+  {% if need_password %}
+  <label for="id_password">Your password</label>
+  <input id="id_password" name="password" type="password" autocomplete="current-password" required>
+  <small class="helptext">Orvel was restarted since you signed in, so it needs your password once more to keep your key on this computer.</small>
+  {% endif %}
+  <button type="submit">Continue</button>
+</form>
+<p class="muted" style="margin-top:1rem">Lost your number? Your Owner can give you a new one. Orvel never keeps your name or email with it.</p>
+<form method="post" action="{% url 'logout' %}" class="inline">{% csrf_token %}<button type="submit" class="link">Sign out</button></form>
+{% endblock %}

@@ -321,6 +321,10 @@ article h2:first-child, .card h2:first-child { margin-top: 0; }
 .flash-success { background: var(--green-bg); border-color: #BFE6D2; color: #0F5A3C; }
 .flash-error { background: var(--red-bg); border-color: #F5C2BD; color: #8F1C13; }
 .flash-warning { background: var(--amber-bg); border-color: #F7D9AE; color: var(--amber); }
+.account-banner { margin-bottom: 1.25rem; align-items: center; flex-wrap: wrap; }
+.account-banner > span { flex: 1 1 18rem; }
+.account-check { display: flex; gap: 0.5rem; align-items: center; margin: 0; }
+.account-check input { width: 12rem; margin: 0; }
 .flash-info { background: var(--accent-soft); border-color: #CBD4FA; color: var(--accent-ink); }
 
 /* Badges */
