@@ -1,0 +1,13 @@
+# Port 443 for Cloudflare only (cloudflare-firewall.sh). Install: docs/ACCOUNTS_SERVER.md.
+[Unit]
+Description=Orvel accounts server: port 443 for Cloudflare only
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/orvel-accounts/accounts_server/deploy/host/cloudflare-firewall.sh
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,9 @@
+[Unit]
+Description=Orvel accounts server: refresh Cloudflare's address ranges weekly
+
+[Timer]
+OnCalendar=weekly
+Persistent=true
+
+[Install]
+WantedBy=timers.target
