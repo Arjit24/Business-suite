@@ -1,15 +1,11 @@
 """Test settings: a fixed pepper, a fresh signing key, Turnstile off, SQLite in memory
 unless DATABASE_URL points at Postgres."""
 
-import os
-
-os.environ.setdefault("ACCOUNTS_SECRET_KEY", "test-only-not-secret")
-
-from accounts.signing import paserk_secret  # noqa: E402
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: E402
+from accounts.signing import paserk_secret
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from .settings import *  # noqa: E402, F403
-from .settings import DATABASES  # noqa: E402
+from .settings import DATABASES
 
 if DATABASES["default"]["ENGINE"].endswith("sqlite3"):
     DATABASES["default"] = {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}

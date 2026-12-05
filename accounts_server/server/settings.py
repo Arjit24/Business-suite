@@ -7,8 +7,6 @@ Everything secret comes from the environment, never from the repository or the d
 - ``ACCOUNTS_SIGNING_KEYS``: Ed25519 signing keys as PASERK ``k4.secret.…`` strings, separated
   by spaces or new lines, oldest first; the last one signs new tokens. Make one with
   ``manage.py make_signing_key``.
-- ``ACCOUNTS_SECRET_KEY``: Django's own secret (nothing here uses sessions or cookies, but
-  Django wants one).
 - ``DATABASE_URL``: Postgres in production; a local SQLite file if unset.
 
 The server keeps no personal data: no names, emails or IP addresses. Rate limits are counted
@@ -16,10 +14,10 @@ in memory and access is not logged (see ``accounts.log``).
 """
 
 import os
+import secrets
 from pathlib import Path
 
 import dj_database_url
-from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -38,11 +36,9 @@ def env_int(name: str, default: int) -> int:
 
 DEBUG = env_flag("ACCOUNTS_DEBUG")
 
-SECRET_KEY = os.environ.get("ACCOUNTS_SECRET_KEY", "")
-if not SECRET_KEY:
-    if not DEBUG:
-        raise ImproperlyConfigured("Set ACCOUNTS_SECRET_KEY.")
-    SECRET_KEY = "debug-only-not-secret"  # noqa: S105 - local development only
+# Nothing here uses Django's signing (no sessions, cookies or CSRF tokens), so a random key per
+# process is fine when none is set.
+SECRET_KEY = os.environ.get("ACCOUNTS_SECRET_KEY") or secrets.token_urlsafe(50)
 
 ALLOWED_HOSTS = [
     h.strip()
@@ -51,10 +47,10 @@ ALLOWED_HOSTS = [
 ]
 
 INSTALLED_APPS = ["accounts"]
+APPEND_SLASH = False
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
-    "django.middleware.common.CommonMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
@@ -78,6 +74,10 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "no-referrer"
 X_FRAME_OPTIONS = "DENY"
+SECURE_HSTS_SECONDS = env_int("ACCOUNTS_HSTS_SECONDS", 0)  # set when deployed (step 2)
+SECURE_SSL_REDIRECT = env_flag("ACCOUNTS_SSL_REDIRECT")  # Cloudflare redirects already
+# No cookies or sessions: requests carry a number or a signature, so CSRF can't apply.
+SILENCED_SYSTEM_CHECKS = ["security.W003"]
 DATA_UPLOAD_MAX_MEMORY_SIZE = 64 * 1024  # requests are small JSON
 
 # --- Accounts -------------------------------------------------------------------------

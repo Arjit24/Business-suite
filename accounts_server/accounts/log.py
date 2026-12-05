@@ -20,11 +20,13 @@ _PRIVATE_ATTRIBUTES = ("request", "server_time", "status_code")
 
 def scrub(text: str) -> str:
     def replace(match: re.Match) -> str:
+        found = match.group(0)
+        candidate = found.rstrip(".")  # a full stop after an address isn't part of it
         try:
-            ipaddress.ip_address(match.group(0).strip("[]"))
+            ipaddress.ip_address(candidate)
         except ValueError:
-            return match.group(0)
-        return REDACTED
+            return found
+        return REDACTED + found[len(candidate) :]
 
     return _IPV6.sub(replace, _IPV4.sub(replace, text))
 
