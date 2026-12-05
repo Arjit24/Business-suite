@@ -170,9 +170,16 @@ and step 5 build against:
 - **Limits:** per address in memory (a salted hash of the address, per worker process); failed
   tries per number or device in the database (`FailedAttempt`, keyed by an HMAC; after 5,
   doubling waits up to an hour). `manage.py prune` clears old challenges and counters.
-- **Turnstile** is checked without sending the visitor's address. Not built here: the browser
-  page that shows the Turnstile widget (step 3 decides how the app opens it; the page itself
-  fits step 5), and an endpoint to close a business (step 5).
+- **Turnstile** is checked without sending the visitor's address. Not built here: an endpoint
+  to close a business (step 5).
+- **`/new`** (added after step 1, `accounts/pages.py`): the page the app's setup links to. It
+  shows the Turnstile widget (`ACCOUNTS_TURNSTILE_SITE_KEY`), creates the business like
+  `POST /v1/businesses`, and shows the business number and the Owner's member number once,
+  with print and copy buttons. No cookies; `Cache-Control: no-store`; a strict
+  Content-Security-Policy allowing only Cloudflare's widget and one script by nonce. The
+  `create_business` rate limit covers it. `manage.py check` fails without both Turnstile keys
+  unless Turnstile is off (accounts.E003). Reloading the numbers page re-posts the form and
+  makes another account (browsers ask first); the abandoned one is harmless.
 - **Logs:** no access log; `accounts.log` drops the request from records and blanks anything
   that looks like an IP address (tested).
 - Tests: `make accounts-test` (or `pytest` in `accounts_server/`), own CI job on SQLite and

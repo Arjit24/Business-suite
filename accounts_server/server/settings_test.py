@@ -15,3 +15,4 @@ ACCOUNTS_PEPPER = "test-pepper-test-pepper-test-pepper-0123456789"  # noqa: S105
 ACCOUNTS_SIGNING_KEYS = paserk_secret(Ed25519PrivateKey.generate())
 ACCOUNTS_TURNSTILE_REQUIRED = False
 ACCOUNTS_TURNSTILE_SECRET = ""
+ACCOUNTS_TURNSTILE_SITE_KEY = ""

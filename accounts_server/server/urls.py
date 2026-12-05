@@ -1,7 +1,11 @@
+from accounts import pages
 from django.http import JsonResponse
 from django.urls import include, path
 
-urlpatterns = [path("v1/", include("accounts.urls"))]
+urlpatterns = [
+    path("v1/", include("accounts.urls")),
+    path("new", pages.new_account, name="new_account"),  # the app's setup page links here
+]
 
 
 def not_found(request, exception=None):

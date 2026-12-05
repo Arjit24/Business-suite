@@ -30,7 +30,7 @@ Tests: `.venv/bin/pytest` here, or `make accounts-test` from the repository root
 | `ACCOUNTS_PEPPER` | HMAC key for numbers, 32+ random characters. Lose it and no number works. |
 | `ACCOUNTS_SIGNING_KEYS` | `k4.secret.…` keys, oldest first, separated by spaces or new lines. The last signs tokens. |
 | `DATABASE_URL` | Postgres in production; a SQLite file here if empty. |
-| `ACCOUNTS_TURNSTILE_SECRET` | Cloudflare Turnstile secret; `ACCOUNTS_TURNSTILE_REQUIRED=0` switches the check off. |
+| `ACCOUNTS_TURNSTILE_SECRET`, `ACCOUNTS_TURNSTILE_SITE_KEY` | Cloudflare Turnstile secret and public site key (the widget on `/new`); `ACCOUNTS_TURNSTILE_REQUIRED=0` switches the check off. `manage.py check` fails without both while it's on. |
 | `ACCOUNTS_ALLOWED_HOSTS` | Comma-separated host names. |
 | `ACCOUNTS_CLIENT_IP_HEADER` | Where rate limits read the visitor's address (default Cloudflare's `CF-Connecting-IP`; empty: the socket address). Never stored. |
 | `ACCOUNTS_SYNC_DAYS`, `ACCOUNTS_READ_ONLY_DAYS` | Token limits (2 and 14), carried in every token. |
@@ -43,6 +43,14 @@ to delete used challenges and old failed-try counters.
 **end** of `ACCOUNTS_SIGNING_KEYS`, keeping the old ones. New tokens are signed by the new key;
 `GET /v1/keys` lists every key, each endorsed by the one before, so apps that trust an older
 key can learn the new one; old tokens keep verifying.
+
+## The `/new` page
+
+`GET /new` is the one web page before the Owner pages (step 5): Orvel's setup page opens it in
+the browser. It shows the Turnstile widget; posting it creates a business and its Owner (as
+`POST /v1/businesses`) and shows the business number and the Owner's member number once, with
+print and copy buttons. The Owner then types the member number into the app. No cookies, never
+cached, a strict Content-Security-Policy (only Cloudflare's widget and one nonce'd script).
 
 ## API (`/v1/`)
 

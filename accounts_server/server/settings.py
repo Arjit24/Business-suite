@@ -56,7 +56,15 @@ MIDDLEWARE = [
 
 ROOT_URLCONF = "server.urls"
 WSGI_APPLICATION = "server.wsgi.application"
-TEMPLATES: list = []
+# Only for /new (accounts.pages); the API is JSON. No context processors: no request data,
+# cookies or users reach the templates beyond what the view passes.
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "APP_DIRS": True,
+        "OPTIONS": {"context_processors": []},
+    }
+]
 
 # An empty DATABASE_URL (as CI sets for its SQLite run) means the local SQLite file too.
 DATABASES = {
@@ -95,6 +103,8 @@ ACCOUNTS_CHALLENGE_SECONDS = 300
 # Cloudflare Turnstile on business creation. The secret is required unless switched off.
 ACCOUNTS_TURNSTILE_REQUIRED = env_flag("ACCOUNTS_TURNSTILE_REQUIRED", default=True)
 ACCOUNTS_TURNSTILE_SECRET = os.environ.get("ACCOUNTS_TURNSTILE_SECRET", "")
+# The public site key for the widget on /new (accounts.pages).
+ACCOUNTS_TURNSTILE_SITE_KEY = os.environ.get("ACCOUNTS_TURNSTILE_SITE_KEY", "")
 ACCOUNTS_TURNSTILE_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
 
 # Where the visitor's address comes from, for rate limits only (never stored or logged).
