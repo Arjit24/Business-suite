@@ -203,6 +203,9 @@ class BusinessProfile(Audited, AddressFields, BaseModel):
         default=False,
         help_text="Everyone must set up an authenticator app before they can use the suite.",
     )
+    # The Orvel account this business belongs to (core.orvel_account); empty
+    # when it isn't linked to one (local-only installs).
+    orvel_business_id = models.CharField(max_length=64, blank=True, editable=False)
 
     audit_exclude = frozenset({"singleton"})
 

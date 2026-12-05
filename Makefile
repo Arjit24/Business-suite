@@ -4,6 +4,7 @@
 #               (another port: make dev PORT=8001)
 #   make test   migration check + pytest (set DATABASE_URL=postgres://... for Postgres)
 #   make lint   ruff check + ruff format --check
+#   make accounts-test   the accounts server's tests (accounts_server/)
 
 # Python 3.12: a uv-managed one if uv is installed, else python3.12 on PATH.
 # Override with `make dev PYTHON=/path/to/python3.12`.
@@ -14,7 +15,7 @@ BIN := $(VENV)/bin
 STAMP := $(VENV)/.installed
 
 .DEFAULT_GOAL := help
-.PHONY: help dev install migrate run test lint format check clean
+.PHONY: help dev install migrate run test lint format check clean accounts-test
 
 help:
 	@echo "make dev     set up, migrate and run the dev server"
@@ -22,6 +23,7 @@ help:
 	@echo "make lint    ruff lint and format check"
 	@echo "make format  apply ruff fixes and formatting"
 	@echo "make check   Django system checks"
+	@echo "make accounts-test  the accounts server's tests (accounts_server/)"
 	@echo "make clean   remove .venv and caches"
 
 install: $(STAMP)
@@ -54,6 +56,11 @@ lint: install
 format: install
 	$(BIN)/ruff check --fix .
 	$(BIN)/ruff format .
+
+# The accounts server is its own project; the app's .venv has everything it needs.
+accounts-test: install
+	cd accounts_server && ../$(BIN)/python manage.py makemigrations --check --dry-run --settings=server.settings_test
+	cd accounts_server && ../$(BIN)/pytest
 
 check: install
 	$(BIN)/python manage.py check --settings=suite.settings.test

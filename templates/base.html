@@ -89,6 +89,7 @@
     </header>
     {% endif %}
     <main class="content{% if not user.is_authenticated %} container{% endif %}" id="main">
+      {% include "core/_account_banner.html" %}
       {% include "core/_messages.html" %}
       {% block content %}{% endblock %}
     </main>

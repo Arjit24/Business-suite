@@ -36,4 +36,12 @@
       if (!menu.contains(event.target)) menu.removeAttribute("open");
     });
   });
+  // Read-only (Orvel account not checked for 14 days): an HTMX save is refused
+  // without touching the page, so say why instead of doing nothing.
+  document.addEventListener("htmx:responseError", (event) => {
+    const xhr = event.detail.xhr;
+    if (xhr && xhr.status === 409 && xhr.getResponseHeader("HX-Trigger") === "orvel-read-only") {
+      window.alert(xhr.responseText.trim());
+    }
+  });
 })();
