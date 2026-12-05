@@ -6,7 +6,7 @@ numbers, business names or IP addresses; only random ids, HMACs of numbers, role
 public keys and labels encrypted by the app. Plan and reasons: `docs/PHASE8_ACCOUNTS.md`.
 
 It is its own Django project (own settings, `manage.py` and requirements) and shares nothing
-with the app at runtime. Running it on the VPS is step 2 of the plan.
+with the app at runtime. Running it on the VPS: `deploy/` and `docs/ACCOUNTS_SERVER.md`.
 
 ## Run it locally
 

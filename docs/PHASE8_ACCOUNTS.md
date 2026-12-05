@@ -1,11 +1,11 @@
 # Phase 8: Orvel accounts (account numbers, no personal data)
 
-Status: **in progress**. Planned 2026-12-04; step 1 built 2026-12-05.
+Status: **in progress**. Planned 2026-12-04; steps 1 and 2 built 2026-12-05.
 
 | Step | What | Status |
 |---|---|---|
 | 1 | Accounts server: numbers, devices, tokens, API | Built (see "As built: step 1") |
-| 2 | Run the server on the VPS | Not started |
+| 2 | Run the server on the VPS | Built; the owner runs it on the VPS (see "As built: step 2") |
 | 3 | App: link to an account, sign-in tokens, offline limits | Not started |
 | 4 | App: manage people's numbers from the Users page | Not started |
 | 5 | Website: Owner pages, smaller public site | Not started |
@@ -184,6 +184,43 @@ and step 5 build against:
   that looks like an IP address (tested).
 - Tests: `make accounts-test` (or `pytest` in `accounts_server/`), own CI job on SQLite and
   Postgres.
+
+## As built: step 2 (running it on the VPS)
+
+`accounts_server/deploy/` and the runbook `docs/ACCOUNTS_SERVER.md` (host setup, Cloudflare
+settings, deploying, backups, monitoring, keys). Built and tested locally; the VPS and
+Cloudflare steps are for the owner to run (listed in the runbook).
+
+- **Stack** (`compose.yml`): `app` (the image from `deploy/Dockerfile`; `migrate` on every
+  start, then gunicorn), `db` (Postgres 16 on an internal network with no way out), `jobs`
+  (`manage.py prune` once a day), `caddy` (the only published port, 443), `restic` (backups,
+  run on demand). New `GET /healthz` answers `ok` when the database does (container health
+  check, uptime monitor). gunicorn is pinned in `requirements.txt`.
+- **One gunicorn worker with 8 threads**, so the in-memory rate limits count each request once.
+- **Only Cloudflare connects:** Caddy uses a Cloudflare Origin CA certificate and requires
+  Cloudflare's origin-pull client certificate (Authenticated Origin Pulls, zone-wide to start;
+  per-hostname is written up as the stronger option). `host/cloudflare-firewall.sh` also lets
+  only Cloudflare's ranges reach 443, in Docker's `DOCKER-USER` chain (ufw doesn't see Docker's
+  ports). `CF-Connecting-IP` is trusted for that reason and used only for rate limits; Caddy
+  drops `X-Forwarded-For`.
+- **No access logs:** gunicorn's off (its error log goes through `accounts.log`'s formatter);
+  no `log` directive on the Caddy site; Caddy's error log keeps errors only and deletes
+  addresses, ports, headers and TLS details. Checked by hand: errors through the stack name no
+  address.
+- **Secrets** only in `deploy/.env` on the VPS (`env.example` has placeholders, `.env`,
+  `certs/` and `local/` are ignored by git). Values must not contain `$`; `openssl rand -hex`
+  makes safe ones. The runbook says how to back up `.env` apart from the database backups.
+- **Backups:** `backup.sh` streams `pg_dump` into restic on R2 (nothing on the VPS disk),
+  keeps 14 daily, 8 weekly and 12 monthly, reads back 10% each night, pings a dead-man's switch
+  (`BACKUP_PING_URL`); a systemd timer runs it at 03:30 UTC. `restore.sh --check` restores into
+  a scratch database and compares row counts (the monthly drill); `--live` replaces the live
+  database. Tried locally: check, live restore, and a new empty stack restored from the
+  repository.
+- **CI:** the `accounts-server-image` job builds the image, starts the stack with stand-in
+  certificates (`test-certs.sh`) and runs `smoke-test.sh` (`/healthz`, `/v1/keys`,
+  `/v1/challenge` through Caddy; refused without the client certificate).
+- **Left for step 5:** the status line on the website (the uptime monitor's status page or
+  badge can feed it).
 
 ## Open questions
 
