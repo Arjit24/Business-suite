@@ -15,13 +15,13 @@
 <body>
   <a class="skip" href="#main">Skip to content</a>
 
-  <header class="nav">
+  <header class="nav nav-night">
     <div class="container nav-bar">
       <a class="wordmark" href="#top"><img src="img/mark-live.svg" alt="" width="28" height="28">Orvel</a>
       <nav class="nav-links" aria-label="On this page">
-        <a href="#how">How it works</a>
-        <a href="#modules">Modules</a>
+        <a href="#sale">A sale</a>
         <a href="#screens">Screens</a>
+        <a href="#modules">Modules</a>
         <a href="#data">Your data</a>
         <a href="#run">Run it</a>
         <a href="help.html">Help</a>
@@ -32,220 +32,187 @@
 
   <main id="main">
     <section class="hero" id="top">
+      <div class="ring" aria-hidden="true"></div>
       <div class="container hero-grid">
         <div class="hero-text">
-          <p class="eyebrow"><span class="dot"></span>Free and open source · version {{version}}</p>
-          <h1>Run the whole business <em>from one app</em>.</h1>
-          <p class="lead">Contacts, deals, invoices, stock, projects, appointments and staff, all connected. A won deal becomes a quote, an invoice takes the goods out of stock, and the dashboard shows what you're owed. It runs on your own computer.</p>
+          <p class="version"><span class="mono">v{{version}}</span> Free and open source</p>
+          <h1>Your whole business, <span class="arcs">in one ring.</span></h1>
+          <p class="lead">Contacts, deals, invoices, stock, projects, appointments and staff, joined up. A won deal becomes a quote, an invoice takes the goods off the shelf, and the dashboard shows what you're owed. It runs on your own computer.</p>
           <div class="actions">
-            <a class="btn" href="{{windows_url}}"><svg class="icon"><use href="img/icons.svg#download"></use></svg>Download for Windows</a>
-            <a class="btn btn-quiet" href="{{mac_arm_url}}"><svg class="icon"><use href="img/icons.svg#download"></use></svg>Download for Mac</a>
+            <a class="btn" href="{{windows_url}}"><svg class="icon"><use href="img/icons.svg#download"></use></svg>Windows</a>
+            <a class="btn btn-ghost" href="{{mac_arm_url}}"><svg class="icon"><use href="img/icons.svg#download"></use></svg>Mac</a>
           </div>
-          <p class="small-print">Mac with an Intel chip? <a href="{{mac_intel_url}}">Download the Intel version</a>. Server? <a href="#run">Use Docker</a>.</p>
-          <ul class="ticks">
-            <li><svg class="icon"><use href="img/icons.svg#wifi-off"></use></svg>Works offline</li>
-            <li><svg class="icon"><use href="img/icons.svg#hard-drive"></use></svg>Records stay on your computer</li>
-            <li><svg class="icon"><use href="img/icons.svg#archive"></use></svg>A backup copy every day</li>
-          </ul>
+          <p class="small-print">Intel Mac? <a href="{{mac_intel_url}}">Get the Intel version</a>. A server? <a href="#run">Use Docker</a>.</p>
         </div>
-        <div class="hero-visual">
-          <figure class="window">
-            <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div>
-            <img src="img/dashboard.jpg" width="2000" height="1250" fetchpriority="high"
-                 alt="The dashboard of a tea shop: open deals, invoiced this year, money owed, stock, projects, spending, today's appointments and who's off; a chart of how a sale moves from quote to paid; and today's tasks.">
-          </figure>
-          <div class="chip chip-stock" aria-hidden="true">
-            <div class="chip-top"><span class="mono">TEA-ASM-1K</span> Assam CTC, 1 kg</div>
-            <div class="chip-count"><span class="mono">72 → 66</span> <em>6 sold</em></div>
-          </div>
-          <div class="chip chip-paid" aria-hidden="true">
-            <svg class="icon"><use href="img/icons.svg#circle-check"></use></svg>
-            <div><strong>INV-0040 paid</strong><span>₹10,573.50 · Farhan Qureshi</span></div>
-          </div>
+        <figure class="window hero-window">
+          <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div>
+          <img src="img/dashboard.jpg" width="2000" height="1250" fetchpriority="high"
+               alt="The dashboard of a tea shop: open deals, invoiced this year, money owed, stock, projects, spending, today's appointments and who's off; a chart of how a sale moves from quote to paid; and today's tasks.">
+        </figure>
+      </div>
+      <ul class="container facts">
+        <li><svg class="icon"><use href="img/icons.svg#wifi-off"></use></svg><span><strong>Works offline</strong>No internet needed to run the shop.</span></li>
+        <li><svg class="icon"><use href="img/icons.svg#hard-drive"></use></svg><span><strong>On your computer</strong>Records live in a folder you choose.</span></li>
+        <li><svg class="icon"><use href="img/icons.svg#archive"></use></svg><span><strong>Backed up daily</strong>And before every update.</span></li>
+        <li><svg class="icon"><use href="img/icons.svg#users"></use></svg><span><strong>No per-user fees</strong>Add the whole team.</span></li>
+      </ul>
+    </section>
+
+    <section class="sale" id="sale">
+      <div class="container">
+        <div class="split-head">
+          <h2>Follow one sale through the app.</h2>
+          <p class="lead">Each module hands the work to the next one, so nothing is typed twice and the stock count keeps itself right.</p>
         </div>
+        <ol class="track">
+          <li class="c-violet">
+            <span class="step">01 · CRM</span>
+            <h3>A lead calls</h3>
+            <p>Add them with a deal and a follow-up date.</p>
+          </li>
+          <li class="c-violet">
+            <span class="step">02 · CRM</span>
+            <h3>The deal is won</h3>
+            <p>Drag it across the board; they become a customer.</p>
+          </li>
+          <li class="c-blue">
+            <span class="step">03 · Sales</span>
+            <h3>Quote, then order</h3>
+            <p>One click makes the quote. Accepted, it's an order.</p>
+          </li>
+          <li class="c-amber">
+            <span class="step">04 · Stock</span>
+            <h3>Goods go out</h3>
+            <p>The count drops, and a sale is refused if you're short.</p>
+            <p class="tape"><span class="mono">TEA-ASM-1K</span><span class="mono minus">72 → 66</span></p>
+          </li>
+          <li class="c-teal">
+            <span class="step">05 · Paid</span>
+            <h3>Invoice and payment</h3>
+            <p>Send the PDF, record payments, chase the late ones.</p>
+            <p class="tape"><span class="mono">INV-0040</span><span class="mono plus">Paid</span></p>
+          </li>
+        </ol>
+        <p class="aside"><svg class="icon"><use href="img/icons.svg#truck"></use></svg><span><strong>Buying runs the same way backwards:</strong> a purchase order, goods received in one go or in parts, then the supplier's bill.</span></p>
       </div>
     </section>
 
-    <section class="flow-section" id="how">
+    <section class="screens" id="screens">
       <div class="container">
-        <div class="head">
-          <p class="eyebrow">How it works</p>
-          <h2>From the first call to the money in the bank.</h2>
-          <p class="lead">Each step hands over to the next, so nothing is typed twice and stock keeps itself up to date.</p>
+        <div class="split-head">
+          <h2>The real screens, with a sample tea business.</h2>
+          <p class="lead">Pick a screen. Nothing here is a mock-up.</p>
         </div>
-        <ol class="flow">
-          <li class="flow-step">
-            <span class="flow-tag tag-violet">CRM</span>
-            <svg class="icon"><use href="img/icons.svg#user-plus"></use></svg>
-            <h3>Lead</h3><p>Someone asks about your work. Add them with a deal and a follow-up.</p>
-          </li>
-          <li class="flow-arrow" aria-hidden="true"><svg class="icon"><use href="img/icons.svg#arrow-right"></use></svg></li>
-          <li class="flow-step">
-            <span class="flow-tag tag-violet">CRM</span>
-            <svg class="icon"><use href="img/icons.svg#handshake"></use></svg>
-            <h3>Deal won</h3><p>Move it across the pipeline board. Winning makes them a customer.</p>
-          </li>
-          <li class="flow-arrow" aria-hidden="true"><svg class="icon"><use href="img/icons.svg#arrow-right"></use></svg></li>
-          <li class="flow-step">
-            <span class="flow-tag tag-blue">Sales</span>
-            <svg class="icon"><use href="img/icons.svg#file-text"></use></svg>
-            <h3>Quote → order</h3><p>One click makes the quote. Accepted, it becomes a sales order.</p>
-          </li>
-          <li class="flow-arrow" aria-hidden="true"><svg class="icon"><use href="img/icons.svg#arrow-right"></use></svg></li>
-          <li class="flow-step">
-            <span class="flow-tag tag-amber">Stock</span>
-            <svg class="icon"><use href="img/icons.svg#package-check"></use></svg>
-            <h3>Fulfil</h3><p>The goods leave the shelf. A sale is refused if there isn't enough.</p>
-            <div class="ledger"><span class="mono">TEA-ASM-1K</span><span class="mono down">−6</span></div>
-          </li>
-          <li class="flow-arrow" aria-hidden="true"><svg class="icon"><use href="img/icons.svg#arrow-right"></use></svg></li>
-          <li class="flow-step">
-            <span class="flow-tag tag-green">Paid</span>
-            <svg class="icon"><use href="img/icons.svg#receipt"></use></svg>
-            <h3>Invoice and payment</h3><p>Send the PDF, record payments, and see who is overdue.</p>
-          </li>
-        </ol>
-        <div class="flow-buy">
-          <svg class="icon"><use href="img/icons.svg#truck"></use></svg>
-          <p><strong>Buying works the same way.</strong> Raise a purchase order, receive the goods (all at once or in parts) and they're added to stock; record the supplier's bill and pay it.</p>
-          <div class="ledger"><span class="mono">TEA-DJ1-250</span><span class="mono up">+20</span></div>
+        <div class="viewer" data-switch>
+          <ol class="viewer-list" role="tablist" aria-orientation="vertical" aria-label="Screens of the app">
+            <li><button type="button" role="tab" id="tab-invoice" aria-controls="pane-invoice" aria-selected="true"><span class="mono">01</span>An invoice</button></li>
+            <li><button type="button" role="tab" id="tab-invoices" aria-controls="pane-invoices" aria-selected="false" tabindex="-1"><span class="mono">02</span>Who owes you</button></li>
+            <li><button type="button" role="tab" id="tab-stock" aria-controls="pane-stock" aria-selected="false" tabindex="-1"><span class="mono">03</span>Stock on hand</button></li>
+            <li><button type="button" role="tab" id="tab-pipeline" aria-controls="pane-pipeline" aria-selected="false" tabindex="-1"><span class="mono">04</span>The pipeline</button></li>
+            <li><button type="button" role="tab" id="tab-project" aria-controls="pane-project" aria-selected="false" tabindex="-1"><span class="mono">05</span>A project</button></li>
+            <li><button type="button" role="tab" id="tab-timesheet" aria-controls="pane-timesheet" aria-selected="false" tabindex="-1"><span class="mono">06</span>Your timesheet</button></li>
+            <li><button type="button" role="tab" id="tab-appointments" aria-controls="pane-appointments" aria-selected="false" tabindex="-1"><span class="mono">07</span>Appointments</button></li>
+            <li><button type="button" role="tab" id="tab-expenses" aria-controls="pane-expenses" aria-selected="false" tabindex="-1"><span class="mono">08</span>Expenses</button></li>
+          </ol>
+          <div class="viewer-panes">
+            <figure role="tabpanel" id="pane-invoice" aria-labelledby="tab-invoice" class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/invoice.jpg" width="2000" height="1250" loading="lazy" alt="An invoice: a flow chart from quote to sales order to invoice to paid, the seller and customer, four lines of tea and teaware, GST 5%, the total and what was paid."><figcaption>Where it came from, what's paid and the next step, with a PDF to send.</figcaption></figure>
+            <figure role="tabpanel" id="pane-invoices" aria-labelledby="tab-invoices" class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/invoices.jpg" width="2000" height="1250" loading="lazy" alt="The invoice list: money owed and overdue counts, status tabs, and each invoice with a coloured status."><figcaption>Unpaid and overdue invoices at a glance.</figcaption></figure>
+            <figure role="tabpanel" id="pane-stock" aria-labelledby="tab-stock" class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/stock.jpg" width="2000" height="1250" loading="lazy" alt="Products and stock: each product's code, name, category, quantity on hand with low stock marked, and price."><figcaption>Every product with its count, with low stock marked.</figcaption></figure>
+            <figure role="tabpanel" id="pane-pipeline" aria-labelledby="tab-pipeline" class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/pipeline.jpg" width="2000" height="1250" loading="lazy" alt="The pipeline board: columns for New, Qualified, Proposal and Negotiation, each with deal cards showing the customer, value and owner."><figcaption>Deals by stage, with their value and who's on them.</figcaption></figure>
+            <figure role="tabpanel" id="pane-project" aria-labelledby="tab-project" class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/project.jpg" width="2000" height="1250" loading="lazy" alt="A project: tasks done, hours logged against the budget, hours not yet invoiced with an Invoice this time button, the deadline, and a task board with To do, In progress, Waiting and Done columns."><figcaption>Tasks on a board, hours against the budget, time ready to invoice.</figcaption></figure>
+            <figure role="tabpanel" id="pane-timesheet" aria-labelledby="tab-timesheet" class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/timesheet.jpg" width="2000" height="1250" loading="lazy" alt="The timesheet: a running timer, hours per project for each day of the week, a small chart of hours per day, and the list of entries."><figcaption>A timer, and your week by project and day.</figcaption></figure>
+            <figure role="tabpanel" id="pane-appointments" aria-labelledby="tab-appointments" class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/appointments.jpg" width="2000" height="1250" loading="lazy" alt="The appointments calendar: a week of tastings and consultations by day, each with its time, customer, service, who it's with and whether it's confirmed, done or missed."><figcaption>The week's bookings, with online requests to confirm.</figcaption></figure>
+            <figure role="tabpanel" id="pane-expenses" aria-labelledby="tab-expenses" class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/expenses.jpg" width="2000" height="1250" loading="lazy" alt="Expenses: spent this month, a chart of spending per month and a split by category, and the list of expenses with their category and amount."><figcaption>Spending per month and by category, with the receipts.</figcaption></figure>
+          </div>
         </div>
       </div>
     </section>
 
     <section class="modules" id="modules">
       <div class="container">
-        <div class="head">
-          <p class="eyebrow">Modules</p>
-          <h2>Switch on the parts you need.</h2>
-          <p class="lead">Start with Contacts and add the rest when you're ready. Each module works on its own and gets better with the others.</p>
+        <div class="split-head">
+          <h2>Eleven modules. Switch on the ones you need.</h2>
+          <p class="lead">Start with Contacts and add the rest when you're ready. Each works on its own and does more next to the others.</p>
         </div>
-        <ul class="module-grid">
-          <li><span class="module-icon"><svg class="icon"><use href="img/icons.svg#users"></use></svg></span><h3>Contacts</h3><p>People and companies in one list, marked as customers, vendors or leads. Import them from a spreadsheet.</p></li>
-          <li><span class="module-icon"><svg class="icon"><use href="img/icons.svg#handshake"></use></svg></span><h3>CRM</h3><p>Leads, a pipeline board you drag deals across, calls, meetings, notes and follow-ups with due dates.</p></li>
-          <li><span class="module-icon"><svg class="icon"><use href="img/icons.svg#receipt"></use></svg></span><h3>Sales</h3><p>Quotes, sales orders and invoices with your own numbering and tax rates. Payments, overdue tracking and PDFs.</p></li>
-          <li><span class="module-icon"><svg class="icon"><use href="img/icons.svg#shopping-cart"></use></svg></span><h3>Purchases</h3><p>Purchase orders to suppliers, goods received in parts, and bills to pay.</p></li>
-          <li><span class="module-icon"><svg class="icon"><use href="img/icons.svg#package"></use></svg></span><h3>Inventory</h3><p>Products with pictures, stock at several locations, a full history of every change, and low-stock alerts.</p></li>
-          <li><span class="module-icon"><svg class="icon"><use href="img/icons.svg#folder-kanban"></use></svg></span><h3>Projects</h3><p>Projects with a task board, a timer and weekly timesheets. Billable hours become an invoice in one click.</p></li>
-          <li><span class="module-icon"><svg class="icon"><use href="img/icons.svg#wallet"></use></svg></span><h3>Expenses</h3><p>What you spend, by category, with a photo of each receipt. Costs for a customer go on their invoice.</p></li>
-          <li><span class="module-icon"><svg class="icon"><use href="img/icons.svg#calendar"></use></svg></span><h3>Appointments</h3><p>Your services, opening hours and a week calendar, plus a booking page where customers pick a free time.</p></li>
-          <li><span class="module-icon"><svg class="icon"><use href="img/icons.svg#chart-column"></use></svg></span><h3>Reports</h3><p>Sales, purchases, expenses, stock value and hours for any period, with an estimated profit and CSV downloads.</p></li>
-          <li><span class="module-icon"><svg class="icon"><use href="img/icons.svg#mail"></use></svg></span><h3>Email and repeat invoices</h3><p>Send quotes and invoices from your own address, remind late payers, and repeat invoices every month or year.</p></li>
-          <li><span class="module-icon"><svg class="icon"><use href="img/icons.svg#contact"></use></svg></span><h3>People and Leave</h3><p>A staff directory with private records only Managers see, leave requests and approvals, days left, and who's off when.</p></li>
-        </ul>
-        <ul class="extras">
-          <li><svg class="icon"><use href="img/icons.svg#upload"></use></svg>Import from CSV or Excel</li>
-          <li><svg class="icon"><use href="img/icons.svg#file-spreadsheet"></use></svg>Export everything to spreadsheets</li>
-          <li><svg class="icon"><use href="img/icons.svg#shield-check"></use></svg>Owner, Manager and Staff roles</li>
-          <li><svg class="icon"><use href="img/icons.svg#scroll-text"></use></svg>Every change in an audit log</li>
-          <li><svg class="icon"><use href="img/icons.svg#percent"></use></svg>Plugins for local rules, starting with India GST</li>
-        </ul>
-      </div>
-    </section>
-
-    <section class="tour" id="screens">
-      <div class="container">
-        <div class="head">
-          <p class="eyebrow">Screens</p>
-          <h2>See it with real numbers.</h2>
-          <p class="lead">These are the app's own screens, filled with sample data.</p>
-        </div>
-        <div class="tour-body" data-switch>
-          <div class="tour-tabs" role="tablist" aria-orientation="vertical" aria-label="Screens of the app">
-            <button type="button" role="tab" id="tab-invoice" aria-controls="pane-invoice" aria-selected="true"><strong>An invoice</strong><span>Where it came from, what's paid, and the next step, with a PDF to send.</span></button>
-            <button type="button" role="tab" id="tab-invoices" aria-controls="pane-invoices" aria-selected="false" tabindex="-1"><strong>Who owes you</strong><span>Unpaid and overdue invoices at a glance.</span></button>
-            <button type="button" role="tab" id="tab-stock" aria-controls="pane-stock" aria-selected="false" tabindex="-1"><strong>Stock on hand</strong><span>Every product with its count, searchable, with low stock marked.</span></button>
-            <button type="button" role="tab" id="tab-pipeline" aria-controls="pane-pipeline" aria-selected="false" tabindex="-1"><strong>The pipeline</strong><span>Deals by stage, with their value and who's on them.</span></button>
-            <button type="button" role="tab" id="tab-project" aria-controls="pane-project" aria-selected="false" tabindex="-1"><strong>A project</strong><span>Its tasks on a board, hours against the budget, and time ready to invoice.</span></button>
-            <button type="button" role="tab" id="tab-timesheet" aria-controls="pane-timesheet" aria-selected="false" tabindex="-1"><strong>Your timesheet</strong><span>A timer, and your week by project and day.</span></button>
-            <button type="button" role="tab" id="tab-appointments" aria-controls="pane-appointments" aria-selected="false" tabindex="-1"><strong>Appointments</strong><span>The week's bookings, with online requests to confirm.</span></button>
-            <button type="button" role="tab" id="tab-expenses" aria-controls="pane-expenses" aria-selected="false" tabindex="-1"><strong>Expenses</strong><span>Spending per month and by category, with the receipts.</span></button>
-          </div>
-          <div class="tour-panes">
-            <section role="tabpanel" id="pane-invoice" aria-labelledby="tab-invoice"><figure class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/invoice.jpg" width="2000" height="1250" loading="lazy" alt="An invoice: a flow chart from quote to sales order to invoice to paid, the seller and customer, four lines of tea and teaware, GST 5%, the total and what was paid."></figure></section>
-            <section role="tabpanel" id="pane-invoices" aria-labelledby="tab-invoices"><figure class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/invoices.jpg" width="2000" height="1250" loading="lazy" alt="The invoice list: money owed and overdue counts, status tabs, and each invoice with a coloured status."></figure></section>
-            <section role="tabpanel" id="pane-stock" aria-labelledby="tab-stock"><figure class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/stock.jpg" width="2000" height="1250" loading="lazy" alt="Products and stock: each product's code, name, category, quantity on hand with low stock marked, and price."></figure></section>
-            <section role="tabpanel" id="pane-pipeline" aria-labelledby="tab-pipeline"><figure class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/pipeline.jpg" width="2000" height="1250" loading="lazy" alt="The pipeline board: columns for New, Qualified, Proposal and Negotiation, each with deal cards showing the customer, value and owner."></figure></section>
-            <section role="tabpanel" id="pane-project" aria-labelledby="tab-project"><figure class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/project.jpg" width="2000" height="1250" loading="lazy" alt="A project: tasks done, hours logged against the budget, hours not yet invoiced with an Invoice this time button, the deadline, and a task board with To do, In progress, Waiting and Done columns."></figure></section>
-            <section role="tabpanel" id="pane-timesheet" aria-labelledby="tab-timesheet"><figure class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/timesheet.jpg" width="2000" height="1250" loading="lazy" alt="The timesheet: a running timer, hours per project for each day of the week, a small chart of hours per day, and the list of entries."></figure></section>
-            <section role="tabpanel" id="pane-appointments" aria-labelledby="tab-appointments"><figure class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/appointments.jpg" width="2000" height="1250" loading="lazy" alt="The appointments calendar: a week of tastings and consultations by day, each with its time, customer, service, who it's with and whether it's confirmed, done or missed."></figure></section>
-            <section role="tabpanel" id="pane-expenses" aria-labelledby="tab-expenses"><figure class="window"><div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="img/expenses.jpg" width="2000" height="1250" loading="lazy" alt="Expenses: spent this month, a chart of spending per month and a split by category, and the list of expenses with their category and amount."></figure></section>
-          </div>
-        </div>
+        <dl class="index">
+          <div class="c-violet"><dt>Contacts</dt><dd>People and companies in one list, as customers, vendors or leads. Import them from a spreadsheet.</dd></div>
+          <div class="c-violet"><dt>CRM</dt><dd>Leads, a pipeline board, calls, meetings, notes and follow-ups with due dates.</dd></div>
+          <div class="c-blue"><dt>Sales</dt><dd>Quotes, orders and invoices with your own numbering and tax rates. Payments, overdue tracking, PDFs.</dd></div>
+          <div class="c-blue"><dt>Purchases</dt><dd>Purchase orders, goods received in parts, and bills to pay.</dd></div>
+          <div class="c-amber"><dt>Inventory</dt><dd>Products with pictures, several locations, every change on record, low-stock alerts.</dd></div>
+          <div class="c-amber"><dt>Expenses</dt><dd>Spending by category with a photo of each receipt; customer costs go on their invoice.</dd></div>
+          <div class="c-teal"><dt>Projects</dt><dd>A task board, a timer and weekly timesheets. Billable hours become an invoice in one click.</dd></div>
+          <div class="c-teal"><dt>Appointments</dt><dd>Services, opening hours, a week calendar and a public page where customers book a free time.</dd></div>
+          <div class="c-violet"><dt>People and Leave</dt><dd>A staff directory with encrypted private records, leave requests, approvals and days left.</dd></div>
+          <div class="c-blue"><dt>Reports</dt><dd>Sales, purchases, expenses, stock value and hours for any period, with an estimated profit.</dd></div>
+          <div class="c-teal"><dt>Email and repeat invoices</dt><dd>Send from your own address, remind late payers, and repeat invoices monthly or yearly.</dd></div>
+        </dl>
+        <p class="also"><strong>Also in every copy:</strong> import from CSV or Excel · export to spreadsheets · Owner, Manager and Staff roles · an audit log of every change · plugins for local rules, starting with India GST.</p>
       </div>
     </section>
 
     <section class="data" id="data">
       <div class="container data-grid">
         <div>
-          <div class="head">
-            <p class="eyebrow">Your data</p>
-            <h2>Your records stay with you.</h2>
-            <p class="lead">Nothing is uploaded unless you choose to, and there's no account to make. The app keeps your business in one folder you choose.</p>
-          </div>
-          <ul class="tree" aria-label="What is in the app's data folder">
-            <li><b>Your data folder</b></li>
-            <li><i>suite.sqlite3</i><span>every record, in one file</span></li>
-            <li><i>backups/</i><span>a copy every day, and before each update</span></li>
-            <li><i>media/</i><span>product pictures, receipts and staff documents</span></li>
-          </ul>
+          <h2>Your records stay with you.</h2>
+          <p class="lead">Nothing is uploaded unless you choose to, and there's no account to make. Everything lives in one folder.</p>
+          <pre class="folder" aria-label="What is in the app's data folder"><span class="dim">~/</span>Orvel/
+├── suite.sqlite3   <span class="dim"># every record, one file</span>
+├── backups/        <span class="dim"># daily, and before updates</span>
+└── media/          <span class="dim"># pictures, receipts, documents</span></pre>
         </div>
-        <dl class="rows">
-          <div><dt><svg class="icon"><use href="img/icons.svg#archive"></use></svg>A copy every day</dt><dd>The app saves a backup by itself and keeps the last seven, plus one before every update.</dd></div>
-          <div><dt><svg class="icon"><use href="img/icons.svg#download"></use></svg>A backup you can carry</dt><dd>Download everything as one file and restore it on any computer.</dd></div>
-          <div><dt><svg class="icon"><use href="img/icons.svg#hard-drive"></use></svg>An off-site copy, if you want one</dt><dd>Send a daily backup to your own cloud folder or storage, encrypted on your computer first with a passphrase only you know.</dd></div>
-          <div><dt><svg class="icon"><use href="img/icons.svg#file-spreadsheet"></use></svg>Never locked in</dt><dd>Export every record as spreadsheets whenever you like.</dd></div>
-          <div><dt><svg class="icon"><use href="img/icons.svg#lock"></use></svg>Private by design</dt><dd>Passwords are stored with Argon2, sign-in attempts are limited, two-step sign-in with an authenticator app is built in, and every change is logged.</dd></div>
-        </dl>
+        <ol class="points">
+          <li><h3>A copy every day</h3><p>The app keeps the last seven backups by itself, plus one before every update.</p></li>
+          <li><h3>Off-site, if you want</h3><p>Send a daily backup to your own cloud storage, encrypted first with a passphrase only you know.</p></li>
+          <li><h3>Never locked in</h3><p>Download everything as one file to restore anywhere, or export every record as spreadsheets.</p></li>
+          <li><h3>Private by design</h3><p>Argon2 passwords, limited sign-in attempts, two-step sign-in, and every change logged.</p></li>
+        </ol>
       </div>
     </section>
 
     <section class="run" id="run">
       <div class="container">
-        <div class="head">
-          <p class="eyebrow">Run it</p>
-          <h2>On your computer, or on a server for the team.</h2>
+        <div class="split-head">
+          <h2>Three ways to run it. All free.</h2>
+          <p class="lead">One computer, a few computers sharing a database, or a server everyone opens in a browser.</p>
         </div>
-        <div class="run-grid">
-          <article>
-            <span class="module-icon"><svg class="icon"><use href="img/icons.svg#monitor"></use></svg></span>
-            <h3>Desktop app</h3>
-            <p>For one computer at the counter or in the office. Install it like any app; it opens in its own window, with no browser needed.</p>
-            <ul class="checks"><li>Windows 10 and 11; Macs with Apple or Intel chips</li><li>Chooses a data folder on first start</li><li>Backs up before every update</li></ul>
-            <a class="btn btn-quiet" href="#download">Download</a>
-          </article>
-          <article>
-            <span class="module-icon"><svg class="icon"><use href="img/icons.svg#server"></use></svg></span>
-            <h3>Server with Docker</h3>
-            <p>For a team using it from their browsers. One command starts the app with a Postgres database.</p>
-            <pre class="code"><code>docker compose -f docker/compose.yml up -d</code></pre>
-            <p class="small-print">Then open <a href="http://localhost:8000/">localhost:8000</a> in a browser on that computer, or the server's address from the others, and follow the setup steps.</p>
-            <a class="btn btn-quiet" href="help.html#server">Server guide</a>
-          </article>
+        <div class="table-wrap">
+          <table class="compare">
+            <thead>
+              <tr><th scope="col"><span class="sr">What you get</span></th><th scope="col">Desktop</th><th scope="col">Team</th><th scope="col">Server</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Best for</th><td>One computer at the counter</td><td>A few computers, one business</td><td>A team in their browsers</td></tr>
+              <tr><th scope="row">Installs</th><td>Windows or Mac app</td><td>The app on each computer</td><td>Docker on a server</td></tr>
+              <tr><th scope="row">Data kept in</th><td>A folder you choose</td><td>Your business's Postgres</td><td>Postgres on the server</td></tr>
+              <tr><th scope="row">Sign-in</th><td>Users and roles</td><td>Each person's own database login</td><td>Users and roles</td></tr>
+              <tr><th scope="row">Works offline</th><td><svg class="icon yes"><use href="img/icons.svg#check"></use></svg></td><td>On your own network</td><td>On your own network</td></tr>
+              <tr><th scope="row">Start</th><td><a href="#download">Download</a></td><td><a href="help.html#server">Setup guide</a></td><td><code>docker compose -f docker/compose.yml up -d</code></td></tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </section>
 
     <section class="close" id="download">
-      <div class="container">
-        <div class="close-panel">
-          <div>
-            <h2>Get Orvel.</h2>
-            <p class="lead">Free, for Windows and macOS. Enter your business name, choose your modules and start.</p>
-          </div>
-          <div class="close-actions">
-            <div class="downloads">
-              <a class="dl" href="{{windows_url}}"><svg class="icon"><use href="img/icons.svg#monitor"></use></svg><span><strong>Windows</strong><small>Installer, 64-bit</small></span></a>
-              <a class="dl" href="{{mac_arm_url}}"><svg class="icon"><use href="img/icons.svg#monitor"></use></svg><span><strong>Mac (Apple chip)</strong><small>M1 and later</small></span></a>
-              <a class="dl" href="{{mac_intel_url}}"><svg class="icon"><use href="img/icons.svg#monitor"></use></svg><span><strong>Mac (Intel)</strong><small>Older Macs</small></span></a>
-            </div>
-            <details class="first-open">
-              <summary>Opening it for the first time</summary>
-              <p><strong>Mac:</strong> open the downloaded file and drag Orvel into Applications. Open it; if your Mac says it couldn't check the app, choose Done, then go to System Settings → Privacy &amp; Security and click Open Anyway.</p>
-              <p><strong>Windows:</strong> if SmartScreen says it protected your PC, click More info, then Run anyway.</p>
-              <p>You only do this once. It's needed until the apps are signed. More in <a href="help.html#install">Help</a>, including <a href="help.html#password">what to do if you forget your password</a>.</p>
-            </details>
-          </div>
+      <div class="container close-grid">
+        <div>
+          <img class="close-mark" src="img/mark-live.svg" alt="" width="72" height="72">
+          <h2>Get Orvel.</h2>
+          <p class="lead">Free, for Windows and macOS. Enter your business name, choose your modules and start.</p>
+        </div>
+        <div class="close-actions">
+          <ul class="downloads">
+            <li><a href="{{windows_url}}"><span><strong>Windows</strong><small>Installer, 64-bit</small></span><svg class="icon"><use href="img/icons.svg#download"></use></svg></a></li>
+            <li><a href="{{mac_arm_url}}"><span><strong>Mac, Apple chip</strong><small>M1 and later</small></span><svg class="icon"><use href="img/icons.svg#download"></use></svg></a></li>
+            <li><a href="{{mac_intel_url}}"><span><strong>Mac, Intel</strong><small>Older Macs</small></span><svg class="icon"><use href="img/icons.svg#download"></use></svg></a></li>
+          </ul>
+          <details class="first-open">
+            <summary>Opening it for the first time</summary>
+            <p><strong>Mac:</strong> open the downloaded file and drag Orvel into Applications. Open it; if your Mac says it couldn't check the app, choose Done, then go to System Settings → Privacy &amp; Security and click Open Anyway.</p>
+            <p><strong>Windows:</strong> if SmartScreen says it protected your PC, click More info, then Run anyway.</p>
+            <p>You only do this once. It's needed until the apps are signed. More in <a href="help.html#install">Help</a>, including <a href="help.html#password">what to do if you forget your password</a>.</p>
+          </details>
         </div>
       </div>
     </section>
@@ -255,7 +222,7 @@
     <div class="container footer-bar">
       <a class="wordmark" href="#top"><img src="img/mark.svg" alt="" width="24" height="24">Orvel</a>
       <nav class="footer-links" aria-label="Footer">
-        <a href="#how">How it works</a>
+        <a href="#sale">A sale</a>
         <a href="#modules">Modules</a>
         <a href="#download">Download</a>
         <a href="help.html">Help</a>{{source_links}}
@@ -265,8 +232,8 @@
   </footer>
 
   <script>
-    // The screens switcher: one pane at a time, arrow keys move between tabs.
-    // Without this script every pane shows, one under the other.
+    // The screen viewer: one screen at a time, arrow keys move through the list.
+    // Without this script every screen shows, one under the other.
     document.querySelectorAll("[data-switch]").forEach((root) => {
       const tabs = [...root.querySelectorAll('[role="tab"]')];
       const select = (tab, focus) => {
