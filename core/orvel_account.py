@@ -569,14 +569,11 @@ def refresh(user_id, *, bid: str | None = None) -> Token:
     state.update(token=token.raw, last_sync=_now().isoformat(), member_id=token.member_id)
     _save_state(user_id, state)
     note_time(reset=True)
-    from core import team
+    from core.models import User
 
-    if not team.is_on():  # team mode: the Owner's app applies roles (step 4)
-        from core.models import User
-
-        user = User.objects.filter(pk=user_id).first()
-        if user is not None:
-            apply_role(user, token.role)
+    user = User.objects.filter(pk=user_id).first()
+    if user is not None:
+        apply_role(user, token.role)  # outside team mode only
     return token
 
 
@@ -622,10 +619,13 @@ def refresh_due(now: datetime | None = None) -> list[str]:
 
 
 def apply_role(user, role_name: str) -> bool:
-    """Make the local role match the token's. Never demotes the last Owner
-    (the server keeps that rule too)."""
+    """Make the local role match the token's, outside team mode. Never
+    demotes the last Owner (the server keeps that rule too)."""
+    from core import team
     from core.roles import Role, assign_role, get_role
 
+    if team.is_on():  # only the Owner's app may change roles there (step 4)
+        return False
     role = {"owner": Role.OWNER, "manager": Role.MANAGER, "staff": Role.STAFF}.get(role_name)
     current = get_role(user)
     if role is None or current == role or user.is_superuser:

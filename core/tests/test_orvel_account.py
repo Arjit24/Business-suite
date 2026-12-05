@@ -376,6 +376,7 @@ def test_the_last_owner_is_never_demoted_locally(client, server, business, now):
 
 
 @pytest.mark.django_db
+@pytest.mark.database_owner  # outside team mode the app writes as the database owner
 def test_enrolment_applies_the_role(client, server, business, now):
     user = make_user()
     number = server.add_member(business, "manager")
@@ -421,6 +422,7 @@ def test_revoked_while_signed_in_signs_out(client, server, enrolled, now):
 
 
 @pytest.mark.django_db
+@pytest.mark.database_owner  # outside team mode the app writes as the database owner
 def test_check_now_when_revoked(client, server, enrolled, now):
     server.revoke(enrolled.number)
     response = client.post(reverse("account_check"))
@@ -538,3 +540,19 @@ def test_local_only_setup_has_no_account_step(client, fresh_setup):
     response = client.post(reverse("setup"), setup_data())
     assert response.status_code == 302
     assert BusinessProfile.get().orvel_business_id == ""
+
+
+@pytest.mark.django_db
+def test_team_mode_leaves_roles_and_accounts_to_the_owner(server, enrolled, now, monkeypatch):
+    from core import team
+
+    monkeypatch.setattr(team, "is_on", lambda: True)
+    server.set_role(enrolled.number, "manager")
+    orvel_account.refresh(enrolled.pk)
+    assert get_role(enrolled) == Role.STAFF
+    server.revoke(enrolled.number)
+    with pytest.raises(orvel_account.Revoked):
+        orvel_account.refresh(enrolled.pk)
+    enrolled.refresh_from_db()
+    assert enrolled.is_active  # switched off here; the database login is step 4's
+    assert orvel_account.status(enrolled).kind == orvel_account.REVOKED
