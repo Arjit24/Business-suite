@@ -261,6 +261,10 @@ Modules talk to each other through **service functions and Django signals**, not
 
 **Status (2026-12-03): built**, released as 0.3.0 with the rename to Orvel (`docs/PHASE7_TEAM_MODE.md`): every install of a team connects to one Postgres database the business owns (Neon free plan to start), with a Postgres login per person and permissions enforced by the database; database rules and a change log; uploads and shared settings in the database; invites; HR details and documents encrypted with keys only the people allowed to see them can open.
 
+### Phase 8: Orvel accounts
+
+**Status (2026-12-04): planned** (`docs/PHASE8_ACCOUNTS.md`). Every install belongs to an Orvel account checked by our own accounts server: one random business number per business and one member number per person, Mullvad-style, with no names or emails on the server. People sign in locally as today; the app checks back every few hours, warns after 2 days offline and turns read-only after 14.
+
 ### Next: pick from "Next"
 Plugin system (first: CSV export, India GST/Tally pack), Expenses, Appointments, Dashboards, Employee directory, Leave, PWA, encrypted cloud backups, 2FA.
 
