@@ -1,12 +1,12 @@
 # Phase 8: Orvel accounts (account numbers, no personal data)
 
-Status: **in progress** (planned 2026-12-04). Step 3 is built (see "As built" at the end).
+Status: **in progress**. Planned 2026-12-04; steps 1 and 3 built 2026-12-05.
 
 | Step | What | Status |
 |---|---|---|
-| 1 | Accounts server: numbers, devices, tokens, API | Not started |
+| 1 | Accounts server: numbers, devices, tokens, API | Built (see "As built: step 1") |
 | 2 | Run the server on the VPS | Not started |
-| 3 | App: link to an account, sign-in tokens, offline limits | Built (2026-12-05) |
+| 3 | App: link to an account, sign-in tokens, offline limits | Built (see "As built: step 3") |
 | 4 | App: manage people's numbers from the Users page | Not started |
 | 5 | Website: Owner pages, smaller public site | Not started |
 | 6 | Upgrading 0.3.0 installs, self-hosting, docs, release 0.4.0 | Not started |
@@ -141,15 +141,51 @@ Each step is one PR with tests. Steps 1 and 3 can run in parallel once this plan
 - Self-hosting: `SUITE_ACCOUNTS_URL` empty means local-only (no account checks), the default for `suite.settings.server` and Docker. Anyone may run `accounts_server` themselves and point the setting (and bundled keys, via `SUITE_ACCOUNTS_KEYS`) at it.
 - Help page, README, CLAUDE.md, this file's "as built" notes; version 0.4.0.
 
-## Open questions
+## As built: step 1 (accounts server)
 
-1. **Cost per business:** is the account free for now? (Assumed yes; billing is later.)
-2. **Read-only after 14 days:** right number? It's one setting on the server (carried in the token), so it can change without an app update.
-3. **Owners losing every number and the business number:** the business can't be recovered on the server; its data is still on its own computers. Is a new account plus re-linking the data enough? (Assumed yes: step 6 adds "link this data to a new account".)
+`accounts_server/` (README there has the full API). Choices the plan left open, which step 3
+and step 5 build against:
 
-## As built
+- **Numbers are 20 characters including the kind letter** (`B` or `M` + 19 random, 95 bits),
+  as in the example above, not 20 random characters plus a letter. The server also keeps the
+  **last four characters** of each member number (`number_tail`) so the Owner pages can show
+  them without a label; 75 bits stay secret.
+- **Encoding:** binary values in JSON are base64url without padding; times RFC 3339 UTC;
+  errors `{"error": code, "detail": text}`.
+- **Device signatures:** `/v1/tokens` signs `"orvel token v1\n{device_id}\n{nonce}"`. Owner
+  requests send `Authorization: Business <number>`, or `Orvel-Device`/`Orvel-Nonce`/
+  `Orvel-Signature` headers signing `"orvel request v1\n{device_id}\n{nonce}\n{METHOD}\n{path}\n{sha256 hex of body}"`,
+  with a nonce from `/v1/challenge` (one use). Only active Owners' devices may act.
+- **Revoke** is `PATCH /v1/members/<id>` with `{"status": "revoked"}`; revoking revokes the
+  member's devices. **Reissue** keeps the member id and role, revokes the old number and
+  devices, and makes a revoked member active again. The last active Owner can't be demoted or
+  revoked (409 `last_owner`), checked under a lock on the business row.
+- **Tokens:** PASETO v4.public, footer `{"kid": "k4.pid.…"}` (PASERK id), claims
+  `business_id, member_id, device_id, role, status, iat, sync_by, read_only_after, kid`.
+  Written with `cryptography` directly (no PASETO library) and checked against the official
+  test vectors.
+- **Keys:** `ACCOUNTS_SIGNING_KEYS` holds `k4.secret.…` keys oldest first; the newest signs.
+  `GET /v1/keys` lists them with each key endorsed by the one before (signature over
+  `"orvel key v1\n" + k4.public string`). `manage.py make_signing_key` makes one.
+- **Limits:** per address in memory (a salted hash of the address, per worker process); failed
+  tries per number or device in the database (`FailedAttempt`, keyed by an HMAC; after 5,
+  doubling waits up to an hour). `manage.py prune` clears old challenges and counters.
+- **Turnstile** is checked without sending the visitor's address. Not built here: an endpoint
+  to close a business (step 5).
+- **`/new`** (added after step 1, `accounts/pages.py`): the page the app's setup links to. It
+  shows the Turnstile widget (`ACCOUNTS_TURNSTILE_SITE_KEY`), creates the business like
+  `POST /v1/businesses`, and shows the business number and the Owner's member number once,
+  with print and copy buttons. No cookies; `Cache-Control: no-store`; a strict
+  Content-Security-Policy allowing only Cloudflare's widget and one script by nonce. The
+  `create_business` rate limit covers it. `manage.py check` fails without both Turnstile keys
+  unless Turnstile is off (accounts.E003). Reloading the numbers page re-posts the form and
+  makes another account (browsers ask first); the abandoned one is harmless.
+- **Logs:** no access log; `accounts.log` drops the request from records and blanks anything
+  that looks like an IP address (tested).
+- Tests: `make accounts-test` (or `pytest` in `accounts_server/`), own CI job on SQLite and
+  Postgres.
 
-### Step 3: the app (2026-12-05)
+## As built: step 3 (the app)
 
 - **Modules.** `core/account_tokens.py` (PASETO v4.public verification, trusted keys, rotation, device signatures; checked against `pyseto` both ways), `core/orvel_account.py` (linking, enrolment, refresh, status, revocation, roles, clock), `core/account_middleware.py` (`AccountMiddleware` and the banner context processor), `core/account_link_views.py` (member-number page `/accounts/member/`, "Check now" `/accounts/check/`). Fake server: `core.testing.FakeAccountsServer` with `core.testing.frozen(...)` for time.
 - **Wire format: the server's** (`accounts_server/README.md`, PR #28). Token claims `business_id`, `member_id`, `device_id`, `role`, `status`, `iat`, `sync_by`, `read_only_after`, `kid`; footer `{"kid": "k4.pid.…"}`, and the claims' `kid` must match it. Keys are PASERK `k4.public.…` strings named by their `k4.pid`, which the app recomputes rather than trusting a name. `GET /v1/keys` endorsements are the previous key's signature over `"orvel key v1\n" + k4.public string`. The device signs `"orvel token v1\n" + device_id + "\n" + nonce`. Numbers are 20 characters including the B or M. Answers: `POST /v1/devices` 201 with `device_id`, `business_id` and `role` (checked against the token); 401 `unknown_number`; 403 `revoked`; 429 `rate_limited`. From `POST /v1/tokens`, 403 `revoked` or 404 `not_found` (device removed) count as revoked, while 401 `bad_challenge`/`bad_signature` count as "couldn't check". `core/tests/test_account_tokens.py` pins a token and a rotated key listing made by the server's own signing code.
@@ -163,3 +199,9 @@ Each step is one PR with tests. Steps 1 and 3 can run in parallel once this plan
 - **Roles.** The token's role is applied with `assign_role` at enrolment and each sync, outside team mode only (team mode: step 4), never demoting the last Owner.
 - **Passwords.** Changing your own password relocks the device key; a reset by someone else (or a key not open here) forgets the device, and the person enters their member number again.
 - **Local-only.** `SUITE_ACCOUNTS_URL` is empty in base, server (Docker) and test settings; the desktop default is `https://accounts.ariv24.com`. Accounts also stay off while no server key is trusted (`core/account_keys/` ships empty until step 2 adds the production key) and for a business that isn't linked (0.3.0 installs; step 6 adds linking them).
+
+## Open questions
+
+1. **Cost per business:** is the account free for now? (Assumed yes; billing is later.)
+2. **Read-only after 14 days:** right number? It's one setting on the server (carried in the token), so it can change without an app update.
+3. **Owners losing every number and the business number:** the business can't be recovered on the server; its data is still on its own computers. Is a new account plus re-linking the data enough? (Assumed yes: step 6 adds "link this data to a new account".)
