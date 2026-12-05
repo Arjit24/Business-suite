@@ -370,6 +370,23 @@ a.flow-step:hover { border-color: #C5CEF5; background: #F5F7FE; text-decoration:
 .flow-step.is-current { background: var(--accent-soft); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 .flow-step.is-off { opacity: 0.55; }
 
+/* Getting-started guide (guide/_card.html): .flow-step tiles in a wrapping grid */
+.guide-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem 1.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.guide-head h2 { margin: 0 0 0.2rem; font-size: 1.125rem; }
+.guide-head p { margin: 0; }
+.guide-head .flow-title { margin: 0; }
+.guide-progress { display: grid; justify-items: end; gap: 0.35rem; font-size: 0.8125rem; color: var(--muted); }
+.guide progress { appearance: none; width: 11rem; height: 0.5rem; border: 0; border-radius: 999px; background: #EEF0F6; overflow: hidden; }
+.guide progress::-webkit-progress-bar { background: #EEF0F6; border-radius: 999px; }
+.guide progress::-webkit-progress-value { background: var(--green); border-radius: 999px; }
+.guide progress::-moz-progress-bar { background: var(--green); border-radius: 999px; }
+.guide-steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.75rem; list-style: none; padding: 0; margin: 0; }
+.guide-steps .flow-step strong small { font: 500 0.6875rem/1 var(--font-body); color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-left: 0.3rem; }
+.guide-steps .actions { margin: auto 0 0; padding-top: 0.75rem; font-size: 0.875rem; }
+.guide-done { display: inline-flex; align-items: center; gap: 0.3rem; margin-top: auto; padding-top: 0.6rem; color: var(--green); font-size: 0.8125rem; font-weight: 600; }
+.guide-done .icon { width: 0.95rem; height: 0.95rem; margin: 0; }
+.flow-step.is-done strong { color: var(--ink-2); }
+
 /* Bar chart (pure CSS): rows of label, bar and value. */
 .bars { display: grid; gap: 0.55rem; margin: 0; padding: 0; list-style: none; }
 .bars li { display: grid; grid-template-columns: minmax(6rem, 9rem) 1fr auto; gap: 0.75rem; align-items: center; font-size: 0.875rem; }
@@ -389,7 +406,7 @@ a.flow-step:hover { border-color: #C5CEF5; background: #F5F7FE; text-decoration:
 
 /* Empty states */
 .empty { text-align: center; padding: 2.5rem 1.5rem; border: 1px dashed var(--rule-strong); border-radius: var(--radius); background: var(--surface); color: var(--muted); margin-bottom: 1.25rem; }
-.empty .icon { width: 2.25rem; height: 2.25rem; color: var(--rule-strong); margin: 0 auto 0.75rem; display: block; }
+.empty > .icon { width: 2.25rem; height: 2.25rem; color: var(--rule-strong); margin: 0 auto 0.75rem; display: block; }
 .empty strong { display: block; color: var(--ink); font-size: 1rem; margin-bottom: 0.25rem; }
 .empty .actions { justify-content: center; margin-top: 1rem; }
 
@@ -683,7 +700,7 @@ a.stat:hover { border-color: color-mix(in srgb, var(--tone) 35%, #fff); }
 
 /* Module pages: tabs, empty states and icon chips in the module's colour */
 .main[class*="tone-"] .tabs a[aria-current="page"] { color: var(--tone); border-bottom-color: var(--tone); }
-.main[class*="tone-"] .empty .icon { color: color-mix(in srgb, var(--tone) 45%, #fff); }
+.main[class*="tone-"] .empty > .icon { color: color-mix(in srgb, var(--tone) 45%, #fff); }
 .module-icon, .tone-chip { display: inline-grid; place-items: center; flex: none; border-radius: 10px; background: color-mix(in srgb, var(--tone) 12%, #fff); color: var(--tone); }
 .module-row .module-icon { width: 2.5rem; height: 2.5rem; }
 .tone-chip { width: 1.9rem; height: 1.9rem; border-radius: 8px; }

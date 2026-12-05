@@ -38,5 +38,8 @@ manifest = ModuleManifest(
     quick_actions=(
         MenuItem("New appointment", "appointments:create", "book_appointments", "calendar-check"),
     ),
-    hooks={"page.extra_rows": "modules.appointments.services.contact_rows"},
+    hooks={
+        "guide.steps": "modules.appointments.guide.steps",
+        "page.extra_rows": "modules.appointments.services.contact_rows",
+    },
 )

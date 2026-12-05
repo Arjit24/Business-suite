@@ -32,4 +32,5 @@ manifest = ModuleManifest(
     ),
     dashboard_stats="expenses/_stats.html",
     quick_actions=(MenuItem("Add expense", "expenses:create", "record_expenses", "wallet"),),
+    hooks={"guide.steps": "modules.expenses.guide.steps"},
 )

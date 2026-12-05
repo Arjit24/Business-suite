@@ -6,11 +6,16 @@ from core import account_views, team_views
 from core import views as core_views
 from core.modules import module_urlpatterns
 from dbaudit import views as dbaudit_views
+from guide import views as guide_views
 from suite import views
 
 urlpatterns = [
     path("", core_views.home, name="home"),
     path("dashboard/panels/", core_views.dashboard_panels, name="dashboard_panels"),
+    path("guide/", guide_views.page, name="guide"),
+    path("guide/card/", guide_views.card, name="guide_card"),
+    path("guide/hide/", guide_views.hide, name="guide_hide"),
+    path("guide/show/", guide_views.show, name="guide_show"),
     path("accounts/login/", core_views.LoginView.as_view(), name="login"),
     path("accounts/logout/", LogoutView.as_view(), name="logout"),
     path("accounts/two-step/", core_views.two_factor_step, name="two_factor"),

@@ -61,6 +61,29 @@ def index(request):
     return redirect("orders:list", kind=URL_KINDS[Kind.INVOICE])
 
 
+# What an empty list says, by kind: what the document is for.
+EMPTY_HINTS = {
+    Kind.QUOTE: "Send a customer a price before they agree. Once they do, it becomes an "
+    "order or an invoice in one click.",
+    Kind.ORDER: "Record what a customer has agreed to buy, then deliver it and invoice it.",
+    Kind.INVOICE: "Bill a customer for what you sold. Print it, email it as a PDF and "
+    "record payments as they come in.",
+    Kind.PURCHASE_ORDER: "Order stock or services from a vendor; receiving it adds the stock.",
+    Kind.BILL: "Record what vendors charge you, and pay it on time.",
+}
+
+
+def _first_contact_needed(request, page, q, status) -> bool:
+    """An empty, unfiltered list in a business with no contacts yet: every
+    document is for a contact, so adding one is the next step. (Orders
+    depends on Contacts, so it is on.)"""
+    if page.object_list or q or status or not request.user.has_perm("contacts.manage_contacts"):
+        return False
+    from contacts import services as contacts
+
+    return not contacts.search_contacts().exists()
+
+
 @permission_required(VIEW, raise_exception=True)
 @require_safe
 def document_list(request, kind):
@@ -78,6 +101,8 @@ def document_list(request, kind):
             "kind": kind,
             "kind_label": Kind(kind).label,
             "kind_slug": URL_KINDS[kind],
+            "empty_hint": EMPTY_HINTS.get(kind, ""),
+            "needs_contact": _first_contact_needed(request, page, q, status),
             "page": page,
             "q": q,
             "status": status,

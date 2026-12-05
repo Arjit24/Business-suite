@@ -23,5 +23,8 @@
   </tbody>
 </table></div>
 {% include "core/_pager.html" %}
-{% else %}<div class="empty">{% icon "handshake" %}<strong>No deals here</strong></div>{% endif %}
+{% else %}<div class="empty">{% icon "handshake" %}<strong>{% if q or mine or state != "open" %}No deals here{% else %}No open deals{% endif %}</strong>
+  {% if not q and not mine and state == "open" %}<p>A deal follows a sale from first call to won. Add one for a contact, then move it along the pipeline.</p>
+  {% if perms.crm.manage_crm %}<div class="actions"><a role="button" href="{% url 'crm:deal_create' %}">{% icon "plus" %}New deal</a><a role="button" class="secondary" href="{% url 'crm:lead_create' %}">{% icon "user-plus" %}Add lead</a></div>{% endif %}{% endif %}
+</div>{% endif %}
 {% endblock %}
