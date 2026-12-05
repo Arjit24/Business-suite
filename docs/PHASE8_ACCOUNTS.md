@@ -1,12 +1,12 @@
 # Phase 8: Orvel accounts (account numbers, no personal data)
 
-Status: **planned** (2026-12-04). Nothing is built yet.
+Status: **in progress** (planned 2026-12-04). Step 3 is built (see "As built" at the end).
 
 | Step | What | Status |
 |---|---|---|
 | 1 | Accounts server: numbers, devices, tokens, API | Not started |
 | 2 | Run the server on the VPS | Not started |
-| 3 | App: link to an account, sign-in tokens, offline limits | Not started |
+| 3 | App: link to an account, sign-in tokens, offline limits | Built (2026-12-05) |
 | 4 | App: manage people's numbers from the Users page | Not started |
 | 5 | Website: Owner pages, smaller public site | Not started |
 | 6 | Upgrading 0.3.0 installs, self-hosting, docs, release 0.4.0 | Not started |
@@ -146,3 +146,19 @@ Each step is one PR with tests. Steps 1 and 3 can run in parallel once this plan
 1. **Cost per business:** is the account free for now? (Assumed yes; billing is later.)
 2. **Read-only after 14 days:** right number? It's one setting on the server (carried in the token), so it can change without an app update.
 3. **Owners losing every number and the business number:** the business can't be recovered on the server; its data is still on its own computers. Is a new account plus re-linking the data enough? (Assumed yes: step 6 adds "link this data to a new account".)
+
+## As built
+
+### Step 3: the app (2026-12-05)
+
+- **Modules.** `core/account_tokens.py` (PASETO v4.public verification, trusted keys, rotation, device signatures; checked against `pyseto` both ways), `core/orvel_account.py` (linking, enrolment, refresh, status, revocation, roles, clock), `core/account_middleware.py` (`AccountMiddleware` and the banner context processor), `core/account_link_views.py` (member-number page `/accounts/member/`, "Check now" `/accounts/check/`). Fake server: `core.testing.FakeAccountsServer` with `core.testing.frozen(...)` for time.
+- **Wire details** the plan left open (JSON names, base64url without padding, what the device signs) are fixed here: token claims `bid`, `mid`, `did`, `role`, `status`, `iat`, `sync_by`, `read_only_after`, footer `{"kid": …}`; `POST /v1/devices {member_number, public_key}` → `{device_id, token}`; `POST /v1/tokens {device_id, nonce, signature}` where the signature is over `"orvel-token-v1\n" + device_id + "\n" + nonce`; `403 {"error": "revoked"}` (and 404 for a removed device) means revoked; `GET /v1/keys` → `{keys: [{kid, public_key, signed_by, signature}]}`, each signature over `"orvel-key-v1\n" + kid + "\n" + public_key`. The server (step 1) must match these.
+- **Business link in the database, not `account.json`.** The business id is `BusinessProfile.orvel_business_id`, so a team's other computers and restored backups see it. Everything per computer stays in the data folder's `orvel-account/` (`SUITE_ACCOUNTS_DIR`): `people/<user id>.json` (device id, member id, the device key locked under the Orvel password with Argon2id + AES-GCM like `core.user_keys`, the latest token, last sync), `clock.json`, `keys.json` (learned keys). Never in the shared team database. The member number is not kept.
+- **Setup.** When accounts are on, the setup form gains a first fieldset: "Create an Orvel account" opens `<SUITE_ACCOUNTS_URL>/new` in the browser (the server's Turnstile page, which shows both numbers), then the Owner types their member number. On "Finish" the app enrols first and saves nothing if the server refuses, is unreachable, or the number isn't an Owner's. The business number isn't asked for yet: keeping it wrapped for labels and Owner actions is step 4.
+- **First sign-in on a computer.** Signing in opens the person's device key (or makes one, locked under the password they just typed) and holds it in memory; `AccountMiddleware` sends them to the member-number page until this computer is enrolled. After a restart with the session still open, that page (and "Check now") also asks for the password.
+- **Refresh.** `desktop/launcher.py` runs `orvel_account.refresh_due()` every 5 minutes, refreshing anyone signed in here whose token is 4 hours old; a sign-in wakes it at once. Requests never call the server except enrolment and "Check now", which the person asks for. People idle past the session limit drop out of the loop.
+- **Offline table.** Under 2 days nothing; 2–14 days a banner with the date; from 14 days (or a token that can't be checked, or a clock more than 5 minutes behind the latest time seen) read-only: unsafe requests get a 409 page saying nothing was saved and to go back (the form is still there); HTMX saves are answered with `HX-Reswap: none` and an alert. Allowed while read-only: sign-in/out, two-step code, member page, Check now, password change, unlock. A successful sync resets the clock record.
+- **Revocation.** A "revoked" answer marks the person revoked on this computer (device key and token forgotten, opened keys dropped); the next request signs them out. Outside team mode the local account is switched off too (never the last Owner). In team mode switching the database login off is the Owner app's job (step 4).
+- **Roles.** The token's role is applied with `assign_role` at enrolment and each sync, outside team mode only (team mode: step 4), never demoting the last Owner.
+- **Passwords.** Changing your own password relocks the device key; a reset by someone else (or a key not open here) forgets the device, and the person enters their member number again.
+- **Local-only.** `SUITE_ACCOUNTS_URL` is empty in base, server (Docker) and test settings; the desktop default is `https://accounts.ariv24.com`. Accounts also stay off while no server key is trusted (`core/account_keys/` ships empty until step 2 adds the production key) and for a business that isn't linked (0.3.0 installs; step 6 adds linking them).
