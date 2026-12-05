@@ -1,0 +1,54 @@
+# Caddy in front of the accounts server. Cloudflare ends visitors' TLS; Caddy ends Cloudflare's
+# and accepts only connections that show Cloudflare's origin-pull client certificate
+# (Authenticated Origin Pulls), so nothing but Cloudflare can talk to the server.
+#
+# /certs (not in the repo): origin.pem + origin.key, a Cloudflare Origin CA certificate for the
+# domain; origin-pull-ca.pem, the CA that signs Cloudflare's client certificate.
+{
+	admin off
+	# Certificates come from Cloudflare's Origin CA; no ACME, no port 80.
+	auto_https off
+	# Caddy's own log: errors only, and without the request's address, port or headers
+	# (CF-Connecting-IP is a header). There is no access log: the site has no `log` directive.
+	log {
+		output stderr
+		level ERROR
+		format filter {
+			wrap console
+			fields {
+				request>remote_ip delete
+				request>remote_port delete
+				request>client_ip delete
+				request>headers delete
+				request>tls delete
+				remote_ip delete
+				remote_addr delete
+				client_ip delete
+			}
+		}
+	}
+	servers {
+		protocols h1 h2
+	}
+}
+
+https://{$ACCOUNTS_DOMAIN} {
+	tls /certs/origin.pem /certs/origin.key {
+		protocols tls1.2 tls1.3
+		client_auth {
+			mode require_and_verify
+			trust_pool file /certs/origin-pull-ca.pem
+		}
+	}
+
+	# Requests are small JSON (the server refuses bodies over 64 KB too).
+	request_body {
+		max_size 64KB
+	}
+	header -Server
+
+	reverse_proxy app:8000 {
+		# The address Caddy sees is Cloudflare's; the server reads CF-Connecting-IP instead.
+		header_up -X-Forwarded-For
+	}
+}

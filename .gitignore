@@ -17,3 +17,7 @@ website/_build/
 cloud-backup.json
 email.json
 daily.json
+
+# Accounts server deployment: certificates (origin key) and local test state
+accounts_server/deploy/certs/
+accounts_server/deploy/local/
