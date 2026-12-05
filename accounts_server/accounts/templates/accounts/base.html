@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#12141C">
+<title>{% block title %}Orvel account{% endblock %}</title>
+<style>
+  :root {
+    --bg: #F5F6F9; --surface: #FFFFFF; --ink: #1A1D29; --muted: #666C82; --rule: #E3E5EC;
+    --accent: #3E5CE0; --accent-dark: #2F47B8; --accent-soft: #E9EDFD; --night: #12141C;
+    --red-bg: #FDECEA; --red-ink: #8F1C13; --amber-bg: #FFF4E5; --amber-ink: #7A4B00;
+    --on-accent: #FFFFFF;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12141C; --surface: #1B1E29; --ink: #F2F3F7; --muted: #A4A9BC; --rule: #2C3040;
+      --accent: #7B93F5; --accent-dark: #9CAEF8; --accent-soft: #232A45;
+      --red-bg: #3A1B1A; --red-ink: #F5C2BD; --amber-bg: #3A2C14; --amber-ink: #F7D9AE;
+      --on-accent: #12141C;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { background: var(--night); color: #F2F3F7; padding: 14px 16px; }
+  header strong { font-size: 1.05rem; letter-spacing: 0.02em; }
+  main { max-width: 640px; margin: 32px auto; padding: 0 16px; }
+  .card { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px;
+    padding: 24px; }
+  h1 { font-size: 1.5rem; line-height: 1.25; margin: 0 0 12px; }
+  p { margin: 0 0 14px; }
+  .muted { color: var(--muted); font-size: 0.93rem; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 10px 18px;
+    background: var(--accent); color: var(--on-accent); cursor: pointer; }
+  button:hover { background: var(--accent-dark); }
+  button.secondary { background: var(--accent-soft); color: var(--ink); }
+  .flash { border-radius: 8px; padding: 10px 14px; margin: 0 0 16px; }
+  .error { background: var(--red-bg); color: var(--red-ink); }
+  .warning { background: var(--amber-bg); color: var(--amber-ink); }
+  .number { margin: 0 0 18px; }
+  .number span { display: block; font-size: 0.85rem; color: var(--muted); }
+  .number code { display: block; font: 600 1.35rem/1.4 ui-monospace, "SF Mono", Menlo, monospace;
+    letter-spacing: 0.04em; background: var(--bg); border: 1px solid var(--rule);
+    border-radius: 8px; padding: 10px 12px; margin-top: 4px; overflow-wrap: anywhere; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 18px; }
+  ol { padding-left: 1.25rem; margin: 0 0 14px; }
+  @media (max-width: 480px) {
+    main { margin: 16px auto; }
+    .card { padding: 18px 16px; }
+    .number code { font-size: 1.05rem; letter-spacing: 0.02em; white-space: nowrap; }
+  }
+  .cf-turnstile { margin: 0 0 16px; min-height: 65px; }
+  @media print {
+    header, .actions, .no-print { display: none; }
+    body { background: #fff; color: #000; }
+    .card { border: 0; padding: 0; }
+  }
+</style>
+{% block head %}{% endblock %}
+</head>
+<body>
+<header><strong>Orvel</strong></header>
+<main><div class="card">{% block content %}{% endblock %}</div></main>
+</body>
+</html>
