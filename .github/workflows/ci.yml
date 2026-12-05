@@ -115,6 +115,34 @@ jobs:
       - run: python manage.py makemigrations --check --dry-run --settings=server.settings_test
       - run: python -m pytest
 
+  # The accounts server's image and compose stack (accounts_server/deploy/), with stand-in
+  # certificates for Cloudflare's: builds, starts, answers through Caddy only with the client
+  # certificate. The secrets here are made for this run and thrown away.
+  accounts-server-image:
+    needs: lint
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: accounts_server/deploy
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -f Dockerfile -t orvel-accounts:latest ..
+      - name: Start the stack and check it through Caddy
+        run: |
+          {
+            echo "ACCOUNTS_DOMAIN=localhost"
+            echo "ACCOUNTS_HTTPS_PORT=127.0.0.1:8443"
+            echo "ACCOUNTS_PEPPER=$(openssl rand -hex 32)"
+            echo "ACCOUNTS_SIGNING_KEYS=$(docker run --rm orvel-accounts python manage.py make_signing_key | head -1)"
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)"
+            echo "ACCOUNTS_TURNSTILE_REQUIRED=0"
+          } > .env
+          ./test-certs.sh
+          docker compose up -d --wait --wait-timeout 120
+          ./smoke-test.sh
+      - if: always()
+        run: docker compose logs --no-color || true
+
   docker:
     needs: lint
     runs-on: ubuntu-latest
