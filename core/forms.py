@@ -65,11 +65,29 @@ class SetupForm(forms.Form):
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
     )
 
+    # Orvel account (core.orvel_account): the Owner's member number, when
+    # this install checks accounts. Enrolled with the server on "Finish".
+    member_number = forms.CharField(
+        label="Your member number",
+        max_length=40,
+        help_text="Starts with M. Orvel shows it once, with your business number, when you "
+        "create the account.",
+    )
+
     ACCOUNT_FIELDS = ("username", "first_name", "email", "password1", "password2")
 
-    def __init__(self, *args, with_account=True, **kwargs):
+    def __init__(self, *args, with_account=True, with_orvel=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.with_account = with_account
+        if not (with_account and with_orvel):
+            del self.fields["member_number"]
+        else:
+            self.fields["member_number"].widget.attrs.update(
+                autocomplete="off",
+                spellcheck="false",
+                autocapitalize="characters",
+                **{"class": "mono"},
+            )
         self.fields["timezone"].choices = [(tz, tz) for tz in timezone_names()]
         self.fields["currency"].widget.attrs["autocapitalize"] = "characters"
         self.fields["username"].widget.attrs.update(autocapitalize="none", autocomplete="username")
@@ -83,6 +101,14 @@ class SetupForm(forms.Form):
         value = self.cleaned_data["currency"].strip().upper()
         validate_currency_code(value)
         return value
+
+    def clean_member_number(self):
+        from core import orvel_account
+
+        try:
+            return orvel_account.normalize_number(self.cleaned_data["member_number"])
+        except orvel_account.AccountError as problem:
+            raise forms.ValidationError(str(problem)) from problem
 
     def clean_username(self):
         from django.contrib.auth.validators import UnicodeUsernameValidator
@@ -192,6 +218,14 @@ class UserForm(forms.Form):
             self.fields["username"].disabled = True
         else:
             del self.fields["is_active"]
+
+    def clean_member_number(self):
+        from core import orvel_account
+
+        try:
+            return orvel_account.normalize_number(self.cleaned_data["member_number"])
+        except orvel_account.AccountError as problem:
+            raise forms.ValidationError(str(problem)) from problem
 
     def clean_username(self):
         from django.contrib.auth.validators import UnicodeUsernameValidator

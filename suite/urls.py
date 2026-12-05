@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.contrib.auth.views import LogoutView
 from django.urls import include, path
 
-from core import account_views, team_views
+from core import account_link_views, account_views, team_views
 from core import views as core_views
 from core.modules import module_urlpatterns
 from dbaudit import views as dbaudit_views
@@ -14,6 +14,8 @@ urlpatterns = [
     path("accounts/login/", core_views.LoginView.as_view(), name="login"),
     path("accounts/logout/", LogoutView.as_view(), name="logout"),
     path("accounts/two-step/", core_views.two_factor_step, name="two_factor"),
+    path("accounts/member/", account_link_views.member, name="account_member"),
+    path("accounts/check/", account_link_views.check, name="account_check"),
     path("settings/security/", core_views.security, name="security"),
     path("settings/password/", account_views.password_change, name="password_change"),
     path("settings/unlock/", account_views.unlock, name="unlock"),

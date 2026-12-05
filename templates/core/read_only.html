@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}Read-only{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Nothing was saved</h1></div>
+<article class="card">
+  <p>{% include "core/_read_only_reason.html" %}</p>
+  <p>What you typed is still in the page you came from: go back, connect to the internet and press <strong>Check now</strong>, then save again.</p>
+  <p><button type="button" onclick="history.back()">{% icon "arrow-left" %}Go back to your form</button></p>
+</article>
+{% endblock %}

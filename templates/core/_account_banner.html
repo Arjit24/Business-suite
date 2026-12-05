@@ -1,0 +1,14 @@
+{% load suite_ui %}{% if orvel_account %}
+<div role="status" class="flash {% if orvel_account.read_only %}flash-error{% else %}flash-warning{% endif %} account-banner">
+  {% icon "triangle-alert" %}
+  <span>
+    {% if orvel_account.read_only %}{% include "core/_read_only_reason.html" with account=orvel_account %}
+    {% else %}Orvel hasn't checked your account for {{ orvel_account.days }} day{{ orvel_account.days|pluralize }}. Connect to the internet to keep working after {{ orvel_account_until|date:"j F" }}.{% endif %}
+  </span>
+  <form method="post" action="{% url 'account_check' %}" class="inline account-check">
+    {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+    {% if orvel_account_needs_password %}<input type="password" name="password" required autocomplete="current-password" placeholder="Your password" aria-label="Your password">{% endif %}
+    <button type="submit" class="secondary">Check now</button>
+  </form>
+</div>
+{% endif %}

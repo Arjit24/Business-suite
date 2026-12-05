@@ -17,7 +17,8 @@ What it does, in order:
   4. serves the app on 127.0.0.1 only, on a free port, with waitress
   5. saves a backup once a day while it runs (core.backup.auto_backup; once
      per business in team mode), runs the daily jobs (core.daily), and
-     sends an encrypted copy off the computer if that's set up (core.cloud_backup)
+     sends an encrypted copy off the computer if that's set up (core.cloud_backup),
+     and keeps signed-in people's Orvel accounts checked (core.orvel_account)
   6. shows the app in a native window; closing the window quits the app
 
 This is also the entry point PyInstaller packages (desktop/business_suite.spec).
@@ -267,6 +268,31 @@ def keep_daily_backups() -> None:
     threading.Thread(target=loop, daemon=True, name="suite-backups").start()
 
 
+ACCOUNT_CHECK_SECONDS = 5 * 60
+
+
+def keep_accounts_in_step() -> None:
+    """While the app runs: refresh the Orvel account token of everyone signed
+    in here every 4 hours (core.orvel_account), never inside a request. A
+    sign-in wakes it straight away."""
+    from django.db import close_old_connections
+
+    from core import orvel_account
+
+    def loop():
+        while True:
+            try:
+                for line in orvel_account.refresh_due():
+                    log.info("Orvel account: %s", line)
+            except Exception:
+                log.exception("Orvel account check failed")
+            finally:
+                close_old_connections()
+            orvel_account.wait_for_work(ACCOUNT_CHECK_SECONDS)
+
+    threading.Thread(target=loop, daemon=True, name="suite-accounts").start()
+
+
 # --- the window -------------------------------------------------------------
 
 
@@ -337,6 +363,7 @@ def boot(args, data_dir, on_wait=None) -> tuple[str, object]:
     single_instance.write_info(data_dir, port, token)
     atexit.register(single_instance.remove_info, data_dir)
     keep_daily_backups()
+    keep_accounts_in_step()
     return url, focus
 
 
