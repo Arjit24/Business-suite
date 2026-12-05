@@ -1,12 +1,12 @@
 # Phase 8: Orvel accounts (account numbers, no personal data)
 
-Status: **in progress**. Planned 2026-12-04; steps 1 and 2 built 2026-12-05.
+Status: **in progress**. Planned 2026-12-04; steps 1, 2 and 3 built 2026-12-05.
 
 | Step | What | Status |
 |---|---|---|
 | 1 | Accounts server: numbers, devices, tokens, API | Built (see "As built: step 1") |
 | 2 | Run the server on the VPS | Built; the owner runs it on the VPS (see "As built: step 2") |
-| 3 | App: link to an account, sign-in tokens, offline limits | Not started |
+| 3 | App: link to an account, sign-in tokens, offline limits | Built (see "As built: step 3") |
 | 4 | App: manage people's numbers from the Users page | Not started |
 | 5 | Website: Owner pages, smaller public site | Not started |
 | 6 | Upgrading 0.3.0 installs, self-hosting, docs, release 0.4.0 | Not started |
@@ -219,8 +219,27 @@ Cloudflare steps are for the owner to run (listed in the runbook).
 - **CI:** the `accounts-server-image` job builds the image, starts the stack with stand-in
   certificates (`test-certs.sh`) and runs `smoke-test.sh` (`/healthz`, `/v1/keys`,
   `/v1/challenge` through Caddy; refused without the client certificate).
+- **The production key reaches the app by hand:** after the owner makes the signing key on the
+  VPS, its `# public:` line (`k4.public.…`, also listed by `GET /v1/keys`) goes in
+  `core/account_keys/production.pub` in a reviewed commit. Until then the app stays
+  local-only (step 3). Runbook section 3.
 - **Left for step 5:** the status line on the website (the uptime monitor's status page or
   badge can feed it).
+
+## As built: step 3 (the app)
+
+- **Modules.** `core/account_tokens.py` (PASETO v4.public verification, trusted keys, rotation, device signatures; checked against `pyseto` both ways), `core/orvel_account.py` (linking, enrolment, refresh, status, revocation, roles, clock), `core/account_middleware.py` (`AccountMiddleware` and the banner context processor), `core/account_link_views.py` (member-number page `/accounts/member/`, "Check now" `/accounts/check/`). Fake server: `core.testing.FakeAccountsServer` with `core.testing.frozen(...)` for time.
+- **Wire format: the server's** (`accounts_server/README.md`, PR #28). Token claims `business_id`, `member_id`, `device_id`, `role`, `status`, `iat`, `sync_by`, `read_only_after`, `kid`; footer `{"kid": "k4.pid.…"}`, and the claims' `kid` must match it. Keys are PASERK `k4.public.…` strings named by their `k4.pid`, which the app recomputes rather than trusting a name. `GET /v1/keys` endorsements are the previous key's signature over `"orvel key v1\n" + k4.public string`. The device signs `"orvel token v1\n" + device_id + "\n" + nonce`. Numbers are 20 characters including the B or M. Answers: `POST /v1/devices` 201 with `device_id`, `business_id` and `role` (checked against the token); 401 `unknown_number`; 403 `revoked`; 429 `rate_limited`. From `POST /v1/tokens`, 403 `revoked` or 404 `not_found` (device removed) count as revoked, while 401 `bad_challenge`/`bad_signature` count as "couldn't check". `core/tests/test_account_tokens.py` pins a token and a rotated key listing made by the server's own signing code.
+- **The `/new` page** the setup step links to (Turnstile, then both numbers shown once) is built on the server in PR #32.
+- **Business link in the database, not `account.json`.** The business id is `BusinessProfile.orvel_business_id`, so a team's other computers and restored backups see it. Everything per computer stays in the data folder's `orvel-account/` (`SUITE_ACCOUNTS_DIR`): `people/<user id>.json` (device id, member id, the device key locked under the Orvel password with Argon2id + AES-GCM like `core.user_keys`, the latest token, last sync), `clock.json`, `keys.json` (learned keys). Never in the shared team database. The member number is not kept.
+- **Setup.** When accounts are on, the setup form gains a first fieldset: "Create an Orvel account" opens `<SUITE_ACCOUNTS_URL>/new` in the browser (the server's Turnstile page, which shows both numbers), then the Owner types their member number. On "Finish" the app enrols first and saves nothing if the server refuses, is unreachable, or the number isn't an Owner's. The business number isn't asked for yet: keeping it wrapped for labels and Owner actions is step 4.
+- **First sign-in on a computer.** Signing in opens the person's device key (or makes one, locked under the password they just typed) and holds it in memory; `AccountMiddleware` sends them to the member-number page until this computer is enrolled. After a restart with the session still open, that page (and "Check now") also asks for the password.
+- **Refresh.** `desktop/launcher.py` runs `orvel_account.refresh_due()` every 5 minutes, refreshing anyone signed in here whose token is 4 hours old; a sign-in wakes it at once. Requests never call the server except enrolment and "Check now", which the person asks for. People idle past the session limit drop out of the loop.
+- **Offline table.** Under 2 days nothing; 2–14 days a banner with the date; from 14 days (or a token that can't be checked, or a clock more than 5 minutes behind the latest time seen) read-only: unsafe requests get a 409 page saying nothing was saved and to go back (the form is still there); HTMX saves are answered with `HX-Reswap: none` and an alert. Allowed while read-only: sign-in/out, two-step code, member page, Check now, password change, unlock. A successful sync resets the clock record.
+- **Revocation.** A "revoked" answer marks the person revoked on this computer (device key and token forgotten, opened keys dropped); the next request signs them out. Outside team mode the local account is switched off too (never the last Owner). In team mode switching the database login off is the Owner app's job (step 4).
+- **Roles.** The token's role is applied with `assign_role` at enrolment and each sync, outside team mode only (team mode: step 4), never demoting the last Owner.
+- **Passwords.** Changing your own password relocks the device key; a reset by someone else (or a key not open here) forgets the device, and the person enters their member number again.
+- **Local-only.** `SUITE_ACCOUNTS_URL` is empty in base, server (Docker) and test settings; the desktop default is `https://accounts.ariv24.com`. Accounts also stay off while no server key is trusted (`core/account_keys/` ships empty until step 2 adds the production key) and for a business that isn't linked (0.3.0 installs; step 6 adds linking them).
 
 ## Open questions
 

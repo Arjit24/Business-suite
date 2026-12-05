@@ -4,6 +4,8 @@ In team mode (`team.json` in the data folder, made by the Owner's "Team mode"
 page) the database is the business's own Postgres instead; see core.team.
 """
 
+import os
+
 from core import team
 from suite.paths import data_dir
 from suite.secret_key import load_or_create_secret_key
@@ -19,6 +21,10 @@ SUITE_BACKUP_DIR = DATA_DIR / "backups"
 SUITE_CLOUD_BACKUP_CONFIG = DATA_DIR / "cloud-backup.json"  # holds storage keys: 0600
 SUITE_EMAIL_CONFIG = DATA_DIR / "email.json"  # holds the mail password: 0600
 SUITE_DAILY_STATE = DATA_DIR / "daily.json"  # when the daily jobs last ran
+SUITE_ACCOUNTS_DIR = DATA_DIR / "orvel-account"  # device keys and tokens (core.orvel_account)
+# Orvel's accounts server. SUITE_ACCOUNTS_URL="" in the environment: local-only.
+# (It stays local-only until a server key ships in core/account_keys/.)
+SUITE_ACCOUNTS_URL = os.environ.get("SUITE_ACCOUNTS_URL", "https://accounts.ariv24.com")
 DEBUG = env_bool("SUITE_DEBUG", default=False)
 
 # The desktop app is only ever reached from this computer.

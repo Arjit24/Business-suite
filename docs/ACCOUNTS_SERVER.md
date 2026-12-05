@@ -161,7 +161,9 @@ docker run --rm orvel-accounts python manage.py make_signing_key
 ```
 
 The first line printed is the signing key (`k4.secret.…`); the `# public:` line is its public
-key, which the app bundles (`core/account_keys/`, step 3). Then write the settings:
+key. Save that line as `core/account_keys/production.pub` in the repository and commit it
+(public keys only; the app stays local-only until a key is there, and newer keys are learned
+from `GET /v1/keys`). Then write the settings:
 
 ```bash
 cp env.example .env && chmod 600 .env

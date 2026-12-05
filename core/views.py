@@ -25,6 +25,7 @@ from core import (
     daily,
     mailer,
     modules,
+    orvel_account,
     setup,
     team,
     team_auth,
@@ -90,6 +91,9 @@ class LoginView(auth_views.LoginView):
         # Their own key pair (People's HR data), held for this session; usable
         # once signed in, after the two-step code if they have one.
         user_keys.unlock(self.request, user, form.cleaned_data["password"])
+        # Their Orvel device key on this computer (core.orvel_account): opened
+        # and held for the background sync, or made for their member number.
+        orvel_account.signed_in(user, form.cleaned_data["password"])
         if not two_factor.is_on(user):
             return super().form_valid(form)
         two_factor.remember_pending(self.request, user, user.backend, self.get_success_url())
@@ -238,12 +242,32 @@ def setup_wizard(request):
         initial.update(
             business_name=profile.name, currency=profile.currency, timezone=profile.timezone
         )
-    form = SetupForm(request.POST or None, initial=initial, with_account=with_account)
+    with_orvel = with_account and orvel_account.is_on()
+    form = SetupForm(
+        request.POST or None, initial=initial, with_account=with_account, with_orvel=with_orvel
+    )
+    enrolment = None
+    if request.method == "POST" and form.is_valid() and with_orvel:
+        # The Owner's member number: enrol this computer before saving anything.
+        try:
+            enrolment = orvel_account.register(form.cleaned_data["member_number"])
+        except orvel_account.AccountError as problem:
+            form.add_error("member_number", str(problem))
+        else:
+            if enrolment.token.role != "owner":
+                form.add_error(
+                    "member_number",
+                    "That is not an Owner's member number. Use the one Orvel showed "
+                    "with your business number.",
+                )
     if request.method == "POST" and form.is_valid():
-        done, owner = _complete_setup(form.cleaned_data, with_account)
+        bid = enrolment.token.business_id if enrolment else ""
+        done, owner = _complete_setup(form.cleaned_data, with_account, bid)
         if not done:
             raise Http404  # someone else finished setup a moment ago
         setup.forget()
+        if enrolment is not None:
+            orvel_account.save_enrolment(owner, enrolment, form.cleaned_data["password1"])
         if with_account:
             login(request, owner, backend="django.contrib.auth.backends.ModelBackend")
             held = user_keys.unlock(request, owner, form.cleaned_data["password1"])
@@ -266,12 +290,14 @@ def setup_wizard(request):
             "with_account": with_account,
             "data_dir": getattr(settings, "DATA_DIR", None),
             "can_join": can_join,
+            "with_orvel": with_orvel,
+            "new_account_url": orvel_account.new_account_url(),
         },
     )
 
 
 @transaction.atomic
-def _complete_setup(data, with_account):
+def _complete_setup(data, with_account, orvel_business_id=""):
     """Save the profile (and Owner). Returns (done, owner); done is False if
     another request completed setup first."""
     # Lock the profile row so two wizards can't both finish. With no row yet,
@@ -282,6 +308,8 @@ def _complete_setup(data, with_account):
     profile.name = data["business_name"]
     profile.currency = data["currency"]
     profile.timezone = data["timezone"]
+    if orvel_business_id:
+        profile.orvel_business_id = orvel_business_id
     profile.full_clean(validate_unique=False)
     try:
         with transaction.atomic():
