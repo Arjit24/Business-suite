@@ -1,0 +1,93 @@
+# Orvel accounts server
+
+The small server that checks Orvel accounts: one random business number per business and one
+member number per person, Mullvad-style. It stores no personal data: no names, emails, phone
+numbers, business names or IP addresses; only random ids, HMACs of numbers, roles, device
+public keys and labels encrypted by the app. Plan and reasons: `docs/PHASE8_ACCOUNTS.md`.
+
+It is its own Django project (own settings, `manage.py` and requirements) and shares nothing
+with the app at runtime. Running it on the VPS is step 2 of the plan.
+
+## Run it locally
+
+```bash
+cd accounts_server
+python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+export ACCOUNTS_DEBUG=1 ACCOUNTS_TURNSTILE_REQUIRED=0
+export ACCOUNTS_PEPPER="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+export ACCOUNTS_SIGNING_KEYS="$(.venv/bin/python manage.py make_signing_key | head -1)"
+.venv/bin/python manage.py migrate
+.venv/bin/python manage.py runserver 127.0.0.1:8100
+```
+
+Tests: `.venv/bin/pytest` here, or `make accounts-test` from the repository root. Set
+`DATABASE_URL=postgres://…` to run them on Postgres.
+
+## Settings (environment)
+
+| Variable | What |
+|---|---|
+| `ACCOUNTS_PEPPER` | HMAC key for numbers, 32+ random characters. Lose it and no number works. |
+| `ACCOUNTS_SIGNING_KEYS` | `k4.secret.…` keys, oldest first, separated by spaces or new lines. The last signs tokens. |
+| `DATABASE_URL` | Postgres in production; a SQLite file here if empty. |
+| `ACCOUNTS_TURNSTILE_SECRET` | Cloudflare Turnstile secret; `ACCOUNTS_TURNSTILE_REQUIRED=0` switches the check off. |
+| `ACCOUNTS_ALLOWED_HOSTS` | Comma-separated host names. |
+| `ACCOUNTS_CLIENT_IP_HEADER` | Where rate limits read the visitor's address (default Cloudflare's `CF-Connecting-IP`; empty: the socket address). Never stored. |
+| `ACCOUNTS_SYNC_DAYS`, `ACCOUNTS_READ_ONLY_DAYS` | Token limits (2 and 14), carried in every token. |
+| `ACCOUNTS_SECRET_KEY` | Optional; nothing uses Django's signing. |
+
+`manage.py check` fails until the pepper and signing keys are set. Run `manage.py prune` daily
+to delete used challenges and old failed-try counters.
+
+**Rotating the signing key:** run `manage.py make_signing_key` and add the new key to the
+**end** of `ACCOUNTS_SIGNING_KEYS`, keeping the old ones. New tokens are signed by the new key;
+`GET /v1/keys` lists every key, each endorsed by the one before, so apps that trust an older
+key can learn the new one; old tokens keep verifying.
+
+## API (`/v1/`)
+
+JSON in and out. Binary values (keys, signatures, nonces, labels) are base64url without
+padding; times are RFC 3339 in UTC; errors are `{"error": code, "detail": text}` with codes
+`bad_request`, `unknown_number`, `revoked`, `bad_signature`, `bad_challenge`, `not_authorised`,
+`not_found`, `last_owner`, `turnstile_failed`, `rate_limited` (429 with `Retry-After`).
+
+| Request | Body | Answer |
+|---|---|---|
+| `POST /v1/businesses` | `turnstile_token`, optional `label` | 201 `business_id`, `business_number`, `member_id`, `member_number`, `role` |
+| `POST /v1/devices` | `member_number`, `public_key` (32-byte Ed25519) | 201 `device_id`, `member_id`, `business_id`, `role`, `token` |
+| `GET /v1/challenge` | | `nonce` (one use, 5 minutes), `expires_at` |
+| `POST /v1/tokens` | `device_id`, `nonce`, `signature` | `token`, or 403 `revoked` |
+| `GET /v1/members` | | `business_id`, `members` (id, role, status, label, number_tail, created_at, devices) |
+| `POST /v1/members` | `role`, optional `label` | 201 `member_id`, `member_number`, `role` |
+| `PATCH /v1/members/<id>` | any of `role`, `label`, `status: "revoked"` | the member |
+| `POST /v1/members/<id>/reissue` | | `member_id`, `member_number` (old number and devices revoked) |
+| `DELETE /v1/devices/<id>` | | 204 |
+| `GET /v1/keys` | | `current`, `keys` (kid, public_key, endorsed_by, endorsement) |
+
+**Device signatures.** For `/v1/tokens` the device signs
+`"orvel token v1\n" + device_id + "\n" + nonce`. Owner requests (members and devices) carry
+either `Authorization: Business <business number>` or an Owner device's signature in
+`Orvel-Device`, `Orvel-Nonce` and `Orvel-Signature` headers, over
+`"orvel request v1\n" + device_id + "\n" + nonce + "\n" + METHOD + "\n" + path + "\n" + sha256_hex(body)`.
+Nonces come from `GET /v1/challenge` and work once.
+
+**Tokens** are PASETO v4.public (Ed25519), footer `{"kid": "k4.pid.…"}`, claims
+`business_id`, `member_id`, `device_id`, `role`, `status`, `iat`, `sync_by`,
+`read_only_after`, `kid`.
+
+**Keys** are endorsed by signing `"orvel key v1\n" + new key's k4.public string` with the key
+before it.
+
+**Rules.** A business always keeps an active Owner (409 `last_owner`). Revoking a member
+revokes its devices; reissuing gives a new number, revokes the old one and the member's
+devices, and makes a revoked member active again. A closed business answers `revoked`
+everywhere.
+
+## Privacy
+
+- No access log: the development server's request log is silenced, Django's error log goes
+  through `accounts.log` (drops the request, blanks anything that looks like an address).
+- Rate limits per address are counted in memory under a salted hash; failed tries per number
+  or device are counted in the database under an HMAC of the number or device, with no
+  address.
+- Turnstile is checked without sending the visitor's address to Cloudflare.

@@ -41,6 +41,7 @@ jobs:
       - run: python -m pip install --upgrade pip
       - run: pip install pip-audit==2.10.1
       - run: pip-audit -r requirements/desktop.txt
+      - run: pip-audit -r accounts_server/requirements.txt
 
   test:
     name: test (${{ matrix.db }})
@@ -74,6 +75,45 @@ jobs:
           cache: pip
           cache-dependency-path: requirements/*.txt
       - run: make test PYTHON=python
+
+  # The accounts server (accounts_server/) is its own Django project with its own settings.
+  accounts-server:
+    name: accounts server (${{ matrix.db }})
+    needs: lint
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [sqlite, postgres]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: accounts
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: ${{ matrix.db == 'postgres' && 'postgres://postgres:postgres@localhost:5432/accounts' || '' }}
+    defaults:
+      run:
+        working-directory: accounts_server
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: accounts_server/requirements*.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python manage.py makemigrations --check --dry-run --settings=server.settings_test
+      - run: python -m pytest
 
   docker:
     needs: lint
