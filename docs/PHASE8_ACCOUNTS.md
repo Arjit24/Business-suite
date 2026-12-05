@@ -1,10 +1,10 @@
 # Phase 8: Orvel accounts (account numbers, no personal data)
 
-Status: **planned** (2026-12-04). Nothing is built yet.
+Status: **in progress**. Planned 2026-12-04; step 1 built 2026-12-05.
 
 | Step | What | Status |
 |---|---|---|
-| 1 | Accounts server: numbers, devices, tokens, API | Not started |
+| 1 | Accounts server: numbers, devices, tokens, API | Built (see "As built: step 1") |
 | 2 | Run the server on the VPS | Not started |
 | 3 | App: link to an account, sign-in tokens, offline limits | Not started |
 | 4 | App: manage people's numbers from the Users page | Not started |
@@ -140,6 +140,43 @@ Each step is one PR with tests. Steps 1 and 3 can run in parallel once this plan
 - 0.3.0 installs: after updating, the Owner is asked to create or link an account; everyone else is asked for their number at their next sign-in. Until the Owner does, the app works as today for 30 days, then the read-only rule applies.
 - Self-hosting: `SUITE_ACCOUNTS_URL` empty means local-only (no account checks), the default for `suite.settings.server` and Docker. Anyone may run `accounts_server` themselves and point the setting (and bundled keys, via `SUITE_ACCOUNTS_KEYS`) at it.
 - Help page, README, CLAUDE.md, this file's "as built" notes; version 0.4.0.
+
+## As built: step 1 (accounts server)
+
+`accounts_server/` (README there has the full API). Choices the plan left open, which step 3
+and step 5 build against:
+
+- **Numbers are 20 characters including the kind letter** (`B` or `M` + 19 random, 95 bits),
+  as in the example above, not 20 random characters plus a letter. The server also keeps the
+  **last four characters** of each member number (`number_tail`) so the Owner pages can show
+  them without a label; 75 bits stay secret.
+- **Encoding:** binary values in JSON are base64url without padding; times RFC 3339 UTC;
+  errors `{"error": code, "detail": text}`.
+- **Device signatures:** `/v1/tokens` signs `"orvel token v1\n{device_id}\n{nonce}"`. Owner
+  requests send `Authorization: Business <number>`, or `Orvel-Device`/`Orvel-Nonce`/
+  `Orvel-Signature` headers signing `"orvel request v1\n{device_id}\n{nonce}\n{METHOD}\n{path}\n{sha256 hex of body}"`,
+  with a nonce from `/v1/challenge` (one use). Only active Owners' devices may act.
+- **Revoke** is `PATCH /v1/members/<id>` with `{"status": "revoked"}`; revoking revokes the
+  member's devices. **Reissue** keeps the member id and role, revokes the old number and
+  devices, and makes a revoked member active again. The last active Owner can't be demoted or
+  revoked (409 `last_owner`), checked under a lock on the business row.
+- **Tokens:** PASETO v4.public, footer `{"kid": "k4.pid.…"}` (PASERK id), claims
+  `business_id, member_id, device_id, role, status, iat, sync_by, read_only_after, kid`.
+  Written with `cryptography` directly (no PASETO library) and checked against the official
+  test vectors.
+- **Keys:** `ACCOUNTS_SIGNING_KEYS` holds `k4.secret.…` keys oldest first; the newest signs.
+  `GET /v1/keys` lists them with each key endorsed by the one before (signature over
+  `"orvel key v1\n" + k4.public string`). `manage.py make_signing_key` makes one.
+- **Limits:** per address in memory (a salted hash of the address, per worker process); failed
+  tries per number or device in the database (`FailedAttempt`, keyed by an HMAC; after 5,
+  doubling waits up to an hour). `manage.py prune` clears old challenges and counters.
+- **Turnstile** is checked without sending the visitor's address. Not built here: the browser
+  page that shows the Turnstile widget (step 3 decides how the app opens it; the page itself
+  fits step 5), and an endpoint to close a business (step 5).
+- **Logs:** no access log; `accounts.log` drops the request from records and blanks anything
+  that looks like an IP address (tested).
+- Tests: `make accounts-test` (or `pytest` in `accounts_server/`), own CI job on SQLite and
+  Postgres.
 
 ## Open questions
 
