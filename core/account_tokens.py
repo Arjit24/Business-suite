@@ -3,21 +3,27 @@
 The accounts server signs a token for each person on each computer
 (docs/PHASE8_ACCOUNTS.md). The app checks it with public keys it trusts:
 
-- keys shipped with the app, in `core/account_keys/` (`<kid>.pub`, one
-  base64url line of the raw 32-byte Ed25519 key);
+- keys shipped with the app, in `core/account_keys/` (`*.pub`, one line:
+  the key as a PASERK `k4.public.…` string);
 - keys in the folder named by `SUITE_ACCOUNTS_KEYS` (a self-hosted server);
 - newer keys learned from `GET /v1/keys`, each signed by a key already
   trusted (rotation), kept in a file in the data folder. A learned key never
   replaces a shipped one.
 
+A key is named by its PASERK id (`k4.pid.…`), computed from the key itself,
+so nothing outside the key can rename it.
+
 Only verification lives here, plus `sign` for the fake server in tests
-(core.testing). Wire details: base64url without padding everywhere; the
-footer is `{"kid": …}`; the claims are `bid`, `mid`, `did`, `role`,
-`status`, `iat`, `sync_by`, `read_only_after` (RFC 3339 times).
+(core.testing). The wire format is the server's (accounts_server/README.md):
+base64url without padding everywhere; the footer is `{"kid": "k4.pid.…"}`;
+the claims are `business_id`, `member_id`, `device_id`, `role`, `status`,
+`iat`, `sync_by`, `read_only_after` (RFC 3339 times) and `kid`, which must
+match the footer.
 """
 
 import base64
 import binascii
+import hashlib
 import json
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -31,8 +37,10 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 
 HEADER = b"v4.public."
 ROLES = ("owner", "manager", "staff")
-KEY_SIGNING_PREFIX = "orvel-key-v1\n"
-DEVICE_SIGNING_PREFIX = "orvel-token-v1\n"
+KEY_SIGNING_PREFIX = "orvel key v1\n"
+DEVICE_SIGNING_PREFIX = "orvel token v1\n"
+PUBLIC_PREFIX = "k4.public."
+PID_PREFIX = "k4.pid."
 
 
 class BadToken(ValueError):
@@ -144,15 +152,18 @@ def verify(token: str, keys: dict[str, bytes]) -> Token:
         claims = json.loads(message)
         if not isinstance(claims, dict):
             raise BadToken("No claims.")
-        texts = {name: claims[name] for name in ("bid", "mid", "did", "role")}
+        names = ("business_id", "member_id", "device_id", "role")
+        texts = {name: claims[name] for name in names}
         if not all(isinstance(v, str) and v for v in texts.values()):
             raise BadToken("Missing claims.")
         if texts["role"] not in ROLES:
             raise BadToken("Unknown role.")
+        if claims.get("kid") != kid:
+            raise BadToken("The key id in the claims doesn't match the footer.")
         return Token(
-            business_id=texts["bid"],
-            member_id=texts["mid"],
-            device_id=texts["did"],
+            business_id=texts["business_id"],
+            member_id=texts["member_id"],
+            device_id=texts["device_id"],
             role=texts["role"],
             status=str(claims.get("status") or "active"),
             issued_at=_time(claims["iat"]),
@@ -171,10 +182,24 @@ def verify(token: str, keys: dict[str, bytes]) -> Token:
 
 
 def parse_public_key(text: str) -> bytes:
-    raw = b64d((text or "").strip())
+    """The raw key from a PASERK `k4.public.…` string."""
+    text = (text or "").strip()
+    if not text.startswith(PUBLIC_PREFIX):
+        raise BadToken("A public key starts with k4.public.")
+    raw = b64d(text[len(PUBLIC_PREFIX) :])
     if len(raw) != 32:
         raise BadToken("Not an Ed25519 public key.")
     return raw
+
+
+def paserk_public(raw: bytes) -> str:
+    return PUBLIC_PREFIX + b64e(raw)
+
+
+def paserk_id(raw: bytes) -> str:
+    """The PASERK `k4.pid` naming a public key."""
+    message = (PID_PREFIX + paserk_public(raw)).encode()
+    return PID_PREFIX + b64e(hashlib.blake2b(message, digest_size=33).digest())
 
 
 def bundled_dir() -> Path:
@@ -190,7 +215,8 @@ def load_folder(folder) -> dict[str, bytes]:
         return found
     for path in sorted(folder.glob("*.pub")):
         try:
-            found[path.stem] = parse_public_key(path.read_text(encoding="utf-8"))
+            raw = parse_public_key(path.read_text(encoding="utf-8"))
+            found[paserk_id(raw)] = raw
         except (OSError, BadToken):
             continue
     return found
@@ -204,9 +230,10 @@ def _learned(path) -> dict[str, bytes]:
     except (OSError, ValueError):
         return {}
     found = {}
-    for kid, text in data.items() if isinstance(data, dict) else ():
+    for text in data.values() if isinstance(data, dict) else ():
         try:
-            found[str(kid)] = parse_public_key(text)
+            raw = parse_public_key(text)
+            found[paserk_id(raw)] = raw
         except BadToken:
             continue
     return found
@@ -227,27 +254,31 @@ def trusted_keys(learned_path=None) -> dict[str, bytes]:
     return keys
 
 
-def key_message(kid: str, public_key: str) -> bytes:
-    return (KEY_SIGNING_PREFIX + kid + "\n" + public_key).encode()
+def key_message(public_key: str) -> bytes:
+    """What the previous key signs to endorse `public_key` (a k4.public string)."""
+    return (KEY_SIGNING_PREFIX + public_key).encode()
 
 
 def accept_new_keys(listing, trusted: dict[str, bytes]) -> dict[str, bytes]:
-    """New keys from `GET /v1/keys` that a trusted key (or one accepted on
-    the way) signed. Returns only the new ones."""
+    """New keys from `GET /v1/keys` endorsed by a trusted key (or one
+    accepted on the way). Returns only the new ones, by their PASERK id."""
     known, new = dict(trusted), {}
     entries = [e for e in (listing or []) if isinstance(e, dict)]
     progress = True
     while progress:
         progress = False
         for entry in entries:
-            kid, text = entry.get("kid"), entry.get("public_key")
-            signer = known.get(entry.get("signed_by") or "")
-            if not isinstance(kid, str) or not kid or kid in known or signer is None:
+            text = entry.get("public_key")
+            signer = known.get(entry.get("endorsed_by") or "")
+            if signer is None or not isinstance(text, str):
                 continue
             try:
                 raw = parse_public_key(text)
+                kid = paserk_id(raw)
+                if kid in known or entry.get("kid") not in (None, kid):
+                    continue
                 Ed25519PublicKey.from_public_bytes(signer).verify(
-                    b64d(entry.get("signature")), key_message(kid, text)
+                    b64d(entry.get("endorsement")), key_message(text)
                 )
             except (BadToken, InvalidSignature, ValueError, TypeError):
                 continue

@@ -107,7 +107,7 @@ def unlock_keys(client, user, password: str):
 
 
 class FakeAccountsServer:
-    """The accounts server's API (docs/PHASE8_ACCOUNTS.md), in memory.
+    """The accounts server's API (accounts_server/README.md), in memory.
 
     `with FakeAccountsServer().installed(tmp_path) as server:` points the app
     at it (SUITE_ACCOUNTS_URL, a keys folder holding its public key, a fresh
@@ -122,10 +122,15 @@ class FakeAccountsServer:
     def __init__(self):
         from core import account_tokens
 
-        self.kid = "test-1"
         self.private, public = account_tokens.new_device_key()
+        self.kid = account_tokens.paserk_id(public)
         self.keys = [
-            {"kid": self.kid, "public_key": account_tokens.b64e(public), "signed_by": None}
+            {
+                "kid": self.kid,
+                "public_key": account_tokens.paserk_public(public),
+                "endorsed_by": None,
+                "endorsement": None,
+            }
         ]
         self.members: dict[str, dict] = {}  # number → {id, business, role, status}
         self.devices: dict[str, dict] = {}  # id → {member, public_key, status}
@@ -165,23 +170,22 @@ class FakeAccountsServer:
         self.member(number)["role"] = role
 
     def rotate(self) -> str:
-        """A new signing key, signed by the current one; tokens use it from now on."""
+        """A new signing key, endorsed by the current one; tokens use it from now on."""
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
         from core import account_tokens
 
-        kid = f"test-{len(self.keys) + 1}"
         private, public = account_tokens.new_device_key()
-        text = account_tokens.b64e(public)
+        kid, text = account_tokens.paserk_id(public), account_tokens.paserk_public(public)
         signature = Ed25519PrivateKey.from_private_bytes(self.private).sign(
-            account_tokens.key_message(kid, text)
+            account_tokens.key_message(text)
         )
         self.keys.append(
             {
                 "kid": kid,
                 "public_key": text,
-                "signed_by": self.kid,
-                "signature": account_tokens.b64e(signature),
+                "endorsed_by": self.kid,
+                "endorsement": account_tokens.b64e(signature),
             }
         )
         self.kid, self.private = kid, private
@@ -196,18 +200,16 @@ class FakeAccountsServer:
         member = next(m for m in self.members.values() if m["id"] == device["member"])
         now = orvel_account._now().replace(microsecond=0)
 
-        def text(moment):
-            return moment.isoformat().replace("+00:00", "Z")
-
         claims = {
-            "bid": member["business"],
-            "mid": member["id"],
-            "did": device_id,
+            "business_id": member["business"],
+            "member_id": member["id"],
+            "device_id": device_id,
             "role": member["role"],
             "status": member["status"],
-            "iat": text(now),
-            "sync_by": text(now + timedelta(days=2)),
-            "read_only_after": text(now + timedelta(days=14)),
+            "iat": now.isoformat(),
+            "sync_by": (now + timedelta(days=2)).isoformat(),
+            "read_only_after": (now + timedelta(days=14)).isoformat(),
+            "kid": self.kid,
         }
         return account_tokens.sign(self.private, claims, self.kid)
 
@@ -227,20 +229,26 @@ class FakeAccountsServer:
             raise OSError("Network is unreachable")
         body = body or {}
         if (method, path) == ("GET", "/v1/keys"):
-            return 200, {"keys": self.keys}
+            return 200, {"current": self.kid, "keys": self.keys}
         if (method, path) == ("POST", "/v1/devices"):
             member = self.members.get(body.get("member_number", ""))
             if member is None:
-                return 404, {"error": "unknown_number"}
+                return 401, {"error": "unknown_number", "detail": "Unknown number."}
             if member["status"] != "active":
-                return 403, {"error": "revoked"}
+                return 403, {"error": "revoked", "detail": "Revoked."}
             device_id = "d_" + secrets.token_hex(8)
             self.devices[device_id] = {
                 "member": member["id"],
                 "public_key": body["public_key"],
                 "status": "active",
             }
-            return 201, {"device_id": device_id, "token": self.token_for(device_id)}
+            return 201, {
+                "device_id": device_id,
+                "member_id": member["id"],
+                "business_id": member["business"],
+                "role": member["role"],
+                "token": self.token_for(device_id),
+            }
         if (method, path) == ("GET", "/v1/challenge"):
             nonce = secrets.token_urlsafe(24)
             self.nonces.add(nonce)
@@ -248,11 +256,11 @@ class FakeAccountsServer:
         if (method, path) == ("POST", "/v1/tokens"):
             nonce, device_id = body.get("nonce", ""), body.get("device_id", "")
             if nonce not in self.nonces:
-                return 400, {"error": "bad_challenge"}
+                return 401, {"error": "bad_challenge", "detail": "Bad challenge."}
             self.nonces.discard(nonce)
             device = self.devices.get(device_id)
             if device is None:
-                return 404, {"error": "unknown_device"}
+                return 404, {"error": "not_found", "detail": "Not found."}
             try:
                 Ed25519PublicKey.from_public_bytes(
                     account_tokens.b64d(device["public_key"])
@@ -261,12 +269,12 @@ class FakeAccountsServer:
                     account_tokens.challenge_message(device_id, nonce),
                 )
             except (InvalidSignature, ValueError):
-                return 401, {"error": "bad_signature"}
+                return 401, {"error": "bad_signature", "detail": "Bad signature."}
             member = next(m for m in self.members.values() if m["id"] == device["member"])
             if device["status"] != "active" or member["status"] != "active":
-                return 403, {"error": "revoked"}
+                return 403, {"error": "revoked", "detail": "Revoked."}
             return 200, {"token": self.token_for(device_id)}
-        return 404, {"error": "not_found"}
+        return 404, {"error": "not_found", "detail": "Not found."}
 
     @contextlib.contextmanager
     def installed(self, folder):
@@ -281,7 +289,7 @@ class FakeAccountsServer:
         keys = folder / "account-keys"
         keys.mkdir(parents=True, exist_ok=True)
         first = self.keys[0]
-        (keys / f"{first['kid']}.pub").write_text(first["public_key"] + "\n", encoding="utf-8")
+        (keys / "test.pub").write_text(first["public_key"] + "\n", encoding="utf-8")
         original = orvel_account._transport
         orvel_account._transport = self
         orvel_account.forget_all()

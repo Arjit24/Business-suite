@@ -133,6 +133,7 @@ def link_business(bid: str) -> None:
 
 # --- numbers ------------------------------------------------------------------------
 
+NUMBER_LENGTH = 20  # the B or M and 19 random characters
 _LOOKALIKES = str.maketrans({"I": "1", "L": "1", "O": "0"})
 _CROCKFORD = re.compile(r"^[0-9A-HJKMNP-TV-Z]+$")
 
@@ -145,7 +146,7 @@ def normalize_number(text: str, prefix: str = "M") -> str:
         cleaned = prefix + cleaned[1:].translate(_LOOKALIKES)
     else:
         cleaned = cleaned.translate(_LOOKALIKES)
-    if not (16 <= len(cleaned) <= 32) or not _CROCKFORD.match(cleaned):
+    if len(cleaned) != NUMBER_LENGTH or not _CROCKFORD.match(cleaned):
         raise AccountError("That doesn't look like an Orvel number. Check it and try again.")
     if not cleaned.startswith(prefix):
         kind = "member" if prefix == "M" else "business"
@@ -213,7 +214,7 @@ def update_keys() -> int:
     new = account_tokens.accept_new_keys(answer.get("keys"), trusted_keys())
     if new:
         learned = _read(_keys_file())
-        learned.update({kid: account_tokens.b64e(raw) for kid, raw in new.items()})
+        learned.update({kid: account_tokens.paserk_public(raw) for kid, raw in new.items()})
         _write(_keys_file(), learned)
     return len(new)
 
@@ -484,13 +485,14 @@ def register(member_number: str, private: bytes | None = None) -> Enrolment:
         raise AccountError("Too many tries. Wait a few minutes and try again.")
     if code == 403:
         raise Revoked("That member number has been switched off. Ask your Owner for a new one.")
-    if code in (400, 404) or code >= 300:
+    if code != 201:  # 401 unknown_number, 400 bad_request
         raise AccountError("Orvel doesn't know that member number. Check it and try again.")
     try:
         token = _verified(answer.get("token", ""))
     except BadToken as error:
         raise AccountError("Orvel's answer couldn't be checked. Try again later.") from error
-    if token.device_id != answer.get("device_id", token.device_id):
+    said = (answer.get("device_id"), answer.get("business_id"), answer.get("role"))
+    if said != (token.device_id, token.business_id, token.role):
         raise AccountError("Orvel's answer couldn't be checked. Try again later.")
     return Enrolment(token, private, public_key)
 
@@ -557,11 +559,13 @@ def refresh(user_id, *, bid: str | None = None) -> Token:
             "signature": account_tokens.sign_challenge(private, device_id, nonce),
         },
     )
-    if code in (403, 404) or answer.get("error") == "revoked":
+    if code == 403 or code == 404:  # revoked, or the device was removed (not_found)
         revoke(user_id)
         raise Revoked("Your Orvel member number was switched off.")
-    if code != 200:
-        raise Offline("Orvel couldn't check your account just now. Try again later.")
+    if code == 429:
+        raise Offline("Orvel is busy. It will check your account again soon.")
+    if code != 200:  # 401 bad_challenge or bad_signature
+        raise AccountError("Orvel couldn't check your account just now. Try again later.")
     token = _verified(answer.get("token", ""))
     expected = bid if bid is not None else business_id()
     if token.device_id != device_id or (expected and token.business_id != expected):

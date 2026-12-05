@@ -74,7 +74,10 @@ def test_numbers_are_forgiving(typed, expected):
     assert orvel_account.normalize_number(typed) == expected
 
 
-@pytest.mark.parametrize("typed", ["", "M123", "B7QK4M2X9TRDE61HPZ0W", "M7QK4M2X9TRDE61HPZ0U"])
+@pytest.mark.parametrize(
+    "typed",
+    ["", "M123", "B7QK4M2X9TRDE61HPZ0W", "M7QK4M2X9TRDE61HPZ0U", "M7QK4M2X9TRDE61HPZ0W2"],
+)
 def test_numbers_that_cant_be(typed):
     with pytest.raises(orvel_account.AccountError):
         orvel_account.normalize_number(typed)
@@ -387,10 +390,10 @@ def test_enrolment_applies_the_role(client, server, business, now):
 
 @pytest.mark.django_db
 def test_new_server_key_is_learned(server, enrolled, now):
-    server.rotate()
+    new = server.rotate()
     now[0] = T0 + timedelta(hours=5)
     orvel_account.refresh(enrolled.pk)
-    assert "test-2" in orvel_account.trusted_keys()
+    assert new in orvel_account.trusted_keys()
     assert orvel_account.status(enrolled).kind == orvel_account.OK
 
 
