@@ -1,0 +1,16 @@
+{% extends "accounts/base.html" %}
+{% block title %}Sign in · Orvel account{% endblock %}
+{% block content %}
+<h1>Manage your Orvel account</h1>
+<p>Type your <strong>business number</strong>: the one that starts with B, shown when the account was made. Member numbers don't open these pages.</p>
+{% if notice %}<p class="flash success" role="status">{{ notice }}</p>{% endif %}
+{% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" action="/" data-sign-in>
+  {% csrf_token %}
+  <label for="business-number">Business number</label>
+  <input type="text" id="business-number" name="business_number" placeholder="BXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+  <button type="submit">Sign in</button>
+</form>
+<p class="muted" style="margin-top:18px">Your browser uses the number to show people's names, which Orvel's server can't read. The number isn't kept here or on the server. Lost business numbers can't be recovered.</p>
+<p class="muted">New to Orvel? <a href="/new">Create an account</a>{% if website %}, or <a href="{{ website }}">read about Orvel</a>{% endif %}.</p>
+{% endblock %}

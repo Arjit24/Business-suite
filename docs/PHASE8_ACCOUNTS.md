@@ -1,6 +1,6 @@
 # Phase 8: Orvel accounts (account numbers, no personal data)
 
-Status: **in progress**. Planned 2026-12-04; steps 1, 2, 3 and 4 built 2026-12-05.
+Status: **in progress**. Planned 2026-12-04; steps 1 to 5 built 2026-12-05.
 
 | Step | What | Status |
 |---|---|---|
@@ -8,7 +8,7 @@ Status: **in progress**. Planned 2026-12-04; steps 1, 2, 3 and 4 built 2026-12-0
 | 2 | Run the server on the VPS | Built; the owner runs it on the VPS (see "As built: step 2") |
 | 3 | App: link to an account, sign-in tokens, offline limits | Built (see "As built: step 3") |
 | 4 | App: manage people's numbers from the Users page | Built (see "As built: step 4") |
-| 5 | Website: Owner pages, smaller public site | Not started |
+| 5 | Website: Owner pages, smaller public site | Built (see "As built: step 5") |
 | 6 | Upgrading 0.3.0 installs, self-hosting, docs, release 0.4.0 | Not started |
 
 Read `docs/BUSINESS_SUITE_PLAN.md`, `docs/PHASE7_TEAM_MODE.md` and `CLAUDE.md` first.
@@ -257,6 +257,17 @@ Cloudflare steps are for the owner to run (listed in the runbook).
 - **The Owner's sync.** After an Owner's token is refreshed in the desktop loop (`refresh_due`), the app reads `GET /v1/members` and applies to people here with a member id: revoked → switched off (`_switch_off_here`: inactive, keys forgotten, team mode `NOLOGIN` and connections ended), a different role → `assign_role` (team mode: `db_grants.sync_person`). Never the last active Owner; never switches anyone on. In team mode it runs as the Owner's own login and needs their admin login held here, otherwise it logs "no admin login held here"; the token-based role step of step 3 stays off in team mode (and no longer reads the users table on the gate login).
 - **Revoked on this computer.** Signing in again after a "revoked" answer starts over with a new device key, so a person given a new number can enrol it (step 3 kept them stuck).
 - Tests: `core/tests/test_orvel_members.py` (add, reissue, revoke, role change, offline, last Owner on both sides, labels, the business number, fallback authority, the sync, and team-mode logins on Postgres).
+
+## As built: step 5 (Owner pages and website)
+
+- **Owner pages** at the accounts server's root (`accounts_server/accounts/owner.py`, templates beside `/new`'s, same look). Sign in with the business number: checked by `services.owner_by_business_number` (failed tries per number in the database, per-address limit `sign_in` in memory, nothing about the visitor stored or logged). The answer is a cookie signed with `ACCOUNTS_SECRET_KEY` holding only `{business id, sign-in time}`: no sessions table, 30 minutes idle (renewed by each page), 8 hours at most, `HttpOnly`, `SameSite=Strict`, `Secure` and `__Host-` (off only with `ACCOUNTS_DEBUG`). A closed business ends it at the next page. The business number is never kept, not even in the cookie.
+- **Pages:** `/members` (business id; each member's role, status, computers with when they were added and last checked, last check overall; labels or "Number ending XXXX"), change role, new number (shown once, `no-store`), revoke, remove a computer, `/close` (type the business number again). Messages travel as fixed codes in the redirect (`?done=role`, `?error=last_owner`), never data. Adding people stays in the app (names live there).
+- **Labels in the browser:** `/owner.js` (served by the server itself, no library) implements step 4's scheme with WebCrypto. The sign-in form derives the label key before posting and keeps only the key in the tab's `sessionStorage`; sign-out and closing clear it. In another tab, a "Show names" box takes the business number locally (never sent). `accounts/tests/fixtures/labels.json` was made with the app's `core.orvel_members.encrypt_label`; tests open it with Python and with `owner.js` under Node (CI runners have Node; skipped without it).
+- **Closing:** `services.close_business` (business closed, every member and device revoked, labels deleted, under a lock) and `POST /v1/business/close` (authorised like the other Owner actions; 200 `{"business_id", "status": "closed"}`). Afterwards every endpoint answers 403 `revoked`. The existing API is unchanged.
+- **CSRF:** `CsrfViewMiddleware` is on; the API and `/new` were already `csrf_exempt`, so only the Owner pages' forms need the token (W003 no longer silenced). Pages send `Referrer-Policy: same-origin`, not `no-referrer`, because browsers send `Origin: null` with forms under `no-referrer` and Django refuses that. CSP: `script-src 'self'`, no framing.
+- **Settings:** `ACCOUNTS_SECRET_KEY` (now in `deploy/env.example` and compose; without it a restart signs Owners out), `ACCOUNTS_SECURE_COOKIES`, `ACCOUNTS_OWNER_IDLE_SECONDS`/`MAX_SECONDS`, `ACCOUNTS_WEBSITE_URL` (the "read about Orvel" link).
+- **Website:** new `privacy.html` (what the server keeps and doesn't, Cloudflare, no recovery of lost numbers, the website cookie, closing). "Sign in" in the nav of every page and "Privacy" in the footers; `build.py --accounts URL` (default `https://accounts.ariv24.com/`). Nothing was moved behind the Owner pages: release details stay public until the owner marks what should move. Help's opening line no longer says there's no online account.
+- **Left for later:** the status line on the website (step 2's note); help and README text about numbers, and "link this data to a new account" which the privacy page mentions (step 6).
 
 ## Open questions
 

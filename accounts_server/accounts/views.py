@@ -252,6 +252,13 @@ def reissue(request, member_id):
     return JsonResponse({"member_id": str(updated.id), "member_number": number})
 
 
+@api("owner", ("POST",))
+def close(request):
+    """Close the business's account for good; afterwards everything answers ``revoked``."""
+    business = services.close_business(_owner_business(request))
+    return JsonResponse({"business_id": str(business.id), "status": business.status})
+
+
 @api("owner", ("DELETE",))
 def device(request, device_id):
     business = _owner_business(request)

@@ -16,3 +16,6 @@ ACCOUNTS_SIGNING_KEYS = paserk_secret(Ed25519PrivateKey.generate())
 ACCOUNTS_TURNSTILE_REQUIRED = False
 ACCOUNTS_TURNSTILE_SECRET = ""
 ACCOUNTS_TURNSTILE_SITE_KEY = ""
+ACCOUNTS_SECURE_COOKIES = True  # as deployed: __Host- cookies, Secure
+CSRF_COOKIE_SECURE = True
+CSRF_COOKIE_NAME = "__Host-csrftoken"

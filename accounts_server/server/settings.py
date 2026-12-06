@@ -36,8 +36,8 @@ def env_int(name: str, default: int) -> int:
 
 DEBUG = env_flag("ACCOUNTS_DEBUG")
 
-# Nothing here uses Django's signing (no sessions, cookies or CSRF tokens), so a random key per
-# process is fine when none is set.
+# Signs the Owner pages' short-lived sign-in cookie (accounts.owner) and CSRF tokens. Without
+# one, a random key per process: a restart then signs Owners out of the website, nothing more.
 SECRET_KEY = os.environ.get("ACCOUNTS_SECRET_KEY") or secrets.token_urlsafe(50)
 
 ALLOWED_HOSTS = [
@@ -51,13 +51,17 @@ APPEND_SLASH = False
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # For the Owner pages' forms only: the JSON API and /new are csrf_exempt (they carry a
+    # number or a signature, or need none).
+    "django.middleware.csrf.CsrfViewMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
 ROOT_URLCONF = "server.urls"
 WSGI_APPLICATION = "server.wsgi.application"
-# Only for /new (accounts.pages); the API is JSON. No context processors: no request data,
-# cookies or users reach the templates beyond what the view passes.
+# Only for the web pages (accounts.pages, accounts.owner); the API is JSON. No context
+# processors: no request data, cookies or users reach the templates beyond what the view
+# passes (and the CSRF token, which Django always adds).
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
@@ -86,8 +90,20 @@ SECURE_REFERRER_POLICY = "no-referrer"
 X_FRAME_OPTIONS = "DENY"
 SECURE_HSTS_SECONDS = env_int("ACCOUNTS_HSTS_SECONDS", 0)  # set when deployed (step 2)
 SECURE_SSL_REDIRECT = env_flag("ACCOUNTS_SSL_REDIRECT")  # Cloudflare redirects already
-# No cookies or sessions: requests carry a number or a signature, so CSRF can't apply.
-SILENCED_SYSTEM_CHECKS = ["security.W003"]
+# Cookies exist only on the Owner pages: a signed sign-in cookie (business id and time, see
+# accounts.owner) and Django's CSRF token. No sessions table. Both are Secure, HttpOnly and
+# SameSite=Strict, with the __Host- prefix when Secure.
+ACCOUNTS_SECURE_COOKIES = env_flag("ACCOUNTS_SECURE_COOKIES", default=not DEBUG)
+CSRF_COOKIE_SECURE = ACCOUNTS_SECURE_COOKIES
+CSRF_COOKIE_HTTPONLY = True
+CSRF_COOKIE_SAMESITE = "Strict"
+CSRF_COOKIE_NAME = "__Host-csrftoken" if ACCOUNTS_SECURE_COOKIES else "csrftoken"
+CSRF_FAILURE_VIEW = "accounts.owner.csrf_failure"
+# Owner pages: signed out after this long without a page, and after this long in any case.
+ACCOUNTS_OWNER_IDLE_SECONDS = env_int("ACCOUNTS_OWNER_IDLE_SECONDS", 30 * 60)
+ACCOUNTS_OWNER_MAX_SECONDS = env_int("ACCOUNTS_OWNER_MAX_SECONDS", 8 * 3600)
+# The public website, linked from the sign-in page ("read about Orvel"); empty: no link.
+ACCOUNTS_WEBSITE_URL = os.environ.get("ACCOUNTS_WEBSITE_URL", "")
 DATA_UPLOAD_MAX_MEMORY_SIZE = 64 * 1024  # requests are small JSON
 
 # --- Accounts -------------------------------------------------------------------------
@@ -118,6 +134,7 @@ ACCOUNTS_RATE_LIMITS = {
     "challenge": (60, 60),
     "token": (60, 60),
     "owner": (120, 60),
+    "sign_in": (10, 60),  # the Owner pages' sign-in, as "number" for the API
     "keys": (120, 60),
 }
 # Failed tries per number (or device), kept in the database: after this many, each further
