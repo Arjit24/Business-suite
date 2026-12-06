@@ -135,6 +135,8 @@ class FakeAccountsServer:
         self.businesses: dict[str, str] = {}  # id → business number
         self.members: dict[str, dict] = {}  # number → {id, business, role, status, label}
         self.devices: dict[str, dict] = {}  # id → {member, public_key, status}
+        self.public_ids: dict[str, str] = {}  # business id → its 10-digit business ID
+        self.websites: dict[str, dict] = {}  # business id → the last PUT /v1/business/website
         self.nonces: set[str] = set()
         self.down = False
         self.calls: list[tuple[str, str]] = []
@@ -254,7 +256,7 @@ class FakeAccountsServer:
         self.headers.append(dict(headers or {}))
         if self.down:
             raise OSError("Network is unreachable")
-        if path.startswith(("/v1/members", "/v1/devices/")):
+        if path.startswith(("/v1/members", "/v1/devices/", "/v1/business/website")):
             return self._owner_action(method, path, body, headers or {})
         body = body or {}
         if (method, path) == ("GET", "/v1/keys"):
@@ -371,17 +373,29 @@ class FakeAccountsServer:
         )
 
     def _owner_action(self, method, path, body, headers):
+        import secrets
+
         business = self._owner_business(method, path, body, headers)
         if business is None:
             return 401, {"error": "not_authorised", "detail": "Not an Owner."}
         body = body or {}
         roles = ("owner", "manager", "staff")
         mine = {n: m for n, m in self.members.items() if m["business"] == business}
+        public_id = self.public_ids.setdefault(
+            business, "".join(secrets.choice("0123456789") for _ in range(10))
+        )
         if (method, path) == ("GET", "/v1/members"):
             return 200, {
                 "business_id": business,
+                "public_id": public_id,
                 "members": [self._member_json(n, m) for n, m in mine.items()],
             }
+        if (method, path) == ("PUT", "/v1/business/website"):
+            proof, wrapped = body.get("proof", ""), body.get("wrapped_key", "")
+            if len(proof) != 43 or len(wrapped) != 80:  # 32 and 60 bytes, base64url
+                return 400, {"error": "bad_request", "detail": "proof or wrapped_key"}
+            self.websites[business] = dict(body)
+            return 200, {"business_id": business, "public_id": public_id}
         if (method, path) == ("POST", "/v1/members"):
             if body.get("role") not in roles:
                 return 400, {"error": "bad_request", "detail": "role"}

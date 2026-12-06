@@ -18,9 +18,11 @@ from django.views.decorators.http import require_http_methods, require_safe
 
 from core import (
     accounts,
+    audit,
     mailer,
     orvel_account,
     orvel_members,
+    orvel_website,
     team,
     team_invites,
     team_roles,
@@ -28,7 +30,7 @@ from core import (
     user_keys,
 )
 from core.forms import ForgotPasswordForm, RecoverForm, UnlockForm, UserForm
-from core.models import TeamInvite, TwoFactor, User
+from core.models import AuditEntry, BusinessProfile, TeamInvite, TwoFactor, User
 from core.roles import Role, get_role, role_required, with_roles
 
 ROLES = {"owner": Role.OWNER, "manager": Role.MANAGER, "staff": Role.STAFF}
@@ -293,6 +295,66 @@ def business_number(request):
         request,
         "core/business_number.html",
         {"form": form, "kept": orvel_members.has_kept_number(request.user)},
+    )
+
+
+class WebsitePasswordForm(forms.Form):
+    name = forms.CharField(
+        label="Business name",
+        max_length=orvel_website.NAME_MAX_CHARACTERS,
+        required=False,
+        help_text="Shown on the Owner pages. Encrypted here first: Orvel's server can't read it.",
+    )
+    password1 = forms.CharField(
+        label="Website password",
+        min_length=orvel_website.MIN_LENGTH,
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+        help_text=f"At least {orvel_website.MIN_LENGTH} characters, used only for the website.",
+    )
+    password2 = forms.CharField(
+        label="The same password again",
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+    )
+
+    def clean(self):
+        data = super().clean()
+        if data.get("password1") and data.get("password1") != data.get("password2"):
+            self.add_error("password2", "The two passwords aren't the same.")
+        return data
+
+
+@role_required(Role.OWNER)
+@require_http_methods(["GET", "POST"])
+def website_password(request):
+    """Set the password for Orvel's Owner pages (core.orvel_website), with the business
+    number kept on this computer. The password is turned into a check before it's sent."""
+    if not orvel_members.is_on():
+        raise Http404
+    held = bool(orvel_members.held_number(request.user.pk))
+    form = WebsitePasswordForm(request.POST or None, initial={"name": BusinessProfile.get().name})
+    if request.method == "POST" and held and form.is_valid():
+        data = form.cleaned_data
+        try:
+            business_id = orvel_website.set_password(request.user, data["password1"], data["name"])
+        except orvel_account.AccountError as error:
+            form.add_error(None, str(error))
+        else:
+            audit.record(
+                AuditEntry.Action.UPDATE,
+                object_type="orvel_website",
+                object_label="Password for Orvel's Owner pages",
+                request=request,
+            )
+            messages.success(
+                request,
+                f"Website password saved. Sign in to Orvel's Owner pages with business ID "
+                f"{business_id} and this password.",
+            )
+            return redirect("users")
+    return render(
+        request,
+        "core/website_password.html",
+        {"form": form, "held": held, "accounts_url": orvel_account.server_url()},
     )
 
 

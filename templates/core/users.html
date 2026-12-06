@@ -23,7 +23,7 @@
   {% endfor %}</tbody>
 </table></div>
 {% if orvel_on %}
-<p class="muted">{% icon "hash" %} <strong>Orvel number</strong>: everyone types their own member number once on each computer they use. Give someone a new one from their page if they lose it. {% if number_kept %}Your business number is kept on this computer.{% else %}<a href="{% url 'orvel_business_number' %}">Keep the business number on this computer</a> so Orvel's Owner pages can show people's names (encrypted, only you can read them).{% endif %}</p>
+<p class="muted">{% icon "hash" %} <strong>Orvel number</strong>: everyone types their own member number once on each computer they use. Give someone a new one from their page if they lose it. {% if number_kept %}Your business number is kept on this computer. <a href="{% url 'orvel_website_password' %}">Set the website password</a> for Orvel's Owner pages.{% else %}<a href="{% url 'orvel_business_number' %}">Keep the business number on this computer</a> so Orvel's Owner pages can show people's names (encrypted, only you can read them).{% endif %}</p>
 {% endif %}
 {% if team_on %}
 <p class="muted">{% icon "info" %} <strong>Database login</strong>: each person signs in to the team's database as themself. <em>Needs a password reset</em> means they have no login there yet (for example after restoring a backup): make them a temporary password. <em>Still on</em> means they're switched off in Orvel but their login isn't: open them and switch them off again.</p>
