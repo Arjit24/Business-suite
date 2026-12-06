@@ -29,9 +29,18 @@ Each person's own key pair (core.user_keys, which opens People's HR data)
 follows their password the same way: locked again under a new password when
 it's open, otherwise retired (never deleted) and a new one made, with the
 "keys.sync" hook letting whoever is signed in re-seal data to the new one.
+
+Orvel member numbers (Phase 8, core.orvel_members): when the business is
+linked to an Orvel account, adding someone asks the accounts server for their
+member number (shown once, with the temporary password), and changing a
+role, switching someone off or giving them a new number goes to the server
+first; the local account changes only once it agreed, so offline nothing
+changes. An Owner's app applies the server's revocations and role changes
+here at each sync (`sync_orvel_members`), including team mode's database logins.
 """
 
 import contextlib
+import logging
 import secrets
 
 from django.contrib.auth import password_validation
@@ -50,6 +59,7 @@ from core import (
     db_grants,
     mailer,
     orvel_account,
+    orvel_members,
     team,
     team_admin,
     team_login,
@@ -65,6 +75,8 @@ RECOVERY_TRIES = 5  # per username and address, per 15 minutes
 RECOVERY_WINDOW = 15 * 60
 
 
+log = logging.getLogger(__name__)
+
 NEEDS_ADMIN = (
     "Your team's database needs its admin login for this. Sign in as an Owner on the computer "
     "where team mode was set up, or keep the admin login on this one (Settings → Team mode)."
@@ -73,6 +85,26 @@ NEEDS_ADMIN = (
 
 class AccountError(ValueError):
     """Something can't be done; the message says why, in plain words."""
+
+
+class OrvelRefused(AccountError):
+    """The accounts server refused, or couldn't be reached: nothing changed."""
+
+
+@contextlib.contextmanager
+def _orvel():
+    """Orvel's errors as AccountError, saying that nothing changed."""
+    try:
+        yield
+    except orvel_account.Offline as error:
+        raise OrvelRefused(f"{error} Nothing was changed.") from error
+    except orvel_account.AccountError as error:
+        raise OrvelRefused(str(error)) from error
+
+
+def _linked(user) -> bool:
+    """`user` has an Orvel member number the server knows (accounts on)."""
+    return bool(user.orvel_member_id) and orvel_members.is_on()
 
 
 def _admin(admin=None):
@@ -110,19 +142,43 @@ def is_last_owner(user) -> bool:
     return get_role(user) == Role.OWNER and len(owners()) <= 1
 
 
-@transaction.atomic
 def add_user(*, username, role, first_name="", last_name="", email="", by=None):
-    """A new account with a temporary password. Returns (user, password)."""
+    """A new account with a temporary password. Returns (user, password).
+
+    When the business has an Orvel account, the server makes their member
+    number first (`by` must be an Owner it accepts); it's on the returned
+    user as `member_number`, to show once."""
     username = username.strip()
     admin = _admin() if team.is_on() else None
     if User.objects.filter(username__iexact=username).exists():
         raise AccountError("Someone already has that username.")
+    member_id = number = ""
+    if orvel_members.is_on():
+        label_for = User(username=username, first_name=first_name, last_name=last_name)
+        with _orvel():
+            member_id, number = orvel_members.add_member(by, role, label_for)
+    try:
+        user, password = _add_here(
+            username, role, first_name, last_name, email, admin, member_id=member_id
+        )
+    except Exception:
+        if member_id:  # not added here: the number mustn't stay usable
+            with contextlib.suppress(orvel_account.AccountError):
+                orvel_members.change(by, member_id, revoke=True)
+        raise
+    user.member_number = number
+    return user, password
+
+
+@transaction.atomic
+def _add_here(username, role, first_name, last_name, email, admin, *, member_id=""):
     password = temporary_password()
     user = User.objects.create_user(
         username, email=email.strip(), password=password, first_name=first_name, last_name=last_name
     )
     user.must_change_password = True
-    user.save(update_fields=["must_change_password"])
+    user.orvel_member_id = member_id
+    user.save(update_fields=["must_change_password", "orvel_member_id"])
     assign_role(user, role)
     user_keys.password_changed(user, password)  # their key pair, under the temporary password
     if admin is not None:  # last: if it fails, the new account is rolled back
@@ -132,9 +188,12 @@ def add_user(*, username, role, first_name="", last_name="", email="", by=None):
     return user, password
 
 
-@transaction.atomic
 def update_user(user, *, role, is_active, first_name, last_name, email, by=None):
-    """Change someone's details. Refuses to remove the last active Owner."""
+    """Change someone's details. Refuses to remove the last active Owner.
+
+    With an Orvel member number, a new role or switching them off goes to
+    the accounts server first (refused offline); switching them back on
+    needs a new number (`give_member_number`)."""
     if by is not None and user.pk == by.pk and not is_active:
         raise AccountError("You can't switch off your own account.")
     losing_owner = get_role(user) == Role.OWNER and (role != Role.OWNER or not is_active)
@@ -143,6 +202,36 @@ def update_user(user, *, role, is_active, first_name, last_name, email, by=None)
     switching = user.is_active != is_active
     regrouping = not user.is_superuser and get_role(user) != role
     admin = _admin() if team.is_on() and (switching or regrouping) else None
+    if _linked(user):
+        if switching and is_active:
+            raise AccountError(
+                f"{user.get_username()}'s Orvel member number is switched off. Give them a new "
+                "one (below) to switch them back on."
+            )
+        renamed = (user.first_name, user.last_name) != (first_name, last_name)
+        if regrouping or (switching and not is_active):
+            named = User(username=user.username, first_name=first_name, last_name=last_name)
+            with _orvel():
+                orvel_members.change(
+                    by,
+                    user.orvel_member_id,
+                    role=role if regrouping else None,
+                    revoke=switching and not is_active,
+                    user=named,
+                )
+        elif renamed and orvel_members.held_number(getattr(by, "pk", None)):
+            named = User(username=user.username, first_name=first_name, last_name=last_name)
+            try:  # only the label: never worth refusing a new name for
+                orvel_members.change(by, user.orvel_member_id, user=named)
+            except orvel_account.AccountError as error:
+                log.info("Couldn't update the Orvel label of %s: %s", user.pk, error)
+    return _update_here(user, role, is_active, first_name, last_name, email, admin)
+
+
+@transaction.atomic
+def _update_here(user, role, is_active, first_name, last_name, email, admin):
+    switching = user.is_active != is_active
+    regrouping = not user.is_superuser and get_role(user) != role
     user.first_name, user.last_name, user.email = first_name, last_name, email.strip()
     user.is_active = is_active
     user.save()
@@ -157,8 +246,11 @@ def update_user(user, *, role, is_active, first_name, last_name, email, by=None)
             _end_database_login(admin, user)
     if team.is_on() and role != Role.OWNER:
         team_admin.remove(user.get_username())  # can't unlock the admin login any more
+    if role != Role.OWNER or not is_active:
+        orvel_members.forget(user)  # no business number kept for them here
     if not is_active:
         user_keys.forget_user(user.pk)
+        orvel_account.forget_device(user.pk)
     user_keys.sync(user)  # sealed data follows the new role
     return user
 
@@ -172,11 +264,11 @@ def _end_database_login(admin, user) -> int:
     return ended
 
 
-@transaction.atomic
 def switch_off(user, *, by=None) -> int:
     """Switch someone off in one click: they can't sign in any more, and in
     team mode their database login is disabled at once and its open
-    connections ended. Returns how many connections were ended."""
+    connections ended. Returns how many connections were ended. Their
+    Orvel member number is switched off first, on the server."""
     if not user.is_active:
         return 0
     if by is not None and user.pk == by.pk:
@@ -184,14 +276,132 @@ def switch_off(user, *, by=None) -> int:
     if is_last_owner(user):
         raise AccountError("This is the only Owner. Make someone else an Owner first.")
     admin = _admin() if team.is_on() else None
+    if _linked(user):
+        with _orvel():
+            orvel_members.change(by, user.orvel_member_id, revoke=True)
+    return _switch_off_here(user, admin)
+
+
+@transaction.atomic
+def _switch_off_here(user, admin) -> int:
     user.is_active = False
     user.save()  # audited
     user_keys.forget_user(user.pk)
     user_keys.sync(user)
+    orvel_members.forget(user)
+    orvel_account.forget_device(user.pk)
     if admin is None:
         return 0
     team_admin.remove(user.get_username())
     return _end_database_login(admin, user)
+
+
+# --- Orvel member numbers ----------------------------------------------------------------
+
+
+def give_member_number(user, *, by) -> str:
+    """A new Orvel member number for `user`, to show once: reissued (the old
+    one and their computers stop working) or, if they have none yet, made.
+    Someone switched off is switched back on, as the server makes the member
+    active again. Returns the number."""
+    if not orvel_members.is_on():
+        raise AccountError("This business isn't linked to an Orvel account.")
+    switching_on = not user.is_active
+    admin = _admin() if team.is_on() and switching_on else None
+    member_id = user.orvel_member_id
+    with _orvel():
+        if member_id:
+            number = orvel_members.reissue(by, member_id)
+        else:
+            role = get_role(user) or Role.STAFF
+            member_id, number = orvel_members.add_member(by, role, user)
+    with transaction.atomic():
+        user.orvel_member_id = member_id
+        user.is_active = True
+        user.save()  # audited
+        audit.record(
+            AuditEntry.Action.UPDATE,
+            user,
+            changes={"orvel_member_number": [None, "new number"]},
+            user=by,
+        )
+    orvel_account.forget_device(user.pk)  # they enter the new number on each computer
+    if admin is not None:
+        team_roles.switch_on(admin, user.pk)
+    return number
+
+
+def sync_orvel_members(owner_id) -> list[str]:
+    """An Owner's app (the desktop loop, after their own token is refreshed):
+    fetch the business's members and apply revocations and role changes made
+    elsewhere (the website, another Owner) to the people here. In team mode
+    this needs the Owner's admin login, held while they're signed in here,
+    to switch database logins off and regroup them. Returns what it did."""
+    login = None
+    if team.is_on():
+        login = next(
+            (
+                found
+                for found in team_login.signed_in(Role.OWNER)
+                if found.user_id == str(owner_id) and found.admin is not None
+            ),
+            None,
+        )
+        if login is None:
+            return ["members not synced: no admin login held here"]
+    with team_login.as_login(login) if login else contextlib.nullcontext():
+        owner = User.objects.filter(pk=owner_id, is_active=True).first()
+        if owner is None:
+            return []
+        try:
+            found = orvel_members.members(owner)
+        except orvel_account.AccountError as error:
+            return [f"members not synced: {error}"]
+        return apply_orvel_members(found, admin=login.admin if login else None)
+
+
+def apply_orvel_members(found, *, admin=None) -> list[str]:
+    """Make the people here match the server's `found` members: a revoked
+    number switches its person off (team mode: database login NOLOGIN), a
+    new role is assigned (team mode: the login's groups follow). Never the
+    last active Owner (the server keeps that rule too)."""
+    by_id = {m.get("id"): m for m in found if isinstance(m, dict)}
+    done = []
+    people = User.objects.filter(is_active=True).exclude(orvel_member_id="")
+    for user in people.order_by("username"):
+        member = by_id.get(user.orvel_member_id)
+        if member is None:
+            continue
+        if member.get("status") == "revoked":
+            if is_last_owner(user):
+                log.warning("Orvel revoked the last Owner %s; kept active here", user.pk)
+                continue
+            _switch_off_here(user, admin)
+            done.append(f"{user.get_username()} switched off (number revoked)")
+            continue
+        role = orvel_members.ROLES.get(member.get("role"))
+        current = get_role(user)
+        if role is None or role == current or user.is_superuser:
+            continue
+        if current == Role.OWNER and is_last_owner(user):
+            log.warning("Orvel says the last Owner %s isn't one; kept here", user.pk)
+            continue
+        with transaction.atomic():
+            assign_role(user, role)
+            audit.record(
+                AuditEntry.Action.UPDATE,
+                user,
+                changes={"role": [current.name.title() if current else None, role.name.title()]},
+            )
+        if admin is not None:
+            db_grants.sync_person(admin, user)
+        if role != Role.OWNER:
+            if team.is_on():
+                team_admin.remove(user.get_username())
+            orvel_members.forget(user)
+        user_keys.sync(user)
+        done.append(f"{user.get_username()} is now {role.name.title()}")
+    return done
 
 
 # --- passwords ------------------------------------------------------------------------
@@ -226,6 +436,7 @@ def set_password(
         _log(user, what, by=by)
         private, renewed = user_keys.password_changed(user, raw, private=private)
         orvel_account.password_changed(user, raw)  # the device key on this computer
+        orvel_members.password_changed(user, raw)  # an Owner's business number here
         secret = None
         if own is not None:
             with connection.cursor() as cursor:
@@ -257,6 +468,7 @@ def reset_to_temporary(user, *, by) -> str:
         # Their old key can't be opened now: retired, kept for what's sealed to it.
         user_keys.password_changed(user, password)
         orvel_account.password_changed(user, password)  # can't be opened now: forgotten
+        orvel_members.forget(user)  # nor can their copy of the business number
         if admin is not None:
             team_roles.put_login(
                 admin, username=user.get_username(), user_pk=user.pk, password=password
