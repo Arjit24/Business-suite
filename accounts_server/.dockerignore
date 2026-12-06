@@ -1,0 +1,12 @@
+# Build context for deploy/Dockerfile (this folder). Keep secrets and local state out.
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+*.sqlite3
+.env
+.env.*
+deploy/.env
+deploy/certs
+deploy/local
+accounts/tests

@@ -1,0 +1,8 @@
+# LOCAL TESTING ONLY, on top of compose.yml: backups go to a restic repository in local/
+# instead of R2. docker compose -f compose.yml -f compose.local.yml …
+services:
+  restic:
+    environment:
+      RESTIC_REPOSITORY: /repo
+    volumes:
+      - ./local/restic-repo:/repo

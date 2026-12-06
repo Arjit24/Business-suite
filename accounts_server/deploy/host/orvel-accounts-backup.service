@@ -1,0 +1,12 @@
+# Nightly database backup to R2 (accounts_server/deploy/backup.sh).
+# Install: docs/ACCOUNTS_SERVER.md, "Backups".
+[Unit]
+Description=Orvel accounts server: database backup to R2
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/orvel-accounts/accounts_server/deploy
+ExecStart=/opt/orvel-accounts/accounts_server/deploy/backup.sh
