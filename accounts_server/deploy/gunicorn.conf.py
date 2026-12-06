@@ -19,6 +19,9 @@ limit_request_fields = 50
 
 accesslog = None  # never: an access log would name every visitor
 disable_redirect_access_to_syslog = True
+# No control socket (gunicorn 27+): nothing uses it, and its default path is a home folder
+# the container can't write to, which logs an error at every start.
+control_socket_disable = True
 loglevel = "warning"  # gunicorn's debug lines include the client's address
 # gunicorn's own error log goes through the same formatter as Django's (accounts.log), which
 # blanks anything that looks like an IP address.

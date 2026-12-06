@@ -230,7 +230,8 @@ iptables -S ORVEL-CLOUDFLARE | head    # Cloudflare's ranges, then DROP
 ```
 
 The units expect the code in `/opt/orvel-accounts/accounts_server`; change their paths if it
-lives elsewhere. Run the first backup and a restore check by hand (section 4).
+lives elsewhere. Run the first backup and a restore check by hand (section 4). `restore.sh` needs `column`
+(`apt install bsdextrautils` on a minimal Debian).
 
 ## 4. Backups and restores
 
