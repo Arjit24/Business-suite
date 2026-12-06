@@ -3,8 +3,9 @@
     .venv/bin/python website/build.py [--downloads URL] [--source URL] [--accounts URL]
 
 Fills in the version (suite.__version__) and the download links, and
-copies the fonts, icons and app icons from the app's own static folder so
-the site, like the app, loads nothing from other servers. Publish the
+copies its own fonts (website/fonts/) and the icons and app icons from the
+app's static folder, so the site, like the app, loads nothing from other
+servers. Publish the
 _build folder anywhere that serves files: Cloudflare Pages (.github/
 workflows/publish.yml, see docs/PUBLISHING.md), GitHub Pages, any web server.
 
@@ -29,7 +30,6 @@ OUT = SITE / "_build"
 DEFAULT_REPO = "Arjit24/Business-suite"
 PAGES = ("index.html", "help.html", "privacy.html")
 ACCOUNTS_URL = "https://accounts.ariv24.com/"
-FONTS = ("sora-latin-wght-normal.woff2", "ibm-plex-sans-latin-wght-normal.woff2")
 
 
 def downloads(version: str, base: str = "", repo: str = DEFAULT_REPO) -> dict[str, str]:
@@ -87,7 +87,6 @@ def build(
     if out.exists():
         shutil.rmtree(out)
     (out / "img").mkdir(parents=True)
-    (out / "fonts").mkdir()
     for name, html in pages.items():
         (out / name).write_text(html, encoding="utf-8")
     (out / "site.css").write_text(css, encoding="utf-8")
@@ -98,10 +97,8 @@ def build(
         shutil.copy(ROOT / f"static/suite/icon-{size}.png", out / f"img/icon-{size}.png")
     for mark in ("icon.svg", "mark.svg", "mark-live.svg"):
         shutil.copy(ROOT / "static/suite" / mark, out / "img" / mark)
-    for font in FONTS:
-        shutil.copy(ROOT / "static/vendor/fonts" / font, out / "fonts" / font)
-    for licence in ("LICENSE-Sora.txt", "LICENSE-IBMPlexSans.txt"):
-        shutil.copy(ROOT / "static/vendor/fonts" / licence, out / "fonts" / licence)
+    # the site's fonts and their licences (website/fonts/README.md)
+    shutil.copytree(SITE / "fonts", out / "fonts", ignore=shutil.ignore_patterns("README.md"))
     shutil.copy(ROOT / "static/vendor/lucide/LICENSE", out / "img/icons-LICENSE.txt")
     (out / ".nojekyll").write_text("")
     return out
