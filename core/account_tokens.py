@@ -303,3 +303,26 @@ def challenge_message(device_id: str, nonce: str) -> bytes:
 def sign_challenge(private_raw: bytes, device_id: str, nonce: str) -> str:
     key = Ed25519PrivateKey.from_private_bytes(private_raw)
     return b64e(key.sign(challenge_message(device_id, nonce)))
+
+
+# --- Owner requests (Phase 8 step 4) -------------------------------------------------------
+
+REQUEST_SIGNING_PREFIX = "orvel request v1\n"
+
+
+def request_message(device_id: str, nonce: str, method: str, path: str, body: bytes) -> bytes:
+    """What an Owner's device signs for a members or devices request: the
+    server's `"orvel request v1\\n" + device_id + "\\n" + nonce + "\\n" + METHOD
+    + "\\n" + path + "\\n" + sha256_hex(body)`, with the URL's path and the
+    exact body bytes sent (empty for GET and DELETE)."""
+    digest = hashlib.sha256(body or b"").hexdigest()
+    return (
+        f"{REQUEST_SIGNING_PREFIX}{device_id}\n{nonce}\n{method.upper()}\n{path}\n{digest}"
+    ).encode()
+
+
+def sign_request(
+    private_raw: bytes, device_id: str, nonce: str, method: str, path: str, body: bytes
+) -> str:
+    key = Ed25519PrivateKey.from_private_bytes(private_raw)
+    return b64e(key.sign(request_message(device_id, nonce, method, path, body)))

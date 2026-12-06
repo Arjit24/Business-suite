@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}Member number{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="{% url 'users' %}">Users</a></li><li>{{ person.get_username }}</li></ul></nav>
+<article class="narrow wide">
+  <h1>New member number for {{ person.get_full_name|default:person.get_username }}</h1>
+  <p>Give them this number. <strong>It's shown only now</strong>: Orvel doesn't keep it. They type it once on each computer they use, after their password. Their old number, and the computers it was entered on, no longer work.</p>
+  <dl>
+    <dt>Username</dt><dd class="mono">{{ person.get_username }}</dd>
+    {% include "core/_member_number.html" %}
+  </dl>
+  <div class="actions">
+    <a role="button" href="{% url 'users' %}">Done</a>
+    <a role="button" class="secondary" href="{% url 'user_edit' person.pk %}">Edit {{ person.get_username }}</a>
+  </div>
+</article>
+{% endblock %}
