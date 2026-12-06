@@ -1,0 +1,75 @@
+{% extends "accounts/base.html" %}
+{% block title %}Members · Orvel account{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block header_actions %}{% include "accounts/_signed_in.html" %}{% endblock %}
+{% block content %}
+<h1>Your Orvel account</h1>
+<div class="meta muted">
+  <span>Business id <code>{{ business.id }}</code></span>
+  <span>Made {{ business.created_at|date:"j M Y" }}</span>
+</div>
+{% if done %}<p class="flash success" role="status">{{ done }}</p>{% endif %}
+{% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+
+<form class="unlock" data-unlock hidden>
+  <label for="unlock-number">Show people's names</label>
+  <p class="muted">Names are encrypted by the app; your browser opens them with the business number. It isn't sent anywhere.</p>
+  <input type="text" id="unlock-number" name="business_number" placeholder="BXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false">
+  <button type="submit" class="secondary small">Show names</button>
+  <span class="muted" data-unlock-error role="status"></span>
+</form>
+
+<h2 style="font-size:1.15rem;margin:0 0 4px">Members</h2>
+<p class="muted">Add people, and see their names, in Orvel itself (Settings → Users). Here you can change a role, give someone a new number or switch a number or a computer off.</p>
+{% for row in rows %}{% with m=row.member %}
+<section class="member" aria-labelledby="member-{{ m.id }}">
+  <div class="member-head">
+    <span class="member-name" id="member-{{ m.id }}"{% if row.label %} data-label="{{ row.label }}"{% endif %}>Number ending <span class="tail">{{ m.number_tail }}</span></span>
+    <span class="badge">{{ m.get_role_display }}</span>
+    {% if m.status != "active" %}<span class="badge revoked">Revoked</span>{% endif %}
+  </div>
+  <div class="muted">
+    {% if row.label %}Number ending <span class="tail">{{ m.number_tail }}</span> · {% endif %}
+    {{ row.active_devices }} computer{{ row.active_devices|pluralize }} ·
+    {% if row.last_sync %}last checked {{ row.last_sync|date:"j M Y, H:i" }} UTC{% else %}never checked in{% endif %}
+  </div>
+  <div class="row-actions">
+    {% if m.status == "active" %}
+    <form method="post" action="/members/{{ m.id }}/role">{% csrf_token %}
+      <select class="small" id="role-{{ m.id }}" name="role" aria-label="Role">
+        {% for value, name in roles %}<option value="{{ value }}"{% if value == m.role %} selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select>
+      <button type="submit" class="secondary small">Change role</button>
+    </form>
+    {% endif %}
+    <form method="post" action="/members/{{ m.id }}/reissue" data-confirm="Give this person a new number? Their old number and every computer signed in with it stop working.">{% csrf_token %}
+      <button type="submit" class="secondary small">{% if m.status == "active" %}New number{% else %}New number (switches back on){% endif %}</button>
+    </form>
+    {% if m.status == "active" %}
+    <form method="post" action="/members/{{ m.id }}/revoke" data-confirm="Revoke this number? This person is signed out of Orvel on every computer at its next check.">{% csrf_token %}
+      <button type="submit" class="danger small">Revoke</button>
+    </form>
+    {% endif %}
+  </div>
+  {% if row.devices %}
+  <ul class="devices" aria-label="Computers">
+    {% for d in row.devices %}
+    <li>
+      <span>Computer added {{ d.created_at|date:"j M Y" }}</span>
+      <span>{% if d.last_sync_at %}checked {{ d.last_sync_at|date:"j M Y, H:i" }} UTC{% else %}never checked in{% endif %}</span>
+      {% if d.status == "active" %}
+      <form method="post" action="/devices/{{ d.id }}/remove" data-confirm="Remove this computer? Orvel signs this person out there at its next check.">{% csrf_token %}
+        <button type="submit" class="danger small">Remove</button>
+      </form>
+      {% else %}<span class="badge revoked">Removed</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endwith %}{% endfor %}
+
+<div class="danger-zone">
+  <p class="muted">Closing the account stops Orvel on every computer of this business. <a href="/close">Close the account</a></p>
+</div>
+{% endblock %}

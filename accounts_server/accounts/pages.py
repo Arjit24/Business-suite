@@ -1,4 +1,4 @@
-"""The one web page before step 5's Owner pages: ``/new``, creating an Orvel account.
+"""``/new``, creating an Orvel account (the Owner pages are ``accounts.owner``).
 
 The app's setup page opens it in the system browser. The visitor passes Cloudflare
 Turnstile (spam protection, no personal data), the server makes the business and its first

@@ -34,7 +34,10 @@ Tests: `.venv/bin/pytest` here, or `make accounts-test` from the repository root
 | `ACCOUNTS_ALLOWED_HOSTS` | Comma-separated host names. |
 | `ACCOUNTS_CLIENT_IP_HEADER` | Where rate limits read the visitor's address (default Cloudflare's `CF-Connecting-IP`; empty: the socket address). Never stored. |
 | `ACCOUNTS_SYNC_DAYS`, `ACCOUNTS_READ_ONLY_DAYS` | Token limits (2 and 14), carried in every token. |
-| `ACCOUNTS_SECRET_KEY` | Optional; nothing uses Django's signing. |
+| `ACCOUNTS_SECRET_KEY` | Signs the Owner pages' sign-in cookie and CSRF tokens. Set it in production; without it a random one per process signs Owners out of the website at each restart. |
+| `ACCOUNTS_SECURE_COOKIES` | `Secure` and `__Host-` cookies (default on, off with `ACCOUNTS_DEBUG=1` for local http). |
+| `ACCOUNTS_OWNER_IDLE_SECONDS`, `ACCOUNTS_OWNER_MAX_SECONDS` | Owner pages sign out after 30 minutes unused and after 8 hours in any case. |
+| `ACCOUNTS_WEBSITE_URL` | The public website, linked from the sign-in page; empty: no link. |
 
 `manage.py check` fails until the pepper and signing keys are set. Run `manage.py prune` daily
 to delete used challenges and old failed-try counters.
@@ -51,6 +54,25 @@ the browser. It shows the Turnstile widget; posting it creates a business and it
 `POST /v1/businesses`) and shows the business number and the Owner's member number once, with
 print and copy buttons. The Owner then types the member number into the app. No cookies, never
 cached, a strict Content-Security-Policy (only Cloudflare's widget and one nonce'd script).
+
+## The Owner pages
+
+At the site's root (`accounts.ariv24.com`), `accounts/owner.py`: the Owner types the
+**business number** and gets a signed cookie holding only the business id and the sign-in
+time (no sessions table; 30 minutes idle, 8 hours at most, gone when the account closes).
+Sign-in is limited like the API: failed tries per number in the database, per address in
+memory (`sign_in` in `ACCOUNTS_RATE_LIMITS`).
+
+- `/members`: each member's role, status, computers and last check; the business id. Labels
+  are decrypted **in the browser** by `/owner.js` (HKDF of the business number, AES-GCM,
+  the app's scheme in `core/orvel_members.py`); the sign-in form derives the key before
+  posting and keeps only the key in the tab's `sessionStorage`. Without a label, or without
+  the key, a member shows as "Number ending XXXX".
+- Actions: change role, new number (shown once), revoke, remove a computer, close the account
+  (type the business number again). The last active Owner rule holds (`last_owner`).
+- Forms are protected by Django's CSRF middleware (the API and `/new` are exempt);
+  cookies are `HttpOnly`, `SameSite=Strict`, `Secure` with the `__Host-` prefix. Pages are
+  never cached or framed; their Content-Security-Policy allows only `/owner.js`.
 
 ## API (`/v1/`)
 

@@ -1,0 +1,17 @@
+{% extends "accounts/base.html" %}
+{% block title %}Close the account · Orvel account{% endblock %}
+{% block header_actions %}{% include "accounts/_signed_in.html" %}{% endblock %}
+{% block content %}
+<h1>Close this Orvel account</h1>
+<p class="flash warning">This can't be undone. Every member number and every computer stops working, and Orvel becomes read-only on them once its offline time runs out.</p>
+<p>Your business's records stay on your own computers; Orvel's server never had them. Make a backup in Orvel first if you plan to move them to a new account.</p>
+<p class="muted">Business id <code>{{ business.id }}</code></p>
+{% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" action="/close" data-confirm="Close this account for good?">
+  {% csrf_token %}
+  <label for="confirm-number">Type the business number to confirm</label>
+  <input type="text" id="confirm-number" name="business_number" autocomplete="off" spellcheck="false" required>
+  <div class="actions"><button type="submit" class="danger">Close the account</button></div>
+</form>
+<p><a href="/members">Keep it, back to members</a></p>
+{% endblock %}
