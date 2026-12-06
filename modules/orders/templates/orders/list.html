@@ -47,7 +47,8 @@
 {% include "core/_pager.html" %}
 {% else %}
 <div class="empty">{% icon "receipt" %}<strong>{% if q or status %}Nothing matches{% else %}No {{ kind_label|lower }}s yet{% endif %}</strong>
-  {% if perms.orders.manage_orders and not q and not status %}<div class="actions"><a role="button" href="{% url 'orders:create' kind_slug %}">{% icon "plus" %}New {{ kind_label|lower }}</a></div>{% endif %}
+  {% if not q and not status %}<p>{{ empty_hint }}{% if needs_contact %} Each one is for a contact, so add your first one before you start.{% endif %}</p>{% endif %}
+  {% if perms.orders.manage_orders and not q and not status %}<div class="actions">{% if needs_contact %}<a role="button" href="{% url 'contacts:create' %}">{% icon "plus" %}Add a contact first</a><a role="button" class="secondary" href="{% url 'orders:create' kind_slug %}">New {{ kind_label|lower }}</a>{% else %}<a role="button" href="{% url 'orders:create' kind_slug %}">{% icon "plus" %}New {{ kind_label|lower }}</a>{% endif %}</div>{% endif %}
 </div>
 {% endif %}
 {% endblock %}

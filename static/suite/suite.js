@@ -36,4 +36,27 @@
       if (!menu.contains(event.target)) menu.removeAttribute("open");
     });
   });
+  // Copy a number shown once (data-copy: the id of what to copy), and print the page.
+  document.querySelectorAll("[data-copy]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const source = document.getElementById(button.dataset.copy);
+      if (!source || !navigator.clipboard) return;
+      navigator.clipboard.writeText(source.textContent.trim()).then(() => {
+        const label = button.textContent;
+        button.textContent = button.dataset.copied || "Copied";
+        setTimeout(() => { button.textContent = label; }, 2000);
+      });
+    });
+  });
+  document.querySelectorAll("[data-print]").forEach((button) => {
+    button.addEventListener("click", () => window.print());
+  });
+  // Read-only (Orvel account not checked for 14 days): an HTMX save is refused
+  // without touching the page, so say why instead of doing nothing.
+  document.addEventListener("htmx:responseError", (event) => {
+    const xhr = event.detail.xhr;
+    if (xhr && xhr.status === 409 && xhr.getResponseHeader("HX-Trigger") === "orvel-read-only") {
+      window.alert(xhr.responseText.trim());
+    }
+  });
 })();

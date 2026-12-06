@@ -29,4 +29,5 @@ manifest = ModuleManifest(
     quick_actions=(
         MenuItem("Add product", "inventory:product_create", "manage_inventory", "package-plus"),
     ),
+    hooks={"guide.steps": "modules.inventory.guide.steps"},
 )

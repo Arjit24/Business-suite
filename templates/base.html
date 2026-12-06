@@ -77,6 +77,7 @@
           {% endif %}
           {% if is_manager %}<li><a href="{% url 'audit_log' %}">{% icon "scroll-text" %}Audit log</a></li>{% endif %}
           <li><a href="{% url 'security' %}">{% icon "lock" %}Security and password</a></li>
+          <li><a href="{% url 'guide' %}">{% icon "list" %}Getting started</a></li>
           <li><hr></li>
           <li>
             <form method="post" action="{% url 'logout' %}" class="inline">
@@ -89,6 +90,7 @@
     </header>
     {% endif %}
     <main class="content{% if not user.is_authenticated %} container{% endif %}" id="main">
+      {% include "core/_account_banner.html" %}
       {% include "core/_messages.html" %}
       {% block content %}{% endblock %}
     </main>

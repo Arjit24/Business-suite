@@ -1,0 +1,18 @@
+{% load suite_ui %}
+<ol class="guide-steps">
+  {% for step in guide.steps %}
+  <li class="flow-step{% if step.done %} is-done{% elif step.current %} is-current{% endif %}">
+    <span class="guide-mark" aria-hidden="true">{% if step.done %}{% icon "circle-check" %}{% else %}{% icon step.icon %}{% endif %}</span>
+    <strong>{{ step.title }}{% if step.optional %} <small>Optional</small>{% endif %}</strong>
+    <small>{{ step.text }}</small>
+    {% if step.done %}
+      <span class="guide-done">{% icon "check" "icon-sm" %}Done</span>
+    {% else %}
+      <span class="actions">
+        <a role="button" class="small{% if not step.current %} secondary{% endif %}" href="{{ step.url }}">{{ step.action }}</a>
+        {% if step.also %}<a href="{{ step.also.1 }}">{{ step.also.0 }}</a>{% endif %}
+      </span>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ol>

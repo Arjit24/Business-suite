@@ -32,7 +32,9 @@ from core.roles import Role
 
 KEY_PATTERN = re.compile(r"[a-z][a-z0-9_]*")
 # The key is also the URL prefix, so it can't clash with the suite's own paths.
-RESERVED_KEYS = frozenset({"accounts", "admin", "core", "healthz", "media", "settings", "static"})
+RESERVED_KEYS = frozenset(
+    {"accounts", "admin", "core", "guide", "healthz", "media", "settings", "static"}
+)
 
 
 class ModulePermission(NamedTuple):

@@ -17,6 +17,8 @@
   {% endif %}
 </div>
 
+{# The getting-started guide, while the business is new (guide.views.card). #}
+<div hx-get="{% url 'guide_card' %}" hx-trigger="load" hx-swap="outerHTML"></div>
 {% if module_menu %}
   {# The numbers take a few dozen queries: they load once the page shows. #}
   <div id="dashboard-panels" hx-get="{% url 'dashboard_panels' %}" hx-trigger="load" hx-swap="outerHTML" aria-busy="true">

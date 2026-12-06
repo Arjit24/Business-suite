@@ -35,6 +35,9 @@ PAGES = [
     ("dashboard", "/", None),
     # Loaded by the dashboard after it shows: every module's numbers and widgets.
     ("dashboard_panels", "/dashboard/panels/", 35),
+    # The getting-started guide: nothing once the business is set up.
+    ("guide_card", "/guide/card/", None),
+    ("guide", "/guide/", 25),  # every step, done or not: a query each
     ("contacts", "/contacts/", None),
     ("contact", lambda: _detail("/contacts/", "contacts.models.Contact"), None),
     ("inventory", "/inventory/", None),

@@ -1,0 +1,18 @@
+{% extends "accounts/base.html" %}
+{% block title %}Create an Orvel account{% endblock %}
+{% block head %}{% if turnstile %}<script src="{{ turnstile_script }}" async defer></script>{% endif %}{% endblock %}
+{% block content %}
+<h1>Create an Orvel account</h1>
+<p>Your business gets an account number. Orvel asks for no name, email or phone number, and keeps nothing from inside the app.</p>
+<p>The next page shows two numbers, once:</p>
+<ol>
+  <li>the <strong>business number</strong>, the master key to your account;</li>
+  <li>your <strong>member number</strong>, which you type into Orvel's setup page now.</li>
+</ol>
+<p class="muted">Lost numbers can't be recovered, so have a printer or a password manager ready.</p>
+{% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" action="">
+  {% if turnstile %}<div class="cf-turnstile" data-sitekey="{{ site_key }}"></div>{% endif %}
+  <button type="submit">Create my account</button>
+</form>
+{% endblock %}

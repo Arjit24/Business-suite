@@ -58,6 +58,10 @@ class User(Audited, AbstractUser, BaseModel):
     # own at the next sign-in (core.accounts.RequirePasswordChangeMiddleware).
     must_change_password = models.BooleanField(default=False)
 
+    # Their Orvel member (Phase 8): the accounts server's id for this
+    # person's member number (core.orvel_members). The number itself is never kept.
+    orvel_member_id = models.CharField(max_length=64, blank=True, default="", editable=False)
+
     # Sign-ins have their own audit entries, so last_login updates aren't logged.
     audit_exclude = frozenset({"last_login"})
     audit_redact = frozenset({"password"})
@@ -71,6 +75,11 @@ class User(Audited, AbstractUser, BaseModel):
                 Lower("username"),
                 name="core_user_username_ci_unique",
                 violation_error_message="A user with that username already exists.",
+            ),
+            models.UniqueConstraint(
+                fields=["orvel_member_id"],
+                condition=~models.Q(orvel_member_id=""),
+                name="core_user_orvel_member_unique",
             ),
         ]
 
@@ -203,6 +212,9 @@ class BusinessProfile(Audited, AddressFields, BaseModel):
         default=False,
         help_text="Everyone must set up an authenticator app before they can use the suite.",
     )
+    # The Orvel account this business belongs to (core.orvel_account); empty
+    # when it isn't linked to one (local-only installs).
+    orvel_business_id = models.CharField(max_length=64, blank=True, editable=False)
 
     audit_exclude = frozenset({"singleton"})
 

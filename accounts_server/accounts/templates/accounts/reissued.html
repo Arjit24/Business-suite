@@ -1,0 +1,14 @@
+{% extends "accounts/base.html" %}
+{% block title %}New member number · Orvel account{% endblock %}
+{% block header_actions %}{% include "accounts/_signed_in.html" %}{% endblock %}
+{% block content %}
+<h1>A new member number</h1>
+<p class="flash warning"><strong>Save or hand over this number now.</strong> It's shown once; Orvel can't look it up again.</p>
+<p class="number"><span>New number for <strong{% if row.label %} data-label="{{ row.label }}"{% endif %}>the member whose old number ended {{ row.member.number_tail }}</strong></span><code id="member-number">{{ number }}</code></p>
+<div class="actions">
+  <button type="button" data-print>Print</button>
+  <button type="button" class="secondary" data-copy="member-number">Copy number</button>
+</div>
+<p>The old number and every computer signed in with it have stopped working. The person types this number into Orvel at their next sign-in on each computer.</p>
+<p class="no-print"><a href="/members">Back to members</a></p>
+{% endblock %}

@@ -23,5 +23,12 @@
 </nav>
 {% endif %}
 {% else %}
-<div class="empty">{% icon "users" %}<strong>No contacts found</strong></div>
+{% if q or kind or role %}
+<div class="empty">{% icon "users" %}<strong>No contacts match</strong><p>Try fewer words, or show every kind and role.</p></div>
+{% else %}
+<div class="empty">{% icon "users" %}<strong>No contacts yet</strong>
+  <p>Start with the people and companies you sell to and buy from. Quotes, invoices and deals all start from a contact.</p>
+  {% if perms.contacts.manage_contacts %}<div class="actions"><a role="button" href="{% url 'contacts:create' %}">{% icon "plus" %}Add contact</a><a role="button" class="secondary" href="{% url 'contacts:import' %}">{% icon "upload" %}Import a spreadsheet</a></div>{% endif %}
+</div>
+{% endif %}
 {% endif %}

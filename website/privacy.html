@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy · Orvel</title>
+  <meta name="description" content="What Orvel's account server keeps and what it doesn't: account numbers instead of names and emails, no IP addresses, and no way to recover a lost number.">
+  <meta name="theme-color" content="#12141C">
+  <link rel="icon" href="img/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="img/icon-32.png" sizes="32x32">
+  <link rel="apple-touch-icon" href="img/icon-180.png">
+  <link rel="preload" href="fonts/ibm-plex-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="site.css?v={{version}}">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav">
+    <div class="container nav-bar">
+      <a class="wordmark" href="index.html"><img src="img/mark-live.svg" alt="" width="28" height="28">Orvel</a>
+      <nav class="nav-links" aria-label="Privacy topics">
+        <a href="#records">Your records</a>
+        <a href="#server">Account server</a>
+        <a href="#lost">Lost numbers</a>
+        <a href="{{accounts_url}}">Sign in</a>
+      </nav>
+      <a class="btn btn-small" href="index.html#download">Download</a>
+    </div>
+  </header>
+
+  <main id="main" class="help">
+    <div class="container help-body">
+      <div class="head">
+        <p class="eyebrow">Privacy</p>
+        <h1>We keep numbers, not people.</h1>
+        <p class="lead">Your business's records stay on your own computers, or in a database you own. Orvel's account server only checks that a computer belongs to a business, using random account numbers. It never learns who you are.</p>
+      </div>
+
+      <section id="records">
+        <h2>Your records</h2>
+        <p>Customers, invoices, stock, staff details and everything else you type into Orvel are kept in the folder you chose, on the server you run, or in your team's own database. They're never sent to us. The app sends things elsewhere only when you set that up yourself: emails through your own email account, and cloud backups to storage you choose, encrypted first.</p>
+      </section>
+
+      <section id="server">
+        <h2>The account server</h2>
+        <p>Every business has an Orvel account, run by us at <code>accounts.ariv24.com</code>. Like a numbered account, it has no name, email, phone number or password: a <strong>business number</strong> for the business, and a <strong>member number</strong> for each person.</p>
+        <h3>What it keeps</h3>
+        <ul>
+          <li><strong>For each business:</strong> a random id, a keyed hash of the business number (not the number itself), when it was made, and whether it's open or closed.</li>
+          <li><strong>For each person:</strong> a random id, their business, a keyed hash of their member number and its last four characters, their role (Owner, Manager or Staff), whether the number works, and a label the app encrypts before sending it. The label holds the person's name so the Owner can see it here, but only someone with the business number can read it: the server can't.</li>
+          <li><strong>For each computer:</strong> a random id, a public key the app made, when it was added and when it last checked in.</li>
+        </ul>
+        <h3>What it doesn't keep</h3>
+        <ul>
+          <li>Names, email addresses, phone numbers or business names.</li>
+          <li>IP addresses. There's no access log; limits against guessing count addresses in memory only and forget them.</li>
+          <li>Anything from inside the app.</li>
+          <li>Tracking or analytics, here or on this website.</li>
+        </ul>
+        <h3>Cloudflare</h3>
+        <p>The account server and this website are reached through Cloudflare, our hosting and security provider. Like any network in between, Cloudflare sees visitors' IP addresses to deliver pages and block attacks. It also runs the spam check when a new account is made, without being sent your address by us.</p>
+        <h3>Signing in on the website</h3>
+        <p>Owners can sign in with the business number to see who has a number, change roles and switch numbers or computers off. Signing in sets a cookie that keeps you signed in for up to 30 minutes of quiet; it holds the business's random id and nothing else. Names are unlocked in your browser with the business number, which isn't sent to us for that or kept.</p>
+        <h3>Closing an account</h3>
+        <p>An Owner can close the account on the website. Every number stops working and the encrypted names are deleted. Your records stay where they always were.</p>
+      </section>
+
+      <section id="lost">
+        <h2>Lost numbers can't be recovered</h2>
+        <p>We only keep hashes of numbers, so we can't look a number up or send it to you, and there's no email to send it to. Keep the business number printed or in a password manager.</p>
+        <ul>
+          <li><strong>A person loses their member number:</strong> an Owner gives them a new one, in Orvel or on the website. The old one stops working.</li>
+          <li><strong>An Owner loses theirs:</strong> another Owner, or the business number on the website, gives them a new one.</li>
+          <li><strong>The business number and every Owner's number are lost:</strong> nobody can manage that account any more. Your records are still on your computers; make a new account and link them to it.</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-bar">
+      <a class="wordmark" href="index.html"><img src="img/mark.svg" alt="" width="24" height="24">Orvel</a>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="index.html">Home</a>
+        <a href="index.html#download">Download</a>
+        <a href="help.html">Help</a>
+        <a href="privacy.html">Privacy</a>{{source_links}}
+      </nav>
+      <p class="footer-legal">Version {{version}}. Open source. Your data stays yours.</p>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{% load suite_ui %}
+<section class="flow guide" aria-labelledby="guide-title">
+  <div class="guide-head">
+    <div>
+      <h2 id="guide-title">Get started</h2>
+      <p class="muted">A few steps to set up {{ business_name }}, in the order that works best. Each one ticks itself off once it's done.</p>
+    </div>
+    <div class="guide-progress">
+      <span>{{ guide.done }} of {{ guide.total }} done</span>
+      <progress max="{{ guide.total }}" value="{{ guide.done }}" aria-label="Steps done">{{ guide.done }} of {{ guide.total }}</progress>
+      <form method="post" action="{% url 'guide_hide' %}" class="inline">{% csrf_token %}<button type="submit" class="link">Hide the guide</button></form>
+    </div>
+  </div>
+  {% include "guide/_steps.html" %}
+</section>

@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     "contacts",
     "dbaudit",  # the database's own rules and change log (Postgres only)
     "filestore",  # uploads kept in the database in team mode (core.storage)
+    "guide",  # the getting-started checklist on the dashboard
     # Switchable modules: always installed, switched on per business (core.modules)
     "modules.crm",
     "modules.orders",
@@ -129,6 +130,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.LoginRequiredMiddleware",
     "core.two_factor.RequireTwoFactorMiddleware",  # when Owners require two-step sign-in
     "core.accounts.RequirePasswordChangeMiddleware",  # after a temporary password
+    "core.account_middleware.AccountMiddleware",  # Orvel account: enrol, read-only, revoked
     "core.modules.ModuleGuardMiddleware",  # 404 for modules that are switched off
     "core.audit.AuditContextMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
@@ -150,6 +152,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "core.context_processors.suite",
+                "core.account_middleware.banner",
             ],
         },
     },
@@ -211,6 +214,16 @@ SUITE_DAILY_STATE = BASE_DIR / "daily.json"  # set in desktop/server settings
 # when it's there, the team database. None: not available / not in use.
 SUITE_TEAM_DIR = None
 SUITE_TEAM = None
+
+# Orvel accounts (core.orvel_account): the accounts server. Empty means
+# local-only (no account checks): the default here, for servers, Docker and
+# tests; the desktop app sets Orvel's own. SUITE_ACCOUNTS_KEYS names a folder
+# of extra trusted public keys (a self-hosted server); SUITE_ACCOUNTS_DIR is
+# where this computer keeps device keys and tokens (desktop/server settings:
+# the data folder's orvel-account/).
+SUITE_ACCOUNTS_URL = env_str("SUITE_ACCOUNTS_URL", "")
+SUITE_ACCOUNTS_KEYS = env_str("SUITE_ACCOUNTS_KEYS", "")
+SUITE_ACCOUNTS_DIR = None
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

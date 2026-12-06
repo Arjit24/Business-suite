@@ -1,0 +1,117 @@
+# The Orvel accounts server on its VPS: gunicorn behind Caddy, Postgres 16, a daily-jobs loop,
+# and restic for backups (run by backup.sh, not kept running). See docs/ACCOUNTS_SERVER.md.
+#
+#   cd accounts_server/deploy
+#   cp env.example .env && chmod 600 .env   # then fill it in; it never goes in the repo
+#   docker compose up -d --build
+#
+# Only Caddy publishes a port (443). Cloudflare is the only client it accepts: Caddy demands
+# Cloudflare's origin-pull client certificate (Authenticated Origin Pulls). No access logs
+# anywhere: gunicorn's is off (gunicorn.conf.py), Caddy has no `log` directive for the site.
+name: orvel-accounts
+
+x-app-environment: &app-environment
+  ACCOUNTS_PEPPER: ${ACCOUNTS_PEPPER:?set ACCOUNTS_PEPPER in deploy/.env}
+  ACCOUNTS_SIGNING_KEYS: ${ACCOUNTS_SIGNING_KEYS:?set ACCOUNTS_SIGNING_KEYS in deploy/.env}
+  DATABASE_URL: postgres://accounts:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}@db:5432/accounts
+  ACCOUNTS_SECRET_KEY: ${ACCOUNTS_SECRET_KEY:-}
+  ACCOUNTS_WEBSITE_URL: ${ACCOUNTS_WEBSITE_URL:-}
+  ACCOUNTS_TURNSTILE_REQUIRED: ${ACCOUNTS_TURNSTILE_REQUIRED:-1}
+  ACCOUNTS_TURNSTILE_SECRET: ${ACCOUNTS_TURNSTILE_SECRET:-}
+  ACCOUNTS_TURNSTILE_SITE_KEY: ${ACCOUNTS_TURNSTILE_SITE_KEY:-}
+  # 127.0.0.1 is for the container's own health check.
+  ACCOUNTS_ALLOWED_HOSTS: ${ACCOUNTS_DOMAIN:?set ACCOUNTS_DOMAIN in deploy/.env},127.0.0.1
+  # Cloudflare's header, trusted because only Cloudflare reaches Caddy; used only for the
+  # in-memory rate limits, never stored or logged.
+  ACCOUNTS_CLIENT_IP_HEADER: HTTP_CF_CONNECTING_IP
+  ACCOUNTS_HSTS_SECONDS: ${ACCOUNTS_HSTS_SECONDS:-31536000}
+  ACCOUNTS_SYNC_DAYS: ${ACCOUNTS_SYNC_DAYS:-2}
+  ACCOUNTS_READ_ONLY_DAYS: ${ACCOUNTS_READ_ONLY_DAYS:-14}
+
+services:
+  db:
+    image: postgres:16.11-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: accounts
+      POSTGRES_USER: accounts
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+    volumes:
+      - db:/var/lib/postgresql/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "accounts", "-d", "accounts"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: orvel-accounts:latest
+    restart: unless-stopped
+    command: serve  # migrate, then gunicorn
+    environment: *app-environment
+    depends_on:
+      db:
+        condition: service_healthy
+    # backend reaches the database; frontend is Caddy's network and the way out to Turnstile.
+    networks: [backend, frontend]
+
+  jobs:
+    image: orvel-accounts:latest
+    restart: unless-stopped
+    command: jobs  # manage.py prune once a day
+    environment: *app-environment
+    healthcheck:
+      disable: true
+    depends_on:
+      app:
+        condition: service_healthy
+    networks: [backend]
+
+  caddy:
+    image: caddy:2.10.2-alpine
+    restart: unless-stopped
+    ports:
+      # 443 on the VPS. Locally: ACCOUNTS_HTTPS_PORT=127.0.0.1:8443 (see docs/ACCOUNTS_SERVER.md).
+      - ${ACCOUNTS_HTTPS_PORT:-443}:443
+    environment:
+      ACCOUNTS_DOMAIN: ${ACCOUNTS_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # origin.pem/origin.key (Cloudflare Origin CA certificate) and origin-pull-ca.pem
+      # (Cloudflare's client CA for Authenticated Origin Pulls). Not in the repo.
+      - ./certs:/certs:ro
+      - caddy-data:/data
+    depends_on:
+      app:
+        condition: service_healthy
+    networks: [frontend]
+
+  # Backups (backup.sh, restore.sh). Not started by `up`: `docker compose run --rm restic …`.
+  restic:
+    image: restic/restic:0.18.1
+    profiles: [tools]
+    environment:
+      RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:-}
+      RESTIC_PASSWORD: ${RESTIC_PASSWORD:-}
+      AWS_ACCESS_KEY_ID: ${RESTIC_R2_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${RESTIC_R2_SECRET_ACCESS_KEY:-}
+      AWS_DEFAULT_REGION: auto
+    hostname: orvel-accounts
+    volumes:
+      - restic-cache:/root/.cache/restic
+    networks: [outside]
+
+networks:
+  backend:
+    internal: true  # the database has no way out
+  frontend: {}
+  outside: {}
+
+volumes:
+  db:
+  caddy-data:
+  restic-cache:

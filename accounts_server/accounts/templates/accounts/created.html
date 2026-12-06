@@ -1,0 +1,34 @@
+{% extends "accounts/base.html" %}
+{% block title %}Your Orvel numbers{% endblock %}
+{% block content %}
+<h1>Your Orvel account is ready</h1>
+<p class="flash warning"><strong>Save both numbers now.</strong> This page can't be shown again and Orvel can't look them up for you.</p>
+<p class="number"><span>Business number: keep it safe, like a master key</span><code id="business-number">{{ business_number }}</code></p>
+<p class="number"><span>Your member number, as the Owner</span><code id="member-number">{{ member_number }}</code></p>
+<div class="actions">
+  <button type="button" data-print>Print</button>
+  <button type="button" class="secondary" data-copy="member-number">Copy member number</button>
+  <button type="button" class="secondary" data-copy="business-number">Copy business number</button>
+</div>
+<p><strong>Next:</strong> go back to Orvel's setup page and type your member number. You can close this page once both numbers are saved.</p>
+<p class="muted">Each person you add later gets their own member number from Orvel. Your business number lets you manage the account if you ever lose your member number.</p>
+<script nonce="{{ nonce }}">
+  document.querySelector("[data-print]").addEventListener("click", () => window.print());
+  document.querySelectorAll("[data-copy]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const field = document.getElementById(button.dataset.copy);
+      try {
+        await navigator.clipboard.writeText(field.textContent.trim());
+        button.textContent = "Copied";
+      } catch (error) {
+        // No clipboard access: select the number so Ctrl+C or Cmd+C copies it.
+        const range = document.createRange();
+        range.selectNodeContents(field);
+        window.getSelection().removeAllRanges();
+        window.getSelection().addRange(range);
+        button.textContent = "Selected: press Ctrl+C or \u2318C";
+      }
+    });
+  });
+</script>
+{% endblock %}

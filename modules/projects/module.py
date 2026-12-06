@@ -37,4 +37,5 @@ manifest = ModuleManifest(
         MenuItem("New project", "projects:project_create", "manage_projects", "folder-kanban"),
         MenuItem("Log time", "projects:time_create", "log_time", "clock"),
     ),
+    hooks={"guide.steps": "modules.projects.guide.steps"},
 )

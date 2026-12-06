@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}Business number{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="{% url 'users' %}">Users</a></li><li>Business number</li></ul></nav>
+<article class="narrow">
+  <h1>{% icon "building-2" %} Business number</h1>
+  <p>Keep your Orvel business number on this computer, locked under your password. Orvel then gets people's names encrypted with it (only you can read them on Orvel's Owner pages), and it confirms you're the Owner when this computer's own Owner check can't. It's never sent anywhere else, and nobody else here can open it.</p>
+  {% if kept %}<p class="flash flash-info">{% icon "info" %}<span>It's kept on this computer for you.</span></p>{% endif %}
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {{ form.as_div }}
+    <div class="actions"><button type="submit">{% if kept %}Replace it{% else %}Keep it here{% endif %}</button>
+      <a role="button" class="secondary" href="{% url 'users' %}">Cancel</a></div>
+  </form>
+  {% if kept %}
+  <form method="post" onsubmit="return confirm('Stop keeping the business number on this computer?')">{% csrf_token %}<input type="hidden" name="action" value="forget">
+    <button type="submit" class="danger-outline">Stop keeping it here</button>
+  </form>
+  {% endif %}
+</article>
+{% endblock %}
