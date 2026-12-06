@@ -215,6 +215,7 @@ USER_PUBLIC_COLUMNS = (
     "date_joined",
     "last_login",
     "must_change_password",
+    "orvel_member_id",  # the accounts server's random id, not a secret
 )
 # What a person changes on their own row: signing in, their own password.
 # The password is read through orvel_gate.password_of (core.db_backends.team).
