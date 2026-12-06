@@ -299,6 +299,23 @@ def revoke_device(business: Business, device_id) -> None:
     )
 
 
+def close_business(business: Business) -> Business:
+    """Close the account for good: the business, every member and every device answer
+    ``revoked`` from now on, and the encrypted labels are deleted. Can't be undone."""
+    now = timezone.now()
+    with transaction.atomic():
+        business = Business.objects.select_for_update().get(pk=business.pk)
+        if not business.is_active:
+            raise revoked()
+        Device.objects.filter(member__business=business, status=Device.Status.ACTIVE).update(
+            status=Device.Status.REVOKED, updated_at=now
+        )
+        business.members.update(status=Member.Status.REVOKED, label=None, updated_at=now)
+        business.status = Business.Status.CLOSED
+        business.save()
+    return business
+
+
 def prune() -> tuple[int, int]:
     now = timezone.now()
     challenges, _ = Challenge.objects.filter(expires_at__lte=now).delete()

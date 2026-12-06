@@ -70,6 +70,7 @@ padding; times are RFC 3339 in UTC; errors are `{"error": code, "detail": text}`
 | `PATCH /v1/members/<id>` | any of `role`, `label`, `status: "revoked"` | the member |
 | `POST /v1/members/<id>/reissue` | | `member_id`, `member_number` (old number and devices revoked) |
 | `DELETE /v1/devices/<id>` | | 204 |
+| `POST /v1/business/close` | | `business_id`, `status: "closed"`; can't be undone |
 | `GET /v1/keys` | | `current`, `keys` (kid, public_key, endorsed_by, endorsement) |
 
 **Device signatures.** For `/v1/tokens` the device signs
