@@ -1,10 +1,22 @@
 from accounts import pages
-from django.http import JsonResponse
+from django.db import connection
+from django.http import HttpResponse, JsonResponse
 from django.urls import include, path
+from django.views.decorators.cache import never_cache
+
+
+@never_cache
+def healthz(request):
+    """For uptime checks and the container's health check: the database answers."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT 1")
+    return HttpResponse("ok", content_type="text/plain")
+
 
 urlpatterns = [
     path("v1/", include("accounts.urls")),
     path("new", pages.new_account, name="new_account"),  # the app's setup page links here
+    path("healthz", healthz, name="healthz"),
 ]
 
 
