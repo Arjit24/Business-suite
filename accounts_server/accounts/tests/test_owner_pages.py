@@ -12,16 +12,38 @@ import pytest
 from django.conf import settings
 from django.test import Client
 
-from accounts import numbers, owner
+from accounts import numbers, owner, services
 from accounts.models import Business, Device, FailedAttempt, Member
+from accounts.signing import b64encode
 
 COOKIE = "__Host-orvel-owner"
 ADDRESS = "203.0.113.42"
 
 
+PROOF = bytes(range(32))  # what a browser derives from the password (owner.js)
+WRAPPED = bytes(60)  # a wrapped label key, opaque to the server
+
+
+def with_password(business, proof=PROOF) -> str:
+    """Give the business a website password; returns its business ID."""
+    found = Business.objects.get(pk=business["business_id"])
+    services.set_website_password(found, proof, WRAPPED)
+    return found.public_id
+
+
+def sign_in_form(business, proof=PROOF, **extra) -> dict:
+    public_id = Business.objects.get(pk=business["business_id"]).public_id
+    return {"business_id": public_id, "proof": b64encode(proof), **extra}
+
+
 @pytest.fixture
-def signed_in(client, business):
-    response = client.post("/", {"business_number": business["business_number"]})
+def password(business):
+    return with_password(business)
+
+
+@pytest.fixture
+def signed_in(client, business, password):
+    response = client.post("/", sign_in_form(business))
     assert response.status_code == 302 and response["Location"] == "/members"
     return client
 
@@ -40,7 +62,11 @@ def test_sign_in_page(client, db):
     response = client.get("/")
     page = response.content.decode()
     assert response.status_code == 200
-    assert 'name="business_number"' in page and "csrfmiddlewaretoken" in page
+    assert 'name="business_id"' in page and 'name="proof"' in page
+    assert "csrfmiddlewaretoken" in page
+    # The password field has no name: the browser never posts the password itself.
+    assert 'type="password" id="password"' in page and 'name="password"' not in page
+    assert 'href="/reset"' in page and 'href="/new"' in page
     assert '<script src="/owner.js" defer></script>' in page
     assert "no-store" in response["Cache-Control"]
     policy = response["Content-Security-Policy"]
@@ -53,59 +79,80 @@ def test_sign_in_page(client, db):
     assert COOKIE not in response.cookies
 
 
-def test_signing_in_sets_a_signed_cookie_without_the_number(client, business):
-    typed = business["business_number"].lower().replace("-", " ")
-    response = client.post("/", {"business_number": typed})
+def test_signing_in_sets_a_signed_cookie(client, business, password):
+    typed = numbers.display_business_id(password)  # with the dash, as shown
+    response = client.post("/", {"business_id": f" {typed} ", "proof": b64encode(PROOF)})
     assert response.status_code == 302 and response["Location"] == "/members"
     cookie = response.cookies[COOKIE]
     assert cookie["secure"] and cookie["httponly"] and cookie["samesite"] == "Strict"
     assert cookie["path"] == "/" and not cookie["domain"]
     assert int(cookie["max-age"]) == settings.ACCOUNTS_OWNER_IDLE_SECONDS
-    plain = numbers.normalise(business["business_number"], "B")
-    assert plain not in cookie.value and business["business_number"] not in cookie.value
+    assert b64encode(PROOF) not in cookie.value
     # Signed in: the sign-in page sends the Owner on.
     assert client.get("/")["Location"] == "/members"
 
 
-def test_wrong_numbers(client, business):
-    assert client.post("/", {"business_number": "hello"}).status_code == 400
-    unknown = client.post("/", {"business_number": "B" + "0" * 19})
-    assert unknown.status_code == 401 and b"No account has that business number" in unknown.content
-    member = client.post("/", {"business_number": business["member_number"]})
-    assert member.status_code == 400  # a member number doesn't open the Owner pages
+def test_the_server_keeps_only_a_hash_of_the_proof(business, password):
+    found = Business.objects.get(pk=business["business_id"])
+    assert found.password_hash.startswith("scrypt1$")
+    assert b64encode(PROOF) not in found.password_hash and PROOF.hex() not in found.password_hash
+    assert services.proof_matches(found.password_hash, PROOF)
+    assert not services.proof_matches(found.password_hash, bytes(32))
+    # The same proof hashes differently each time (its own salt).
+    assert services.hash_proof(PROOF) != services.hash_proof(PROOF)
+
+
+def test_wrong_ids_and_passwords(client, business, password):
+    assert client.post("/", sign_in_form(business, business_id="hello")).status_code == 400
+    assert client.post("/", sign_in_form(business, business_id="B" * 10)).status_code == 400
+    wrong = client.post("/", sign_in_form(business, proof=bytes(32)))
+    assert wrong.status_code == 401 and b"don&#x27;t match" in wrong.content
+    # An unknown ID gets the same answer as a wrong password.
+    unknown = client.post("/", sign_in_form(business, business_id="0" * 10))
+    message = re.search(rb'role="alert">([^<]+)<', wrong.content)[1]
+    assert unknown.status_code == 401 and message in unknown.content
+    # Without JavaScript there is no proof.
+    plain = client.post("/", {"business_id": password, "password": "hunter22hunter"})
+    assert plain.status_code == 400 and b"needs JavaScript" in plain.content
     assert COOKIE not in client.cookies or not client.cookies[COOKIE].value
     assert client.get("/members").status_code == 302
 
 
-def test_failed_tries_per_number_slow_down(client, business, settings):
+def test_no_password_yet(client, business):
+    response = client.post("/", sign_in_form(business))
+    assert response.status_code == 401 and b"Set one with your business number" in response.content
+
+
+def test_failed_tries_per_business_id_slow_down(client, api, business, password, settings):
     settings.ACCOUNTS_RATE_LIMITS = {**settings.ACCOUNTS_RATE_LIMITS, "sign_in": (100, 60)}
-    wrong = "B" + "1" * 19
     for _ in range(settings.ACCOUNTS_FAILURES_BEFORE_DELAY):
-        assert client.post("/", {"business_number": wrong}).status_code == 401
-    blocked = client.post("/", {"business_number": wrong})
+        assert client.post("/", sign_in_form(business, proof=bytes(32))).status_code == 401
+    blocked = client.post("/", sign_in_form(business))  # even the right password waits
     assert blocked.status_code == 429 and int(blocked["Retry-After"]) > 0
     assert b"Too many wrong tries" in blocked.content
-    # Counted under an HMAC of the number, with nothing about who tried.
+    # Counted under an HMAC of the ID, with nothing about who tried.
     attempt = FailedAttempt.objects.get()
-    assert wrong not in attempt.key_hash and attempt.failures >= 5
-    # Another number isn't held up by it.
-    assert client.post("/", {"business_number": business["business_number"]}).status_code == 302
+    assert password not in attempt.key_hash and attempt.failures >= 5
+    # Another business isn't held up by it.
+    other = api.create_business()
+    with_password(other)
+    assert client.post("/", sign_in_form(other)).status_code == 302
 
 
-def test_per_address_limit(client, business, settings):
+def test_per_address_limit(client, business, password, settings):
     settings.ACCOUNTS_RATE_LIMITS = {**settings.ACCOUNTS_RATE_LIMITS, "sign_in": (2, 60)}
     for _ in range(2):
-        client.post("/", {"business_number": "B" + "2" * 19})
-    response = client.post("/", {"business_number": business["business_number"]})
+        client.post("/", sign_in_form(business, proof=bytes(32)))
+    response = client.post("/", sign_in_form(business))
     assert response.status_code == 429 and int(response["Retry-After"]) > 0
     # Another address is counted on its own.
     other = Client(REMOTE_ADDR="198.51.100.7")
-    assert other.post("/", {"business_number": business["business_number"]}).status_code == 302
+    assert other.post("/", sign_in_form(business)).status_code == 302
 
 
-def test_closed_business_cant_sign_in(client, api, business):
+def test_closed_business_cant_sign_in(client, api, business, password):
     api.as_business("POST", "/v1/business/close", business["business_number"])
-    response = client.post("/", {"business_number": business["business_number"]})
+    response = client.post("/", sign_in_form(business))
     assert response.status_code == 403 and b"closed" in response.content
 
 
@@ -166,29 +213,28 @@ def token_from(response) -> str:
     return re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', response.content.decode())[1]
 
 
-def test_sign_in_needs_the_csrf_token(business):
+def test_sign_in_needs_the_csrf_token(business, password):
     client = csrf_client()
-    refused = client.post("/", {"business_number": business["business_number"]})
+    refused = client.post("/", sign_in_form(business))
     assert refused.status_code == 403 and b"form expired" in refused.content
     assert "Content-Security-Policy" in refused
     token = token_from(client.get("/"))
-    response = client.post(
-        "/", {"business_number": business["business_number"], "csrfmiddlewaretoken": token}
-    )
+    response = client.post("/", sign_in_form(business, csrfmiddlewaretoken=token))
     assert response.status_code == 302
 
 
-def test_actions_need_the_csrf_token(api, business):
+def test_actions_need_the_csrf_token(api, business, password):
     staff = add(api, business)
     client = csrf_client()
     token = token_from(client.get("/"))
-    client.post("/", {"business_number": business["business_number"], "csrfmiddlewaretoken": token})
+    client.post("/", sign_in_form(business, csrfmiddlewaretoken=token))
     path = f"/members/{staff['member_id']}"
     for url, data in (
         (f"{path}/role", {"role": "owner"}),
         (f"{path}/revoke", {}),
         (f"{path}/reissue", {}),
         ("/close", {"business_number": business["business_number"]}),
+        ("/reset", {"business_number": business["business_number"]}),
         ("/sign-out", {}),
     ):
         assert client.post(url, data).status_code == 403, url
@@ -216,7 +262,7 @@ def test_the_api_needs_no_csrf_token(business):
 # --- The members page ------------------------------------------------------------------------
 
 
-def test_members_page(signed_in, api, business):
+def test_members_page(signed_in, api, business, password):
     staff = add(api, business, "staff", label="bm9uY2Vub25jZW5vbmNlY2lwaGVydGV4dA")
     enrolled, _key = api.enrol(staff["member_number"])
     api.refresh(business["device_id"], business["key"])
@@ -225,7 +271,9 @@ def test_members_page(signed_in, api, business):
     assert response.status_code == 200
     assert "no-store" in response["Cache-Control"]
     assert response["Referrer-Policy"] == "same-origin"
-    assert business["business_id"] in page
+    # The business ID, and the name and wrapped label key for the browser to open.
+    assert numbers.display_business_id(password) in page
+    assert f'data-wrapped-key="{b64encode(WRAPPED)}"' in page and "No name set" in page
     # The label as ciphertext for the browser, the last four characters otherwise.
     assert 'data-label="bm9uY2Vub25jZW5vbmNlY2lwaGVydGV4dA"' in page
     assert business["member_number"][-4:] in page and staff["member_number"][-4:] in page
@@ -325,7 +373,8 @@ def test_remove_a_device(signed_in, api, business):
 
 def test_close_needs_the_number_again(signed_in, api, business):
     page = signed_in.get("/close")
-    assert page.status_code == 200 and business["business_id"] in page.content.decode()
+    shown = numbers.display_business_id(Business.objects.get().public_id)
+    assert page.status_code == 200 and shown in page.content.decode()
     other = api.create_business()
     for typed in ("", "nonsense", other["business_number"]):
         response = signed_in.post("/close", {"business_number": typed})
@@ -378,12 +427,13 @@ def captured():
     handler.setStream(old)
 
 
-def test_pages_log_no_address_or_number(captured, business, monkeypatch, settings):
+def test_pages_log_no_address_or_number(captured, business, password, monkeypatch, settings):
     settings.DEBUG = False
     client = Client(REMOTE_ADDR=ADDRESS, HTTP_CF_CONNECTING_IP=ADDRESS)
     client.raise_request_exception = False
-    client.post("/", {"business_number": "B" + "3" * 19})  # a wrong try
-    client.post("/", {"business_number": business["business_number"]})
+    client.post("/reset", {"business_number": "B" + "3" * 19})  # a wrong try
+    client.post("/", sign_in_form(business, proof=bytes(32)))  # and a wrong password
+    client.post("/", sign_in_form(business))
 
     def explode(*args, **kwargs):
         raise RuntimeError(f"unexpected near {ADDRESS}")
@@ -393,7 +443,7 @@ def test_pages_log_no_address_or_number(captured, business, monkeypatch, setting
     output = captured.getvalue()
     assert "unexpected" in output
     assert ADDRESS not in output and business["business_number"] not in output
-    assert "B3333" not in output
+    assert "B3333" not in output and b64encode(PROOF) not in output
     stored = " ".join(
         str(value)
         for model in (FailedAttempt, Business, Member, Device)

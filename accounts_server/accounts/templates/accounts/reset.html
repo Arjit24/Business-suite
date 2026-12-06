@@ -1,0 +1,15 @@
+{% extends "accounts/base.html" %}
+{% block title %}Set your password · Orvel account{% endblock %}
+{% block content %}
+<h1>Set or reset your website password</h1>
+<p>Type your <strong>business number</strong>: the one that starts with B, shown when the account was made. It's the master key to your account, so it can always set a new password.</p>
+<p class="muted">An Owner who keeps the business number in Orvel can also do this there: Users → Business number → Website password.</p>
+{% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" action="/reset" data-reset-number>
+  {% csrf_token %}
+  <label for="business-number">Business number</label>
+  <input type="text" class="code" id="business-number" name="business_number" placeholder="BXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+  <button type="submit">Next</button>
+</form>
+<p style="margin-top:18px"><a href="/">Back to sign in</a></p>
+{% endblock %}

@@ -4,9 +4,11 @@
 {% block header_actions %}{% include "accounts/_signed_in.html" %}{% endblock %}
 {% block content %}
 <h1>Your Orvel account</h1>
+<p class="business-name"{% if name %} data-name="{{ name }}"{% endif %}{% if wrapped_key %} data-wrapped-key="{{ wrapped_key }}"{% endif %}>{% if name %}Name locked{% else %}No name set{% endif %}</p>
 <div class="meta muted">
-  <span>Business id <code>{{ business.id }}</code></span>
+  <span>Business ID <code>{{ business_id }}</code></span>
   <span>Made {{ business.created_at|date:"j M Y" }}</span>
+  <a href="/reset">Change password or name</a>
 </div>
 {% if done %}<p class="flash success" role="status">{{ done }}</p>{% endif %}
 {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
@@ -14,7 +16,7 @@
 <form class="unlock" data-unlock hidden>
   <label for="unlock-number">Show people's names</label>
   <p class="muted">Names are encrypted by the app; your browser opens them with the business number. It isn't sent anywhere.</p>
-  <input type="text" id="unlock-number" name="business_number" placeholder="BXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false">
+  <input type="text" class="code" id="unlock-number" name="business_number" placeholder="BXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false">
   <button type="submit" class="secondary small">Show names</button>
   <span class="muted" data-unlock-error role="status"></span>
 </form>

@@ -26,6 +26,8 @@ urlpatterns = [
     path("members/<uuid:member_id>/reissue", owner.reissue, name="owner_reissue"),
     path("devices/<uuid:device_id>/remove", owner.remove_device, name="owner_remove_device"),
     path("close", owner.close, name="owner_close"),
+    path("reset", owner.reset, name="owner_reset"),
+    path("reset/password", owner.set_password, name="owner_set_password"),
     path("owner.js", owner.script, name="owner_script"),
 ]
 
