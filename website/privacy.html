@@ -23,6 +23,7 @@
         <a href="#server">Account server</a>
         <a href="#lost">Lost numbers</a>
         <a href="{{accounts_url}}">Sign in</a>
+        <a href="{{accounts_url}}new">Create account</a>
       </nav>
       <a class="btn btn-small" href="index.html#download">Download</a>
     </div>
@@ -43,10 +44,10 @@
 
       <section id="server">
         <h2>The account server</h2>
-        <p>Every business has an Orvel account, run by us at <code>accounts.ariv24.com</code>. Like a numbered account, it has no name, email, phone number or password: a <strong>business number</strong> for the business, and a <strong>member number</strong> for each person.</p>
+        <p>Every business has an Orvel account, run by us at <code>accounts.ariv24.com</code>. Like a numbered account, it has no email or phone number: a <strong>business number</strong> for the business, and a <strong>member number</strong> for each person. To use the Owner pages on this website, the business also gets a short <strong>business ID</strong> and a website password.</p>
         <h3>What it keeps</h3>
         <ul>
-          <li><strong>For each business:</strong> a random id, a keyed hash of the business number (not the number itself), when it was made, and whether it's open or closed.</li>
+          <li><strong>For each business:</strong> a random id, its business ID (10 digits, not a secret), a keyed hash of the business number (not the number itself), when it was made, and whether it's open or closed. With a website password: a hash of a check your browser makes from the password (never the password itself), when it was set, and the business's name and a key for people's names, both encrypted in your browser or in the app first, so the server can't read them.</li>
           <li><strong>For each person:</strong> a random id, their business, a keyed hash of their member number and its last four characters, their role (Owner, Manager or Staff), whether the number works, and a label the app encrypts before sending it. The label holds the person's name so the Owner can see it here, but only someone with the business number can read it: the server can't.</li>
           <li><strong>For each computer:</strong> a random id, a public key the app made, when it was added and when it last checked in.</li>
         </ul>
@@ -60,7 +61,7 @@
         <h3>Cloudflare</h3>
         <p>The account server and this website are reached through Cloudflare, our hosting and security provider. Like any network in between, Cloudflare sees visitors' IP addresses to deliver pages and block attacks. It also runs the spam check when a new account is made, without being sent your address by us.</p>
         <h3>Signing in on the website</h3>
-        <p>Owners can sign in with the business number to see who has a number, change roles and switch numbers or computers off. Signing in sets a cookie that keeps you signed in for up to 30 minutes of quiet; it holds the business's random id and nothing else. Names are unlocked in your browser with the business number, which isn't sent to us for that or kept.</p>
+        <p>Owners sign in with the business ID and the website password to see the business's name, who has a number, change roles and switch numbers or computers off. Your browser turns the password into a key, which stays with you, and a check, which is all we get; the key opens the names in your browser. The business number sets or resets the password. Signing in sets a cookie that keeps you signed in for up to 30 minutes of quiet; it holds the business's random id and nothing else, and a new password ends it.</p>
         <h3>Closing an account</h3>
         <p>An Owner can close the account on the website. Every number stops working and the encrypted names are deleted. Your records stay where they always were.</p>
       </section>
@@ -71,6 +72,7 @@
         <ul>
           <li><strong>A person loses their member number:</strong> an Owner gives them a new one, in Orvel or on the website. The old one stops working.</li>
           <li><strong>An Owner loses theirs:</strong> another Owner, or the business number on the website, gives them a new one.</li>
+          <li><strong>The website password is forgotten:</strong> set a new one with the business number, or from the app on a computer that keeps the business number.</li>
           <li><strong>The business number and every Owner's number are lost:</strong> nobody can manage that account any more. Your records are still on your computers; make a new account and link them to it.</li>
         </ul>
       </section>
