@@ -132,29 +132,48 @@ class FakeAccountsServer:
                 "endorsement": None,
             }
         ]
-        self.members: dict[str, dict] = {}  # number → {id, business, role, status}
+        self.businesses: dict[str, str] = {}  # id → business number
+        self.members: dict[str, dict] = {}  # number → {id, business, role, status, label}
         self.devices: dict[str, dict] = {}  # id → {member, public_key, status}
         self.nonces: set[str] = set()
         self.down = False
         self.calls: list[tuple[str, str]] = []
+        self.headers: list[dict] = []  # the headers of each call, in order
 
     # --- test controls
 
-    def add_business(self) -> str:
-        import secrets
-
-        return "b_" + secrets.token_hex(8)
-
-    def add_member(self, business: str, role: str = "owner") -> str:
+    @staticmethod
+    def _number(kind: str) -> str:
         import secrets
 
         alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
-        number = "M" + "".join(secrets.choice(alphabet) for _ in range(19))
+        return kind + "".join(secrets.choice(alphabet) for _ in range(19))
+
+    def add_business(self) -> str:
+        """A business id (its number: `business_number(id)`)."""
+        import secrets
+
+        bid = "b_" + secrets.token_hex(8)
+        self.businesses[bid] = self._number("B")
+        return bid
+
+    def business_number(self, bid: str) -> str:
+        return self.businesses[bid]
+
+    def by_id(self, member_id: str) -> tuple[str, dict]:
+        """(number, member) for a member id."""
+        return next((n, m) for n, m in self.members.items() if m["id"] == member_id)
+
+    def add_member(self, business: str, role: str = "owner", label=None) -> str:
+        import secrets
+
+        number = self._number("M")
         self.members[number] = {
             "id": "m_" + secrets.token_hex(8),
             "business": business,
             "role": role,
             "status": "active",
+            "label": label,
         }
         return number
 
@@ -164,7 +183,14 @@ class FakeAccountsServer:
         return self.members[orvel_account.normalize_number(number)]
 
     def revoke(self, number: str) -> None:
-        self.member(number)["status"] = "revoked"
+        member = self.member(number)
+        member["status"] = "revoked"
+        self._revoke_devices(member)
+
+    def _revoke_devices(self, member: dict) -> None:
+        for device in self.devices.values():
+            if device["member"] == member["id"]:
+                device["status"] = "revoked"
 
     def set_role(self, number: str, role: str) -> None:
         self.member(number)["role"] = role
@@ -215,7 +241,7 @@ class FakeAccountsServer:
 
     # --- the API
 
-    def __call__(self, method: str, url: str, body: dict | None):
+    def __call__(self, method: str, url: str, body: dict | None, headers: dict | None = None):
         import secrets
 
         from cryptography.exceptions import InvalidSignature
@@ -225,8 +251,11 @@ class FakeAccountsServer:
 
         path = url.removeprefix(self.URL)
         self.calls.append((method, path))
+        self.headers.append(dict(headers or {}))
         if self.down:
             raise OSError("Network is unreachable")
+        if path.startswith(("/v1/members", "/v1/devices/")):
+            return self._owner_action(method, path, body, headers or {})
         body = body or {}
         if (method, path) == ("GET", "/v1/keys"):
             return 200, {"current": self.kid, "keys": self.keys}
@@ -274,6 +303,124 @@ class FakeAccountsServer:
             if device["status"] != "active" or member["status"] != "active":
                 return 403, {"error": "revoked", "detail": "Revoked."}
             return 200, {"token": self.token_for(device_id)}
+        return 404, {"error": "not_found", "detail": "Not found."}
+
+    # --- Owner actions (authorised by the business number or an Owner's device)
+
+    def _owner_business(self, method, path, body, headers):
+        from cryptography.exceptions import InvalidSignature
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+        from core import account_tokens, orvel_account
+
+        authorization = headers.get("Authorization", "")
+        if authorization.startswith("Business "):
+            try:
+                number = orvel_account.normalize_number(
+                    authorization.removeprefix("Business "), prefix="B"
+                )
+            except orvel_account.AccountError:
+                return None
+            return next((b for b, n in self.businesses.items() if n == number), None)
+        device_id = headers.get("Orvel-Device", "")
+        nonce = headers.get("Orvel-Nonce", "")
+        device = self.devices.get(device_id)
+        if device is None or nonce not in self.nonces:
+            return None
+        self.nonces.discard(nonce)
+        message = account_tokens.request_message(
+            device_id, nonce, method, path, orvel_account.encode_body(body)
+        )
+        try:
+            Ed25519PublicKey.from_public_bytes(account_tokens.b64d(device["public_key"])).verify(
+                account_tokens.b64d(headers.get("Orvel-Signature", "")), message
+            )
+        except (InvalidSignature, ValueError):
+            return None
+        member = next(m for m in self.members.values() if m["id"] == device["member"])
+        if device["status"] != "active" or member["status"] != "active":
+            return None
+        if member["role"] != "owner":
+            return None
+        return member["business"]
+
+    def _member_json(self, number, member):
+        from datetime import UTC, datetime
+
+        return {
+            "id": member["id"],
+            "role": member["role"],
+            "status": member["status"],
+            "label": member.get("label"),
+            "number_tail": number[-4:],
+            "created_at": datetime(2026, 12, 1, tzinfo=UTC).isoformat(),
+            "devices": [
+                {"id": d, "status": v["status"], "created_at": None, "last_sync_at": None}
+                for d, v in self.devices.items()
+                if v["member"] == member["id"]
+            ],
+        }
+
+    def _last_owner(self, business, member) -> bool:
+        return not any(
+            m is not member
+            and m["business"] == business
+            and m["role"] == "owner"
+            and m["status"] == "active"
+            for m in self.members.values()
+        )
+
+    def _owner_action(self, method, path, body, headers):
+        business = self._owner_business(method, path, body, headers)
+        if business is None:
+            return 401, {"error": "not_authorised", "detail": "Not an Owner."}
+        body = body or {}
+        roles = ("owner", "manager", "staff")
+        mine = {n: m for n, m in self.members.items() if m["business"] == business}
+        if (method, path) == ("GET", "/v1/members"):
+            return 200, {
+                "business_id": business,
+                "members": [self._member_json(n, m) for n, m in mine.items()],
+            }
+        if (method, path) == ("POST", "/v1/members"):
+            if body.get("role") not in roles:
+                return 400, {"error": "bad_request", "detail": "role"}
+            number = self.add_member(business, body["role"], body.get("label"))
+            member = self.members[number]
+            return 201, {"member_id": member["id"], "member_number": number, "role": body["role"]}
+        parts = path.strip("/").split("/")  # v1 members <id> [reissue]
+        if parts[1] == "devices" and method == "DELETE":
+            device = self.devices.get(parts[2])
+            if device is None:
+                return 404, {"error": "not_found", "detail": "No such device."}
+            device["status"] = "revoked"
+            return 204, {}
+        found = next(((n, m) for n, m in mine.items() if m["id"] == parts[2]), None)
+        if found is None:
+            return 404, {"error": "not_found", "detail": "No such member."}
+        number, member = found
+        if method == "POST" and parts[3:] == ["reissue"]:
+            new = self._number("M")
+            del self.members[number]
+            self.members[new] = member
+            member["status"] = "active"
+            self._revoke_devices(member)
+            return 200, {"member_id": member["id"], "member_number": new}
+        if method == "PATCH":
+            role = body.get("role", member["role"])
+            status = body.get("status", member["status"])
+            if role not in roles or status not in ("active", "revoked"):
+                return 400, {"error": "bad_request", "detail": "Bad change."}
+            was_owner = member["role"] == "owner" and member["status"] == "active"
+            losing = was_owner and (role != "owner" or status != "active")
+            if losing and self._last_owner(business, member):
+                return 409, {"error": "last_owner", "detail": "Last Owner."}
+            member["role"], member["status"] = role, status
+            if "label" in body:
+                member["label"] = body["label"]
+            if status == "revoked":
+                self._revoke_devices(member)
+            return 200, self._member_json(number, member)
         return 404, {"error": "not_found", "detail": "Not found."}
 
     @contextlib.contextmanager

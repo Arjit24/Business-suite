@@ -168,13 +168,26 @@ def _ssl_context():
         return ssl.create_default_context()
 
 
-def _http(method: str, url: str, body: dict | None) -> tuple[int, dict]:
-    data = json.dumps(body).encode() if body is not None else None
+def encode_body(body: dict | None) -> bytes:
+    """The exact bytes sent for `body` (Owner requests sign their hash)."""
+    if body is None:
+        return b""
+    return json.dumps(body, separators=(",", ":"), sort_keys=True).encode()
+
+
+def _http(
+    method: str, url: str, body: dict | None, headers: dict | None = None
+) -> tuple[int, dict]:
+    data = encode_body(body) if body is not None else None
     request = urllib.request.Request(  # noqa: S310 (the accounts server's https URL)
         url,
         data=data,
         method=method,
-        headers={"Content-Type": "application/json", "Accept": "application/json"},
+        headers={
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            **(headers or {}),
+        },
     )
     try:
         with urllib.request.urlopen(  # noqa: S310
@@ -192,11 +205,20 @@ def _http(method: str, url: str, body: dict | None) -> tuple[int, dict]:
 _transport = _http
 
 
-def _call(method: str, path: str, body: dict | None = None) -> tuple[int, dict]:
+def request_path(path: str) -> str:
+    """The URL path the server sees for `path` (with any prefix of SUITE_ACCOUNTS_URL)."""
+    from urllib.parse import urlsplit
+
+    return urlsplit(server_url() + path).path
+
+
+def _call(
+    method: str, path: str, body: dict | None = None, headers: dict | None = None
+) -> tuple[int, dict]:
     if not server_url():
         raise Offline("This install isn't connected to Orvel accounts.")
     try:
-        status, answer = _transport(method, server_url() + path, body)
+        status, answer = _transport(method, server_url() + path, body, headers or {})
     except (OSError, ValueError) as error:
         raise Offline("Can't reach Orvel right now. Check the internet connection.") from error
     if not isinstance(answer, dict):
@@ -441,7 +463,9 @@ def signed_in(user, password: str) -> None:
     bid = business_id()
     state = device_state(user.pk)
     if state.get("revoked"):
-        return
+        # Signed in again (so the account is on here): start over with a new
+        # key; only a new member number (reissued by an Owner) enrols it.
+        state = {}
     private = _unlock(user.pk, password, state["lock"]) if state.get("lock") else None
     if private is None:
         # New here, or the password was changed elsewhere: a new key, to be
@@ -453,6 +477,9 @@ def signed_in(user, password: str) -> None:
         }
         _save_state(user.pk, state)
     _hold(user.pk, private, bid, wake=bool(state.get("device_id")))
+    from core import orvel_members
+
+    orvel_members.signed_in(user, password)  # an Owner's business number, if kept here
 
 
 def key_is_open(user) -> bool:
@@ -514,7 +541,25 @@ def save_enrolment(user, enrolment: Enrolment, password: str | None = None) -> N
     _save_state(user.pk, state)
     note_time(reset=True)
     _hold(user.pk, enrolment.private, token.business_id, wake=False)
+    _link_member(user, token.member_id)
     apply_role(user, token.role)
+
+
+def _link_member(user, member_id: str) -> None:
+    """Remember which member this person is (core.User.orvel_member_id), so
+    the Users page can act on their number. Only when not linked yet; in team
+    mode only a login that may write it (an Owner's) can."""
+    from django.db import DatabaseError
+
+    if not member_id or user.orvel_member_id:
+        return
+    try:
+        with transaction.atomic():
+            user.orvel_member_id = member_id
+            user.save(update_fields=["orvel_member_id", "updated_at"])
+    except DatabaseError:  # someone else has it, or this login can't write it
+        user.orvel_member_id = ""
+        log.info("Couldn't link %s to their Orvel member", user.pk)
 
 
 def enrol(user, member_number: str, password: str | None = None) -> Token:
@@ -573,11 +618,15 @@ def refresh(user_id, *, bid: str | None = None) -> Token:
     state.update(token=token.raw, last_sync=_now().isoformat(), member_id=token.member_id)
     _save_state(user_id, state)
     note_time(reset=True)
+    from core import team
+
+    if team.is_on():
+        return token  # roles there follow the Owner's sync (core.accounts.sync_orvel_members)
     from core.models import User
 
     user = User.objects.filter(pk=user_id).first()
     if user is not None:
-        apply_role(user, token.role)  # outside team mode only
+        apply_role(user, token.role)
     return token
 
 
@@ -609,8 +658,12 @@ def refresh_due(now: datetime | None = None) -> list[str]:
             continue
         held.wake = False
         try:
-            refresh(user_id, bid=held.business_id)
+            token = refresh(user_id, bid=held.business_id)
             done.append(f"{user_id}: synced")
+            if token.role == "owner":  # an Owner's app also applies the server's
+                from core import accounts  # revocations and roles to everyone here
+
+                done.extend(f"{user_id}: {line}" for line in accounts.sync_orvel_members(user_id))
         except Revoked:
             done.append(f"{user_id}: revoked")
         except AccountError as error:

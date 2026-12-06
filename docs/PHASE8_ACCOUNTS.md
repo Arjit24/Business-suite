@@ -1,13 +1,13 @@
 # Phase 8: Orvel accounts (account numbers, no personal data)
 
-Status: **in progress**. Planned 2026-12-04; steps 1, 2 and 3 built 2026-12-05.
+Status: **in progress**. Planned 2026-12-04; steps 1, 2, 3 and 4 built 2026-12-05.
 
 | Step | What | Status |
 |---|---|---|
 | 1 | Accounts server: numbers, devices, tokens, API | Built (see "As built: step 1") |
 | 2 | Run the server on the VPS | Built; the owner runs it on the VPS (see "As built: step 2") |
 | 3 | App: link to an account, sign-in tokens, offline limits | Built (see "As built: step 3") |
-| 4 | App: manage people's numbers from the Users page | Not started |
+| 4 | App: manage people's numbers from the Users page | Built (see "As built: step 4") |
 | 5 | Website: Owner pages, smaller public site | Not started |
 | 6 | Upgrading 0.3.0 installs, self-hosting, docs, release 0.4.0 | Not started |
 
@@ -240,6 +240,23 @@ Cloudflare steps are for the owner to run (listed in the runbook).
 - **Roles.** The token's role is applied with `assign_role` at enrolment and each sync, outside team mode only (team mode: step 4), never demoting the last Owner.
 - **Passwords.** Changing your own password relocks the device key; a reset by someone else (or a key not open here) forgets the device, and the person enters their member number again.
 - **Local-only.** `SUITE_ACCOUNTS_URL` is empty in base, server (Docker) and test settings; the desktop default is `https://accounts.ariv24.com`. Accounts also stay off while no server key is trusted (`core/account_keys/` ships empty until step 2 adds the production key) and for a business that isn't linked (0.3.0 installs; step 6 adds linking them).
+
+## As built: step 4 (people's numbers on the Users page)
+
+- **Modules.** `core/orvel_members.py` (labels, the kept business number, signed Owner requests: `add_member`, `reissue`, `change`, `members`); `core/accounts.py` calls it first and changes the local user only after the server agreed (`add_user`, `update_user`, `switch_off`, new `give_member_number`, `sync_orvel_members`/`apply_orvel_members`). Step 3's modules gained only what this needed: headers through the transport (`_transport(method, url, body, headers)`, body bytes from `orvel_account.encode_body`), `account_tokens.request_message`/`sign_request`, and the fake server's Owner actions (`FakeAccountsServer.business_number`, `by_id`, `headers`).
+- **The link.** `core.User.orvel_member_id` (migration 0016; unique when set; readable by every team login, writable by Owners). Set when an Owner adds someone or gives them a number, and at a person's own enrolment if it was empty (outside team mode, or an Owner's own row). The number itself is never kept.
+- **Pages.** Adding a user shows the temporary password and the member number once (grouped `MXXX-XXXX-…`, Copy and Print buttons: `data-copy`/`data-print` in `suite.js`). A person's page has "Give a new member number" (reissue; makes one if they have none) shown once on `core/member_number.html`; it also switches a switched-off person back on, since the server reactivates the member. Switching someone back on through the form is refused while their number is revoked. The Users page shows who has a number and links to "Business number" (`/settings/users/business-number/`).
+- **Server first.** Role change, switch off and reissue send `PATCH /v1/members/<id>` (`role`, `status: "revoked"`, and the label when known) or `POST …/reissue` before touching the local user; offline or refused, the page says so and adds "Nothing was changed". Adding someone revokes the new member again if the local account then fails. A name change alone sends a new label but is never refused for it. The local last-Owner rule runs first; the server's 409 `last_owner` shows as "Orvel's account server says this is the business's only active Owner…".
+- **Authorising.** Each Owner request is signed by the Owner's device on this computer (held key, a token with role `owner` for this business), with a nonce from `GET /v1/challenge`; the signed path is the URL path including any prefix of `SUITE_ACCOUNTS_URL`. If there's no such device, or the server answers 401/403 to it, the request goes again with `Authorization: Business <number>` when this Owner keeps the business number here.
+- **The business number** is kept in `orvel-account/business-number.json` (0600), one entry per Owner username: `{"username", "salt", "time_cost", "memory_cost", "parallelism", "data"}`, `data` = AES-GCM under Argon2id(Orvel password, salt) with context `orvel-business-number:<username>` (`core.user_keys.encrypt`, the same KDF parameters as `core.team_admin`). The Owner types it once on the Business number page (checked against the server with `GET /v1/members`); it's opened at each sign-in and held in memory only while their device key is. Their own password change re-locks it; a reset by someone else, an emailed reset link, losing the Owner role or being switched off removes it.
+- **Labels (the scheme step 5 decrypts in the browser).** Text: "First Last (username)", or the username alone, at most 200 characters, UTF-8.
+  - key = HKDF-SHA256(input key material = the business number normalised: 20 characters, upper case, no dashes or spaces, starting with B, as ASCII bytes; salt = none, i.e. 32 zero bytes; info = the ASCII bytes `orvel label v1`; length = 32 bytes);
+  - nonce = 12 random bytes; ciphertext = AES-256-GCM(key, nonce, plaintext, no associated data), which is the encrypted text followed by the 16-byte tag;
+  - `label` = base64url without padding of nonce ‖ ciphertext.
+  Apps without the business number send no label. `core/tests/test_orvel_members.py::test_label_scheme_round_trip` checks the scheme by hand.
+- **The Owner's sync.** After an Owner's token is refreshed in the desktop loop (`refresh_due`), the app reads `GET /v1/members` and applies to people here with a member id: revoked → switched off (`_switch_off_here`: inactive, keys forgotten, team mode `NOLOGIN` and connections ended), a different role → `assign_role` (team mode: `db_grants.sync_person`). Never the last active Owner; never switches anyone on. In team mode it runs as the Owner's own login and needs their admin login held here, otherwise it logs "no admin login held here"; the token-based role step of step 3 stays off in team mode (and no longer reads the users table on the gate login).
+- **Revoked on this computer.** Signing in again after a "revoked" answer starts over with a new device key, so a person given a new number can enrol it (step 3 kept them stuck).
+- Tests: `core/tests/test_orvel_members.py` (add, reissue, revoke, role change, offline, last Owner on both sides, labels, the business number, fallback authority, the sync, and team-mode logins on Postgres).
 
 ## Open questions
 

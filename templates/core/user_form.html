@@ -32,6 +32,14 @@
       <button type="submit" class="secondary">{% icon "mail" %}Email them a reset link</button>
     </form>
     {% endif %}
+    {% if orvel_on %}
+    <hr>
+    <p>{% icon "hash" %} <strong>Orvel member number</strong>: {% if person.orvel_member_id %}they have one.{% if not person.is_active %} It's switched off.{% endif %} If it's lost, give them a new one: the old one and the computers it was entered on stop working.{% else %}they don't have one yet.{% endif %}{% if not person.is_active %} Giving them a new number switches them back on.{% endif %}</p>
+    <form method="post" onsubmit="return confirm('Give {{ person.get_username|escapejs }} a new Orvel member number?{% if person.orvel_member_id %} Their old one stops working.{% endif %}')">
+      {% csrf_token %}<input type="hidden" name="action" value="member_number">
+      <button type="submit" class="secondary">{% icon "hash" %}{% if person.orvel_member_id %}Give a new member number{% else %}Make a member number{% endif %}</button>
+    </form>
+    {% endif %}
     {% if person.is_active and not is_me %}
     <hr>
     <p>Switch {{ person.get_username }} off when they leave: they can't sign in any more{% if team_on %}, their database login is disabled at once and its open connections end{% endif %}. Their work stays.</p>

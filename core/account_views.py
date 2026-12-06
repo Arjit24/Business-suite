@@ -1,6 +1,7 @@
 """Pages for people and passwords: the Users page (Owners), changing your own
 password, and the ways back in when it's forgotten (see core.accounts)."""
 
+from django import forms
 from django.contrib import messages
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth import views as auth_views
@@ -15,7 +16,17 @@ from django.urls import reverse_lazy
 from django.utils.decorators import method_decorator
 from django.views.decorators.http import require_http_methods, require_safe
 
-from core import accounts, mailer, team, team_invites, team_roles, two_factor, user_keys
+from core import (
+    accounts,
+    mailer,
+    orvel_account,
+    orvel_members,
+    team,
+    team_invites,
+    team_roles,
+    two_factor,
+    user_keys,
+)
 from core.forms import ForgotPasswordForm, RecoverForm, UnlockForm, UserForm
 from core.models import TeamInvite, TwoFactor, User
 from core.roles import Role, get_role, role_required, with_roles
@@ -55,6 +66,7 @@ def users(request):
         User.objects.order_by("-is_active", "username").annotate(has_two_factor=Exists(confirmed))
     )
     team_on = team.is_on()
+    orvel_on = orvel_members.is_on()
     states = _login_states(people) if team_on else {}
     rows = [
         {
@@ -73,6 +85,8 @@ def users(request):
             "email_ready": accounts.email_ready(),
             "team_on": team_on,
             "invites": list(team_invites.waiting()) if team_on else [],
+            "orvel_on": orvel_on,
+            "number_kept": orvel_on and orvel_members.has_kept_number(request.user),
         },
     )
 
@@ -102,8 +116,16 @@ def team_invite_cancel(request, pk):
 
 
 def _shown_once(request, user, password, *, new):
+    number = getattr(user, "member_number", "")
     return render(
-        request, "core/user_password.html", {"person": user, "password": password, "new": new}
+        request,
+        "core/user_password.html",
+        {
+            "person": user,
+            "password": password,
+            "new": new,
+            "member_number": orvel_members.display(number) if number else "",
+        },
     )
 
 
@@ -123,7 +145,8 @@ def user_add(request):
                 by=request.user,
             )
         except accounts.AccountError as error:
-            form.add_error(None if str(error) == accounts.NEEDS_ADMIN else "username", str(error))
+            general = str(error) == accounts.NEEDS_ADMIN or isinstance(error, accounts.OrvelRefused)
+            form.add_error(None if general else "username", str(error))
         else:
             return _shown_once(request, user, password, new=True)
     return render(request, "core/user_form.html", {"form": form, "person": None})
@@ -163,6 +186,17 @@ def user_edit(request, pk):
             )
         messages.success(request, done)
         return redirect("users")
+    if action == "member_number":
+        try:
+            number = accounts.give_member_number(person, by=request.user)
+        except accounts.AccountError as error:
+            messages.error(request, str(error))
+            return redirect("user_edit", pk=person.pk)
+        return render(
+            request,
+            "core/member_number.html",
+            {"person": person, "member_number": orvel_members.display(number)},
+        )
     if action == "two_factor_off":
         two_factor.turn_off(person)
         messages.success(request, f"Two-step sign-in is off for {person.get_username()}.")
@@ -204,7 +238,61 @@ def user_edit(request, pk):
             "two_factor": two_factor.is_on(person),
             "is_me": person.pk == request.user.pk,
             "team_on": team.is_on(),
+            "orvel_on": orvel_members.is_on(),
         },
+    )
+
+
+# --- the business number, kept on this computer -------------------------------------------
+
+
+class BusinessNumberForm(forms.Form):
+    business_number = forms.CharField(
+        max_length=40,
+        help_text="The number that starts with B, from when the Orvel account was made.",
+        widget=forms.TextInput(attrs={"autocomplete": "off", "spellcheck": "false"}),
+    )
+    password = forms.CharField(
+        label="Your password",
+        widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
+        help_text="The business number is kept locked under it.",
+    )
+
+
+@role_required(Role.OWNER)
+@require_http_methods(["GET", "POST"])
+def business_number(request):
+    """Keep the business number on this computer, locked under the Owner's
+    password (core.orvel_members): names of people go to Orvel encrypted
+    with it, and it stands in for an Owner device."""
+    if not orvel_members.is_on():
+        raise Http404
+    if request.method == "POST" and request.POST.get("action") == "forget":
+        orvel_members.forget(request.user)
+        messages.success(request, "The business number isn't kept on this computer any more.")
+        return redirect("users")
+    form = BusinessNumberForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        data = form.cleaned_data
+        if not request.user.check_password(data["password"]):
+            form.add_error("password", "That password isn't right.")
+        else:
+            try:
+                number = orvel_members.check_number(data["business_number"])
+            except orvel_account.AccountError as error:
+                form.add_error("business_number", str(error))
+            else:
+                if not orvel_account.key_is_open(request.user):
+                    orvel_account.signed_in(request.user, data["password"])
+                orvel_members.keep_number(request.user, number, data["password"])
+                messages.success(
+                    request, "The business number is kept on this computer, locked for you."
+                )
+                return redirect("users")
+    return render(
+        request,
+        "core/business_number.html",
+        {"form": form, "kept": orvel_members.has_kept_number(request.user)},
     )
 
 
@@ -272,6 +360,7 @@ class PasswordResetConfirmView(auth_views.PasswordResetConfirmView):
         user.must_change_password = False
         user.save(update_fields=["must_change_password"])
         accounts._log(user, "reset with an emailed link", by=user)
+        orvel_members.forget(user)  # its copy of the business number can't be opened now
         # Their old key can't be opened now: retired, kept for what's sealed to it.
         user_keys.password_changed(user, form.cleaned_data["new_password1"])
         user_keys.sync(user)
