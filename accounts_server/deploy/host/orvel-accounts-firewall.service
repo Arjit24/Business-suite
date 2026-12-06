@@ -1,12 +1,14 @@
-# Port 443 for Cloudflare only (cloudflare-firewall.sh). Install: docs/ACCOUNTS_SERVER.md.
+# The accounts server's port for Cloudflare only (cloudflare-firewall.sh). Install: docs/ACCOUNTS_SERVER.md.
 [Unit]
-Description=Orvel accounts server: port 443 for Cloudflare only
+Description=Orvel accounts server: its port for Cloudflare only
 Wants=network-online.target
 After=network-online.target docker.service
 Requires=docker.service
 
 [Service]
 Type=oneshot
+# The host port Caddy publishes (ACCOUNTS_HTTPS_PORT); 8443 on a shared VPS.
+Environment=ORVEL_ACCOUNTS_PORT=443
 ExecStart=/opt/orvel-accounts/accounts_server/deploy/host/cloudflare-firewall.sh
 
 [Install]
