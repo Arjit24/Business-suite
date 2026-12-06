@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     "contacts",
     "dbaudit",  # the database's own rules and change log (Postgres only)
     "filestore",  # uploads kept in the database in team mode (core.storage)
+    "guide",  # the getting-started checklist on the dashboard
     # Switchable modules: always installed, switched on per business (core.modules)
     "modules.crm",
     "modules.orders",

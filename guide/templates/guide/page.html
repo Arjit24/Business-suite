@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}Getting started{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Getting started</h1>
+    <p>The steps to set up {{ business_name }}, in the order that works best. Each one ticks itself off once it's done.</p>
+  </div>
+  <div class="actions">
+    {% if hidden %}
+      <form method="post" action="{% url 'guide_show' %}" class="inline">{% csrf_token %}<button type="submit">{% icon "eye" %}Show on the dashboard</button></form>
+    {% elif not guide.finished and guide.steps %}
+      <form method="post" action="{% url 'guide_hide' %}" class="inline">{% csrf_token %}<button type="submit" class="secondary">{% icon "x" %}Hide from the dashboard</button></form>
+    {% endif %}
+  </div>
+</div>
+{% if guide.steps %}
+<section class="flow guide">
+  <div class="guide-head">
+    <p class="flow-title">{% if guide.finished %}All set{% else %}{{ guide.done }} of {{ guide.total }} done{% endif %}</p>
+    <progress max="{{ guide.total }}" value="{{ guide.done }}" aria-label="Steps done">{{ guide.done }} of {{ guide.total }}</progress>
+  </div>
+  {% include "guide/_steps.html" %}
+</section>
+{% if guide.finished %}<p class="muted">Everything is set up, so the guide stays off your dashboard. Switch on another module and its steps appear here.</p>{% endif %}
+{% else %}
+<div class="empty">{% icon "circle-check" %}<strong>Nothing to set up for you</strong><p>The Owner sets up the business. Ask them if you need a module switched on or more access.</p></div>
+{% endif %}
+{% endblock %}

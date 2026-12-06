@@ -29,6 +29,6 @@ manifest = ModuleManifest(
         ),
     ),
     dashboard_stats="people/_stats.html",
-    hooks={"keys.sync": "modules.people.hr.sync"},
+    hooks={"guide.steps": "modules.people.guide.steps", "keys.sync": "modules.people.hr.sync"},
     quick_actions=(MenuItem("Add employee", "people:create", "manage_people", "user-plus"),),
 )

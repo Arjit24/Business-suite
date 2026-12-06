@@ -24,4 +24,5 @@ manifest = ModuleManifest(
         ModulePermission("delete_contacts", "Can delete contacts", Role.MANAGER),
     ),
     quick_actions=(MenuItem("Add contact", "contacts:create", "manage_contacts", "contact"),),
+    hooks={"guide.steps": "contacts.guide.steps"},
 )

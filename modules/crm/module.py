@@ -31,7 +31,7 @@ manifest = ModuleManifest(
         ModulePermission("manage_pipeline", "Can change stages and delete deals", Role.MANAGER),
     ),
     dashboard_widget="crm/_widget.html",
-    hooks={"daily.tasks": "modules.crm.daily.run"},
+    hooks={"guide.steps": "modules.crm.guide.steps", "daily.tasks": "modules.crm.daily.run"},
     dashboard_stats="crm/_stats.html",
     quick_actions=(MenuItem("Add lead", "crm:lead_create", "manage_crm", "user-plus"),),
 )

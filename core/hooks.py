@@ -43,6 +43,11 @@ HOOKS = {
         "someone just opened theirs: re-seal what the module keeps for people, "
         "with the keys of whoever is signed in (core.user_keys.private_keys())."
     ),
+    "guide.steps": (
+        "() → list of GuideStep. Steps of the getting-started guide on the "
+        "dashboard (guide.steps): what to set up first in this module, ticked off "
+        "by its own data. The guide shows each person only the steps they may do."
+    ),
     "orders.pdf": (
         "(document) → dict with any of: title, seller_lines, buyer_lines, "
         "columns [(heading, function(line) → str)], notes."
@@ -57,6 +62,25 @@ class TaxLine:
     name: str
     rate: object  # Decimal percentage
     tax_rate: object = None  # the TaxRate it came from, if any
+
+
+@dataclass
+class GuideStep:
+    """A step of the getting-started guide (the "guide.steps" hook)."""
+
+    key: str  # unique, e.g. "contacts.first"
+    title: str  # "Add your customers and vendors"
+    text: str  # a sentence on why, shown under the title
+    url_name: str  # where to do it, e.g. "contacts:create"
+    action: str  # the button: "Add a contact"
+    done: object  # bool, or a function returning one (only called for people who see the step)
+    order: int = 50  # place in the list: core's are 10, 20 (first) and 90 (last)
+    icon: str = "arrow-right"  # a name from static/vendor/lucide/sprite.svg
+    url_args: tuple = ()
+    # Who sees it: "<app_label>.<codename>", a core.roles.Role, or "" for everyone.
+    permission: object = ""
+    also: tuple = ()  # a second link: (label, url_name) or (label, url_name, url_args)
+    optional: bool = False  # left undone, it doesn't keep the guide on the dashboard
 
 
 @dataclass

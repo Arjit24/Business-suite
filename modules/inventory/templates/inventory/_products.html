@@ -17,8 +17,8 @@
 </table></div>
 {% include "core/_pager.html" %}
 {% else %}
-<div class="empty">{% icon "package" %}<strong>No products found</strong>
-  {% if perms.inventory.manage_inventory %}<p>Add your first product, or bring in your list from a spreadsheet.</p>
+<div class="empty">{% icon "package" %}<strong>{% if q or category or low or show != "active" %}No products match{% else %}No products yet{% endif %}</strong>
+  {% if perms.inventory.manage_inventory %}<p>Add what you sell with its price and the stock you have now, or bring in your list from a spreadsheet.</p>
   <div class="actions"><a role="button" href="{% url 'inventory:product_create' %}">{% icon "plus" %}Add product</a><a role="button" class="secondary" href="{% url 'inventory:import_products' %}">{% icon "upload" %}Import</a></div>{% endif %}
 </div>
 {% endif %}
