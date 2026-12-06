@@ -8,7 +8,7 @@
 </div>
 {% if not email_ready %}<p class="flash flash-info">{% icon "info" %}<span>To let people reset a forgotten password themselves by email, <a href="{% url 'email_settings' %}">set up email</a>. Until then you reset passwords here.</span></p>{% endif %}
 <div class="table-wrap"><table>
-  <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Email</th><th>Two-step</th>{% if team_on %}<th>Database login</th>{% endif %}<th>Last sign-in</th></tr></thead>
+  <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Email</th><th>Two-step</th>{% if orvel_on %}<th>Orvel number</th>{% endif %}{% if team_on %}<th>Database login</th>{% endif %}<th>Last sign-in</th></tr></thead>
   <tbody>{% for r in rows %}
     <tr{% if not r.user.is_active %} class="muted"{% endif %}>
       <td><a href="{% url 'user_edit' r.user.pk %}"><strong>{{ r.user.get_full_name|default:r.user.get_username }}</strong></a>{% if r.user.pk == user.pk %} {% badge "You" "blue" %}{% endif %}</td>
@@ -16,11 +16,15 @@
       <td>{% if not r.user.is_active %}{% badge "Can't sign in" "grey" %}{% elif r.role %}{% badge r.role.group_name %}{% else %}<span class="muted">No role</span>{% endif %}{% if r.user.must_change_password and r.user.is_active %} {% badge "Temporary password" "amber" %}{% endif %}</td>
       <td>{{ r.user.email|default:"" }}</td>
       <td>{% if r.two_factor %}{% badge "On" "green" %}{% else %}<span class="muted">Off</span>{% endif %}</td>
+      {% if orvel_on %}<td>{% if r.user.orvel_member_id %}{% badge "Has one" "green" %}{% else %}<span class="muted">None yet</span>{% endif %}</td>{% endif %}
       {% if team_on %}<td>{% badge r.login.0 r.login.1 %}</td>{% endif %}
       <td class="muted">{{ r.user.last_login|date:"j M Y"|default:"Never" }}</td>
     </tr>
   {% endfor %}</tbody>
 </table></div>
+{% if orvel_on %}
+<p class="muted">{% icon "hash" %} <strong>Orvel number</strong>: everyone types their own member number once on each computer they use. Give someone a new one from their page if they lose it. {% if number_kept %}Your business number is kept on this computer.{% else %}<a href="{% url 'orvel_business_number' %}">Keep the business number on this computer</a> so Orvel's Owner pages can show people's names (encrypted, only you can read them).{% endif %}</p>
+{% endif %}
 {% if team_on %}
 <p class="muted">{% icon "info" %} <strong>Database login</strong>: each person signs in to the team's database as themself. <em>Needs a password reset</em> means they have no login there yet (for example after restoring a backup): make them a temporary password. <em>Still on</em> means they're switched off in Orvel but their login isn't: open them and switch them off again.</p>
 {% if invites %}

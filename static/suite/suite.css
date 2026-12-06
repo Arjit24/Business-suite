@@ -611,7 +611,7 @@ table.timesheet td, table.timesheet th { padding-inline: 0.6rem; }
 }
 
 @media print {
-  .sidebar, .topbar, .actions, .doc-actions { display: none !important; }
+  .sidebar, .topbar, .actions, .doc-actions, .no-print { display: none !important; }
   .shell { display: block; }
   body { background: #fff; }
 }

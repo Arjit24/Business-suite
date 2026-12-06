@@ -28,6 +28,11 @@ urlpatterns = [
         name="team_invite_cancel",
     ),
     path("settings/users/<uuid:pk>/", account_views.user_edit, name="user_edit"),
+    path(
+        "settings/users/business-number/",
+        account_views.business_number,
+        name="orvel_business_number",
+    ),
     path("accounts/password/forgot/", account_views.password_forgot, name="password_forgot"),
     path(
         "accounts/password/reset/<uidb64>/<token>/",
