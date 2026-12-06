@@ -1,6 +1,6 @@
 """Build the download site into website/_build/ (a folder of static files).
 
-    .venv/bin/python website/build.py [--downloads URL] [--source URL]
+    .venv/bin/python website/build.py [--downloads URL] [--source URL] [--accounts URL]
 
 Fills in the version (suite.__version__) and the download links, and
 copies the fonts, icons and app icons from the app's own static folder so
@@ -13,6 +13,8 @@ e.g. https://downloads.example.com: links become <it>/v<version>/<file>.
 Without it they point to the GitHub release. --source (or
 SUITE_SOURCE_URL) adds "Source code" and "All releases" links; leave it
 empty while the repository is private, or visitors get a 404.
+--accounts (or SUITE_ACCOUNTS_URL) is the Owner pages' address on the
+accounts server, for the "Sign in" links (default accounts.ariv24.com).
 """
 
 import argparse
@@ -25,7 +27,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "website"
 OUT = SITE / "_build"
 DEFAULT_REPO = "Arjit24/Business-suite"
-PAGES = ("index.html", "help.html")
+PAGES = ("index.html", "help.html", "privacy.html")
+ACCOUNTS_URL = "https://accounts.ariv24.com/"
 FONTS = ("sora-latin-wght-normal.woff2", "ibm-plex-sans-latin-wght-normal.woff2")
 
 
@@ -53,7 +56,14 @@ def source_links(source: str) -> str:
     )
 
 
-def build(*, downloads_url: str = "", source: str = "", version: str = "", out: Path = OUT) -> Path:
+def build(
+    *,
+    downloads_url: str = "",
+    source: str = "",
+    version: str = "",
+    accounts: str = "",
+    out: Path = OUT,
+) -> Path:
     sys.path.insert(0, str(ROOT))
     from suite import __version__
 
@@ -62,6 +72,7 @@ def build(*, downloads_url: str = "", source: str = "", version: str = "", out: 
         "version": version,
         **downloads(version, downloads_url),
         "source_links": source_links(source),
+        "accounts_url": accounts or ACCOUNTS_URL,
     }
     pages = {}
     for name in PAGES:
@@ -111,5 +122,17 @@ if __name__ == "__main__":
     parser.add_argument(
         "--version", default="", help="release to link to (default: this code's version)"
     )
+    parser.add_argument(
+        "--accounts",
+        default=os.environ.get("SUITE_ACCOUNTS_URL", ""),
+        help=f"the Owner pages, for the Sign in links (default: {ACCOUNTS_URL})",
+    )
     args = parser.parse_args()
-    print(build(downloads_url=args.downloads, source=args.source, version=args.version))
+    print(
+        build(
+            downloads_url=args.downloads,
+            source=args.source,
+            version=args.version,
+            accounts=args.accounts,
+        )
+    )
