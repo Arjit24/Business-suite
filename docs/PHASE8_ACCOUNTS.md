@@ -8,7 +8,7 @@ Status: **in progress**. Planned 2026-12-04; steps 1, 2 and 3 built 2026-12-05.
 | 2 | Run the server on the VPS | Built; the owner runs it on the VPS (see "As built: step 2") |
 | 3 | App: link to an account, sign-in tokens, offline limits | Built (see "As built: step 3") |
 | 4 | App: manage people's numbers from the Users page | Not started |
-| 5 | Website: Owner pages, smaller public site | Not started |
+| 5 | Website: Owner pages, smaller public site | Built (see "As built: step 5") |
 | 6 | Upgrading 0.3.0 installs, self-hosting, docs, release 0.4.0 | Not started |
 
 Read `docs/BUSINESS_SUITE_PLAN.md`, `docs/PHASE7_TEAM_MODE.md` and `CLAUDE.md` first.
@@ -240,6 +240,17 @@ Cloudflare steps are for the owner to run (listed in the runbook).
 - **Roles.** The token's role is applied with `assign_role` at enrolment and each sync, outside team mode only (team mode: step 4), never demoting the last Owner.
 - **Passwords.** Changing your own password relocks the device key; a reset by someone else (or a key not open here) forgets the device, and the person enters their member number again.
 - **Local-only.** `SUITE_ACCOUNTS_URL` is empty in base, server (Docker) and test settings; the desktop default is `https://accounts.ariv24.com`. Accounts also stay off while no server key is trusted (`core/account_keys/` ships empty until step 2 adds the production key) and for a business that isn't linked (0.3.0 installs; step 6 adds linking them).
+
+## As built: step 5 (Owner pages and website)
+
+- **Owner pages** at the accounts server's root (`accounts_server/accounts/owner.py`, templates beside `/new`'s, same look). Sign in with the business number: checked by `services.owner_by_business_number` (failed tries per number in the database, per-address limit `sign_in` in memory, nothing about the visitor stored or logged). The answer is a cookie signed with `ACCOUNTS_SECRET_KEY` holding only `{business id, sign-in time}`: no sessions table, 30 minutes idle (renewed by each page), 8 hours at most, `HttpOnly`, `SameSite=Strict`, `Secure` and `__Host-` (off only with `ACCOUNTS_DEBUG`). A closed business ends it at the next page. The business number is never kept, not even in the cookie.
+- **Pages:** `/members` (business id; each member's role, status, computers with when they were added and last checked, last check overall; labels or "Number ending XXXX"), change role, new number (shown once, `no-store`), revoke, remove a computer, `/close` (type the business number again). Messages travel as fixed codes in the redirect (`?done=role`, `?error=last_owner`), never data. Adding people stays in the app (names live there).
+- **Labels in the browser:** `/owner.js` (served by the server itself, no library) implements step 4's scheme with WebCrypto. The sign-in form derives the label key before posting and keeps only the key in the tab's `sessionStorage`; sign-out and closing clear it. In another tab, a "Show names" box takes the business number locally (never sent). `accounts/tests/fixtures/labels.json` was made with the app's `core.orvel_members.encrypt_label`; tests open it with Python and with `owner.js` under Node (CI runners have Node; skipped without it).
+- **Closing:** `services.close_business` (business closed, every member and device revoked, labels deleted, under a lock) and `POST /v1/business/close` (authorised like the other Owner actions; 200 `{"business_id", "status": "closed"}`). Afterwards every endpoint answers 403 `revoked`. The existing API is unchanged.
+- **CSRF:** `CsrfViewMiddleware` is on; the API and `/new` were already `csrf_exempt`, so only the Owner pages' forms need the token (W003 no longer silenced). Pages send `Referrer-Policy: same-origin`, not `no-referrer`, because browsers send `Origin: null` with forms under `no-referrer` and Django refuses that. CSP: `script-src 'self'`, no framing.
+- **Settings:** `ACCOUNTS_SECRET_KEY` (now in `deploy/env.example` and compose; without it a restart signs Owners out), `ACCOUNTS_SECURE_COOKIES`, `ACCOUNTS_OWNER_IDLE_SECONDS`/`MAX_SECONDS`, `ACCOUNTS_WEBSITE_URL` (the "read about Orvel" link).
+- **Website:** new `privacy.html` (what the server keeps and doesn't, Cloudflare, no recovery of lost numbers, the website cookie, closing). "Sign in" in the nav of every page and "Privacy" in the footers; `build.py --accounts URL` (default `https://accounts.ariv24.com/`). Nothing was moved behind the Owner pages: release details stay public until the owner marks what should move. Help's opening line no longer says there's no online account.
+- **Left for later:** the status line on the website (step 2's note); help and README text about numbers, and "link this data to a new account" which the privacy page mentions (step 6).
 
 ## Open questions
 
