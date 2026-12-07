@@ -1,5 +1,7 @@
 from django import template
+from django.utils import timezone
 
+from core.periods import add_months
 from modules.crm import services
 
 register = template.Library()
@@ -12,8 +14,7 @@ def crm_summary(context):
 
 
 @register.simple_tag
-def pipeline_by_stage():
-    """Open stages with their deal count and value, for the dashboard chart."""
-    columns = [c for c in services.board() if not c["stage"].is_closed]
-    top = max((c["total"] for c in columns), default=0)
-    return {"columns": columns, "max": top}
+def deal_funnel():
+    """The funnel of deals made in the last 12 months, for the dashboard."""
+    first = add_months(timezone.localdate().replace(day=1), -11)
+    return services.funnel(first)

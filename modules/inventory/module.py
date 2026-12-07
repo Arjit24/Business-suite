@@ -25,6 +25,7 @@ manifest = ModuleManifest(
         ModulePermission("manage_inventory", "Can change stock and products", Role.MANAGER),
     ),
     dashboard_widget="inventory/_widget.html",
+    dashboard_section="operations",
     dashboard_stats="inventory/_stats.html",
     quick_actions=(
         MenuItem("Add product", "inventory:product_create", "manage_inventory", "package-plus"),

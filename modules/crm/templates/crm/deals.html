@@ -2,7 +2,9 @@
 {% block title %}Deals{% endblock %}
 {% block content %}{% load suite_ui %}
 <div class="page-head"><h1>Deals</h1>{% if perms.crm.manage_crm %}<a role="button" href="{% url 'crm:deal_create' %}">{% icon "plus" %}New deal</a>{% endif %}</div>
+{% if reached %}<p class="filter-note">{% icon "filter" "icon-sm" %}<span>{% if step %}Deals that reached <strong>{{ step }}</strong>{% else %}Deals at an unknown stage{% endif %}{% if made_from and made_before %}, made {{ made_from|date:"j M Y" }} – {{ made_until|date:"j M Y" }}{% elif made_from %}, made since {{ made_from|date:"j M Y" }}{% endif %}, from the <a href="{% url 'crm:funnel' %}">sales funnel</a>.</span><a href="{% url 'crm:deals' %}">Show all deals</a></p>{% endif %}
 <form method="get" class="filters">
+  {% if reached %}<input type="hidden" name="reached" value="{{ reached }}">{% if made_from %}<input type="hidden" name="made_from" value="{{ made_from|date:'Y-m-d' }}">{% endif %}{% if made_before %}<input type="hidden" name="made_before" value="{{ made_before|date:'Y-m-d' }}">{% endif %}{% endif %}
   <div style="flex:2 1 14rem"><label for="f-q">Search</label><input id="f-q" type="search" name="q" value="{{ q }}" placeholder="Deal or contact"></div>
   <div><label for="f-state">Show</label><select id="f-state" name="state">
     <option value="open"{% if state == "open" %} selected{% endif %}>Open</option>
@@ -23,8 +25,8 @@
   </tbody>
 </table></div>
 {% include "core/_pager.html" %}
-{% else %}<div class="empty">{% icon "handshake" %}<strong>{% if q or mine or state != "open" %}No deals here{% else %}No open deals{% endif %}</strong>
-  {% if not q and not mine and state == "open" %}<p>A deal follows a sale from first call to won. Add one for a contact, then move it along the pipeline.</p>
+{% else %}<div class="empty">{% icon "handshake" %}<strong>{% if q or mine or reached or state != "open" %}No deals here{% else %}No open deals{% endif %}</strong>
+  {% if not q and not mine and not reached and state == "open" %}<p>A deal follows a sale from first call to won. Add one for a contact, then move it along the pipeline.</p>
   {% if perms.crm.manage_crm %}<div class="actions"><a role="button" href="{% url 'crm:deal_create' %}">{% icon "plus" %}New deal</a><a role="button" class="secondary" href="{% url 'crm:lead_create' %}">{% icon "user-plus" %}Add lead</a></div>{% endif %}{% endif %}
 </div>{% endif %}
 {% endblock %}

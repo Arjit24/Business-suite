@@ -1,10 +1,14 @@
+import datetime
+
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
 from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
+from core.periods import PERIODS, add_months, period
 from modules.crm import services
 from modules.crm.forms import ActivityForm, DealForm, LeadForm, StageForm
 from modules.crm.models import Activity, Deal, Stage
@@ -13,6 +17,13 @@ VIEW = "crm.view_crm"
 MANAGE = "crm.manage_crm"
 PIPELINE = "crm.manage_pipeline"
 PAGE_SIZE = 50
+
+
+def _day(request, name):
+    try:
+        return datetime.date.fromisoformat(request.GET.get(name, ""))
+    except ValueError:
+        return None
 
 
 def _back(request, fallback):
@@ -38,13 +49,60 @@ def board(request):
     )
 
 
+FUNNEL_PERIODS = [("last_12_months", "Last 12 months"), *PERIODS, ("all", "Since the start")]
+
+
+@permission_required(VIEW, raise_exception=True)
+@require_safe
+def funnel(request):
+    """Deals made in a period and how far they got."""
+    key = request.GET.get("period", "last_12_months")
+    today = timezone.localdate()
+    if key == "last_12_months":
+        first, after = add_months(today.replace(day=1), -11), None
+        label = "the last 12 months"
+    elif key == "all":
+        first = after = None
+        label = "all time"
+    else:
+        if key not in dict(PERIODS) or key == "custom":
+            key = "this_month"
+        first, after, label = period(key, today=today)
+        label = dict(PERIODS)[key].lower()
+    return render(
+        request,
+        "crm/funnel.html",
+        {
+            "funnel": services.funnel(first, after, detail=True),
+            "period": key,
+            "periods": FUNNEL_PERIODS,
+            "label": label,
+            "section": "funnel",
+        },
+    )
+
+
 @permission_required(VIEW, raise_exception=True)
 @require_safe
 def deal_list(request):
-    state = request.GET.get("state", "open")
     q = request.GET.get("q", "")
     mine = request.GET.get("mine") == "1"
-    found = services.deals(query=q, state=state, owner=request.user if mine else None)
+    # From a funnel step: the deals it counts (any state), made in its period.
+    reached = request.GET.get("reached") or None
+    made_from, made_before = _day(request, "made_from"), _day(request, "made_before")
+    state = request.GET.get("state", "all" if reached else "open")
+    found = services.deals(
+        query=q,
+        state=state,
+        owner=request.user if mine else None,
+        reached=reached,
+        made_from=made_from,
+        made_before=made_before,
+    )
+    step = None
+    if reached:
+        names = {str(s.pk): s.name for s in services.stages()}
+        step = "Won" if reached == "won" else names.get(reached)
     page = Paginator(found, PAGE_SIZE).get_page(request.GET.get("page"))
     query = request.GET.copy()
     query.pop("page", None)
@@ -57,6 +115,11 @@ def deal_list(request):
             "q": q,
             "mine": mine,
             "query": query.urlencode(),
+            "reached": reached,
+            "step": step,
+            "made_from": made_from,
+            "made_before": made_before,
+            "made_until": made_before - datetime.timedelta(days=1) if made_before else None,
             "section": "deals",
         },
     )

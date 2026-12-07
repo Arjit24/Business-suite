@@ -1,0 +1,25 @@
+{% load suite_ui %}{# A funnel of deals (crm.services.funnel), passed in as `funnel`: even steps with the numbers on them, each a link to the deals it counts. #}
+{% if funnel.entered %}
+<ol class="funnel" aria-label="How far deals got">
+  {% for step in funnel.steps %}{% with s=step.shape %}
+  <li style="--lip: {{ s.lip|default_if_none:s.top }}; --top: {{ s.top }}; --bottom: {{ s.bottom }}; --edge: {{ s.edge }}; --c: {{ s.color }}; --on-c: {{ s.ink }}">
+    <a class="{% if not step.stage %}is-won{% endif %}" href="{% url 'crm:deals' %}?reached={{ step.key }}{% if funnel.first %}&amp;made_from={{ funnel.first|date:'Y-m-d' }}{% endif %}{% if funnel.after %}&amp;made_before={{ funnel.after|date:'Y-m-d' }}{% endif %}">
+      {% if not forloop.first %}<span class="funnel-lip" aria-hidden="true"></span>{% endif %}
+      <span class="funnel-seg"><b>{{ step.count }}</b><small>deal{{ step.count|pluralize }}</small></span>
+      <span class="funnel-caption">
+        <i class="funnel-arrow" aria-hidden="true"></i>
+        <span class="funnel-text">
+          <span class="funnel-title"><strong>{{ step.name }}</strong>{% if step.stage %} <small>{{ step.stage.probability }}% chance</small>{% endif %}</span>
+          <span>{% money step.value compact=True %}{% if step.from_previous is not None %} · <em class="funnel-rate{% if step.from_previous < 50 %} is-low{% endif %}">{{ step.from_previous }}%</em> of the step before{% else %} · every deal made{% endif %}</span>
+        </span>
+      </span>
+    </a>
+  </li>
+  {% endwith %}{% endfor %}
+</ol>
+<dl class="funnel-foot">
+  <div><dt>Win rate</dt><dd>{% if funnel.win_rate is not None %}{{ funnel.win_rate }}%{% else %}–{% endif %}</dd></div>
+  <div><dt>Average won deal</dt><dd>{% if funnel.average_won %}{% money funnel.average_won compact=True %}{% else %}–{% endif %}</dd></div>
+  <div><dt>Lost</dt><dd>{{ funnel.lost.count }} <small>{% money funnel.lost.value compact=True %}</small></dd></div>
+</dl>
+{% else %}<p class="muted">No deals made in this period yet.</p>{% endif %}

@@ -7,6 +7,7 @@ app_name = "crm"
 urlpatterns = [
     path("", views.board, name="index"),
     path("board/", views.board, name="board"),
+    path("funnel/", views.funnel, name="funnel"),
     path("deals/", views.deal_list, name="deals"),
     path("deals/new/", views.deal_edit, name="deal_create"),
     path("deals/<uuid:pk>/", views.deal_detail, name="deal"),

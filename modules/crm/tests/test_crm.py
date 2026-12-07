@@ -240,3 +240,78 @@ def test_dashboard_widget(client, deal):
     content = client.get("/dashboard/panels/").content
     assert b'<span class="stat-value">1,200</span>' in content
     assert b'<span class="stat-value bad">1</span>' in content  # one follow-up, overdue
+
+
+def test_funnel_counts_the_deals_that_reached_each_stage(lead):
+    for title, name in [("a", "New"), ("b", "Proposal"), ("c", "Won"), ("d", "Lost")]:
+        services.create_deal(title=title, contact=lead, stage=stage(name), value=D("100"))
+    funnel = services.funnel(detail=True)
+    steps = {s["name"]: s for s in funnel["steps"]}
+    assert [s["name"] for s in funnel["steps"]] == [
+        "New",
+        "Qualified",
+        "Proposal",
+        "Negotiation",
+        "Won",
+    ]
+    # Lost deals count only in the first step; later steps count deals there or further on.
+    assert [s["count"] for s in funnel["steps"]] == [4, 2, 2, 1, 1]
+    assert steps["New"]["value"] == D("400") and steps["Won"]["value"] == D("100")
+    assert steps["Qualified"]["from_previous"] == 50 and steps["New"]["from_previous"] is None
+    assert [s["percent"] for s in funnel["steps"]] == [100, 50, 50, 25, 25]
+    # An even funnel: each step starts a little narrower than the one above ends.
+    shapes = [s["shape"] for s in funnel["steps"]]
+    assert shapes[0]["top"] == 50 and shapes[0]["lip"] is None and shapes[-1]["bottom"] == 8
+    # Red at the first step to green at Won, with text that reads on each.
+    assert shapes[0]["color"] == "#D63A2F" and shapes[-1]["color"] == "#22A05F"
+    assert shapes[0]["ink"] == "#FFFFFF" and shapes[2]["ink"] == "#1A1D29"
+    for above, below in zip(shapes, shapes[1:], strict=False):
+        assert below["lip"] == above["bottom"] and below["top"] < above["bottom"]
+        assert below["edge"] == pytest.approx((below["top"] + below["bottom"]) / 2, abs=0.01)
+    assert steps["Proposal"]["here"] == 1 and steps["Qualified"]["here"] == 0
+    assert funnel["win_rate"] == 50 and funnel["lost"]["count"] == 1
+    assert funnel["average_won"] == D("100") and funnel["days_to_win"] == 0
+
+
+def test_funnel_only_counts_deals_made_in_the_period(deal):
+    today = timezone.localdate()
+    assert services.funnel(today)["entered"] == 1
+    assert services.funnel(today + timedelta(days=1))["entered"] == 0
+    empty = services.funnel(today + timedelta(days=1))
+    assert empty["win_rate"] is None and empty["steps"][0]["share"] == 0
+
+
+def test_funnel_page(client, deal):
+    lost = services.create_deal(title="Gone", contact=deal.contact, stage=stage("Lost"))
+    lost.lost_reason = "Too dear"
+    services.save_deal(lost)
+    signed_in(client)
+    page = client.get("/crm/funnel/").content.decode()
+    assert "Sales funnel" in page and "Too dear" in page and 'class="funnel"' in page
+    assert client.get("/crm/funnel/?period=all").status_code == 200
+    assert client.get("/crm/funnel/?period=nonsense").status_code == 200  # falls back
+    assert b"Sales funnel" in client.get("/dashboard/panels/").content
+
+
+def test_funnel_steps_link_to_the_deals_they_count(client, lead):
+    made = {}
+    for title, name in [("a", "New"), ("b", "Proposal"), ("c", "Won"), ("d", "Lost")]:
+        made[name] = services.create_deal(title=title, contact=lead, stage=stage(name))
+    assert set(services.funnel_stage_ids(stage("New").pk)) >= {stage("Lost").pk}
+    assert stage("Lost").pk not in services.funnel_stage_ids(stage("Qualified").pk)
+    assert services.funnel_stage_ids("won") == [stage("Won").pk]
+    assert services.funnel_stage_ids("nonsense") == []
+    reached = services.deals(reached=stage("Qualified").pk, state="all")
+    assert {d.title for d in reached} == {"b", "c"}  # matches the step's count of 2
+
+    signed_in(client)
+    page = client.get("/crm/funnel/").content.decode()
+    assert f'href="/crm/deals/?reached={stage("Qualified").pk}&amp;made_from=' in page
+    listing = client.get(f"/crm/deals/?reached={stage('Qualified').pk}").content.decode()
+    assert "reached <strong>Qualified</strong>" in listing
+    assert ">b</a>" in listing and ">c</a>" in listing and ">a</a>" not in listing
+    today = timezone.localdate()
+    later = (today + timedelta(days=1)).isoformat()
+    empty = client.get(f"/crm/deals/?reached=won&made_from={later}").content.decode()
+    assert "No deals here" in empty
+    assert client.get("/crm/deals/?reached=won&made_from=bad").status_code == 200

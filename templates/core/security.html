@@ -7,7 +7,7 @@
 {% if error %}<p role="alert" class="flash flash-error">{% icon "circle-alert" %}<span>{{ error }}</span></p>{% endif %}
 
 {% if recovery_key %}
-<article style="border-color:#BFE6D2">
+<article style="border-color:var(--green-line)">
   <header><h3>{% icon "lock" %} Your recovery key</h3></header>
   <p><strong>Save this now</strong>: print it or keep it in a password manager, away from this computer. If you forget your password, it lets you choose a new one from the sign-in page ("Forgot your password?"), even without email. It won't be shown again.</p>
   <p class="recovery-key mono">{{ recovery_key }}</p>
@@ -33,7 +33,7 @@
 {% endif %}
 
 {% if backup_codes %}
-<article style="border-color:#BFE6D2">
+<article style="border-color:var(--green-line)">
   <header><h3>{% icon "shield-check" %} Your backup codes</h3></header>
   <p><strong>Save these now</strong>: print them or keep them in a password manager. Each works once, if you lose your phone. They won't be shown again.</p>
   <ul class="backup-codes">{% for code in backup_codes %}<li class="mono">{{ code }}</li>{% endfor %}</ul>

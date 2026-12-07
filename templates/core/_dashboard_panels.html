@@ -1,12 +1,14 @@
-{% load suite_ui %}<div id="dashboard-panels">
-{% if module_menu %}
-  {% if stats %}
-  <div class="stats">
-    {% for module in stats %}<div class="tone-{{ module.key }}" style="display:contents">{% include module.dashboard_stats %}</div>{% endfor %}
-  </div>
-  {% endif %}
-  <div class="widgets">
-    {% for module in widgets %}<div class="tone-{{ module.key }}" style="display:contents">{% include module.dashboard_widget %}</div>{% endfor %}
-  </div>
+{% load dashboard %}<div id="dashboard-panels">
+{% if module_menu %}{% dashboard_sections modules as sections %}
+  {% for section in sections %}
+  <section class="dash-section" id="dash-{{ section.key }}" aria-labelledby="dash-{{ section.key }}-title">
+    <header class="dash-section-head">
+      <h2 id="dash-{{ section.key }}-title">{{ section.title }}</h2>
+      {% if section.note %}<p>{{ section.note }}</p>{% endif %}
+    </header>
+    {% if section.stats %}<div class="stats">{{ section.stats }}</div>{% endif %}
+    {% if section.widgets %}<div class="widgets">{{ section.widgets }}</div>{% endif %}
+  </section>
+  {% endfor %}
 {% endif %}
 </div>
