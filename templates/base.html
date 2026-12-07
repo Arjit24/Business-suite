@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#12141C">
+  {# Light or dark as picked in the account menu (suite.js), before anything draws; else the computer's setting. #}
+  <script>try { const t = localStorage.getItem("orvel-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}</script>
   <title>{% block title %}{{ business_name }}{% endblock %} · Orvel</title>
   <link rel="icon" href="{% static 'suite/icon.svg' %}" type="image/svg+xml">
   <link rel="icon" href="{% static 'suite/icon-32.png' %}" sizes="32x32">
@@ -78,6 +80,12 @@
           {% if is_manager %}<li><a href="{% url 'audit_log' %}">{% icon "scroll-text" %}Audit log</a></li>{% endif %}
           <li><a href="{% url 'security' %}">{% icon "lock" %}Security and password</a></li>
           <li><a href="{% url 'guide' %}">{% icon "list" %}Getting started</a></li>
+          <li class="theme-choice" data-theme-choice hidden>
+            <span id="theme-label">Theme</span>
+            <span class="segmented" role="group" aria-labelledby="theme-label">
+              <button type="button" data-theme-value="system" aria-pressed="true">Auto</button><button type="button" data-theme-value="light" aria-pressed="false">Light</button><button type="button" data-theme-value="dark" aria-pressed="false">Dark</button>
+            </span>
+          </li>
           <li><hr></li>
           <li>
             <form method="post" action="{% url 'logout' %}" class="inline">

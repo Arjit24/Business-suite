@@ -1,0 +1,32 @@
+{% load reports_tags suite_ui %}{% if perms.reports.view_reports %}{% business_overview as ov %}
+{% if ov.has_orders or ov.has_expenses %}
+<article class="widget widget-wide">
+  <header><h3>Money in and out <small class="muted">last {{ ov.months|length }} months, before tax</small></h3><a href="{% url 'reports:index' %}">Reports</a></header>
+  <div class="pair-chart" role="img" aria-label="Sales and costs per month">
+    {% for m in ov.months %}<div class="col{% if m.is_current %} is-current{% endif %}" title="{{ m.label }}: sales {% money m.sales compact=True %}, costs {% money m.costs compact=True %}, profit {% money m.profit compact=True %}">
+      <b class="col-value{% if m.profit < 0 %} bad{% endif %}">{% if m.sales or m.costs %}{% money m.profit compact=True %}{% endif %}</b>
+      <div class="pair">{% if ov.has_orders %}<span class="in" style="height: {{ m.sales|percent_of:ov.max }}%"></span>{% endif %}<span class="out" style="height: {{ m.costs|percent_of:ov.max }}%"></span></div>
+      <small>{{ m.label }}</small>
+    </div>{% endfor %}
+  </div>
+  <ul class="legend">{% if ov.has_orders %}<li><i class="in"></i>Sales</li>{% endif %}<li><i class="out"></i>Costs</li>{% if ov.has_orders %}<li class="muted">Profit above each month</li>{% endif %}</ul>
+</article>
+{% if ov.has_orders %}{% with y=ov.year %}
+<article class="widget">
+  <header><h3>Where this year's sales went</h3></header>
+  {% if y.sales or y.costs %}
+  <p class="split-total"><span>{% money y.sales compact=True %}</span> sold since 1 January</p>
+  <div class="split-bar" role="img" aria-label="Purchases {{ y.split.bought }}%, expenses {{ y.split.spent }}%, profit {{ y.split.profit }}%">
+    <span class="seg-bought" style="width: {{ y.split.bought }}%"></span><span class="seg-spent" style="width: {{ y.split.spent }}%"></span><span class="seg-profit" style="width: {{ y.split.profit }}%"></span>
+  </div>
+  <ul class="split-legend">
+    <li><i class="seg-bought"></i><span>Supplier bills</span><strong>{% money y.bought compact=True %}</strong></li>
+    {% if ov.has_expenses %}<li><i class="seg-spent"></i><span>Expenses</span><strong>{% money y.spent compact=True %}</strong></li>{% endif %}
+    <li><i class="seg-profit"></i><span>{% if y.profit < 0 %}Loss{% else %}Left as profit{% endif %}</span><strong{% if y.profit < 0 %} class="bad"{% endif %}>{% money y.profit compact=True %}{% if y.margin is not None and y.profit >= 0 %} <small>{{ y.margin }}%</small>{% endif %}</strong></li>
+  </ul>
+  {% if y.profit < 0 %}<p class="muted"><small>Costs were more than sales this year.</small></p>{% endif %}
+  {% else %}<p class="muted">Issued invoices and bills will show here.</p>{% endif %}
+</article>
+{% endwith %}{% endif %}
+{% endif %}
+{% endif %}

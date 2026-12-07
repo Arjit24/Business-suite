@@ -239,3 +239,8 @@ def test_check_finds_menu_with_undeclared_permission():
         key="a", name="A", version="1", menus=(MenuItem("A", "a:index", "view_a"),)
     )
     assert codes([Discovered(SimpleNamespace(name="modules.a"), manifest)]) == ["core.E015"]
+
+
+def test_check_finds_unknown_dashboard_section():
+    manifest = ModuleManifest(key="a", name="A", version="1", dashboard_section="nowhere")
+    assert codes([Discovered(SimpleNamespace(name="modules.a"), manifest)]) == ["core.E017"]

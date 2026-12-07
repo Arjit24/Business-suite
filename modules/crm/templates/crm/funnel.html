@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Sales funnel{% endblock %}
+{% block content %}{% load suite_ui %}
+<div class="page-head">
+  <hgroup><h1>Sales funnel</h1><p>How far the deals made in {{ label|default:"this period" }} got. Lost deals count only in the first step: nothing records where they stopped.</p></hgroup>
+  <div class="actions"><a role="button" class="secondary" href="{% url 'crm:board' %}">{% icon "kanban" %}Pipeline board</a></div>
+</div>
+<form method="get" class="filters report-period">
+  <div><label for="period">Deals made</label>
+    <select id="period" name="period">
+      {% for key, name in periods %}{% if key != "custom" %}<option value="{{ key }}"{% if key == period %} selected{% endif %}>{{ name }}</option>{% endif %}{% endfor %}
+    </select>
+  </div>
+  <div class="actions"><button type="submit">{% icon "filter" %}Show</button></div>
+</form>
+<div class="stats">
+  <div class="stat"><span class="stat-label">{% icon "users" "icon-sm" %}Deals made</span><span class="stat-value">{{ funnel.entered }}</span><span class="stat-note">{% money funnel.steps.0.value compact=True %} in all</span></div>
+  <div class="stat"><span class="stat-label">{% icon "badge-check" "icon-sm" %}Won</span><span class="stat-value good">{{ funnel.won.count }}</span><span class="stat-note">{% money funnel.won.value compact=True %}</span></div>
+  <div class="stat"><span class="stat-label">{% icon "percent" "icon-sm" %}Win rate</span><span class="stat-value">{% if funnel.win_rate is not None %}{{ funnel.win_rate }}%{% else %}–{% endif %}</span><span class="stat-note">Of deals won or lost</span></div>
+  <div class="stat"><span class="stat-label">{% icon "clock" "icon-sm" %}Days to win</span><span class="stat-value">{{ funnel.days_to_win|default_if_none:"–" }}</span><span class="stat-note">From new deal to won, on average</span></div>
+</div>
+<div class="two-col funnel-page">
+  <article class="widget tone-crm">
+    <header><h3>Deals at each stage</h3></header>
+    {% include "crm/_funnel.html" %}
+  </article>
+  <article class="widget">
+    <header><h3>Why deals were lost</h3><a href="{% url 'crm:deals' %}?state=lost">Lost deals</a></header>
+    {% if funnel.lost_reasons %}
+    {% with top=funnel.lost_reasons.0.count %}
+    <ul class="bars">
+      {% for r in funnel.lost_reasons %}<li><span>{{ r.lost_reason }}</span><span class="bar"><span style="width: {{ r.count|percent_of:top }}%; background: var(--red)"></span></span><span class="num">{{ r.count }}</span></li>{% endfor %}
+    </ul>
+    {% endwith %}
+    {% elif funnel.lost.count %}<p class="muted">No reasons written down for the {{ funnel.lost.count }} lost deal{{ funnel.lost.count|pluralize }}.</p>
+    {% else %}<p class="muted">No deals lost in this period.</p>{% endif %}
+  </article>
+</div>
+{% endblock %}

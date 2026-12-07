@@ -28,6 +28,7 @@ manifest = ModuleManifest(
             "manage_people", "Can add and change staff records and documents", Role.MANAGER
         ),
     ),
+    dashboard_section="team",
     dashboard_stats="people/_stats.html",
     hooks={"guide.steps": "modules.people.guide.steps", "keys.sync": "modules.people.hr.sync"},
     quick_actions=(MenuItem("Add employee", "people:create", "manage_people", "user-plus"),),

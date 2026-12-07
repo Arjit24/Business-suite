@@ -14,6 +14,43 @@
     });
     document.addEventListener("keydown", (event) => { if (event.key === "Escape") setOpen(false); });
   }
+  // Theme: Auto (the computer's setting), Light or Dark, kept in this browser.
+  // The <head> of base.html applies it before the page draws.
+  const themeChoice = document.querySelector("[data-theme-choice]");
+  const themeKey = "orvel-theme";
+  const applyTheme = (value) => {
+    if (value === "light" || value === "dark") document.documentElement.dataset.theme = value;
+    else delete document.documentElement.dataset.theme;
+    if (themeChoice) themeChoice.querySelectorAll("[data-theme-value]").forEach((button) => {
+      button.setAttribute("aria-pressed", button.dataset.themeValue === (value || "system") ? "true" : "false");
+    });
+  };
+  let savedTheme = null;
+  try { savedTheme = localStorage.getItem(themeKey); } catch (e) { /* storage blocked: Auto */ }
+  if (themeChoice) {
+    themeChoice.hidden = false;
+    applyTheme(savedTheme);
+    themeChoice.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-theme-value]");
+      if (!button) return;
+      const value = button.dataset.themeValue;
+      try {
+        if (value === "system") localStorage.removeItem(themeKey);
+        else localStorage.setItem(themeKey, value);
+      } catch (e) { /* not kept, still applied */ }
+      applyTheme(value);
+    });
+  }
+  // Print on paper colours whatever the theme.
+  let themeBeforePrint;
+  window.addEventListener("beforeprint", () => {
+    themeBeforePrint = document.documentElement.dataset.theme;
+    document.documentElement.dataset.theme = "light";
+  });
+  window.addEventListener("afterprint", () => {
+    if (themeBeforePrint) document.documentElement.dataset.theme = themeBeforePrint;
+    else delete document.documentElement.dataset.theme;
+  });
   // Running timers: show how long they have been going.
   const since = document.querySelectorAll("[data-since]");
   const tick = () => since.forEach((el) => {

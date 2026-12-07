@@ -4,8 +4,10 @@ works out its own figures in its services; nothing here reads their tables."""
 from datetime import date, timedelta  # noqa: F401
 from decimal import Decimal
 
+from django.utils import timezone
+
 from core import modules
-from core.periods import PERIODS, period  # noqa: F401 (used by the views)
+from core.periods import PERIODS, add_months, period  # noqa: F401 (used by the views)
 
 ZERO = Decimal("0")
 
@@ -77,3 +79,63 @@ def csv_rows(section: str, data: dict) -> tuple[list[str], list[list]]:
             [[r["project"], r["hours"], r["billable"]] for r in data["hours"]],
         )
     return [], []
+
+
+def overview(months: int = 6, today=None) -> dict:
+    """The dashboard's view of the business: sales, costs (supplier bills and
+    expenses) and the profit between them, all before tax, for each of the
+    last `months` months, this month, last month and this year so far. A query
+    per module, whatever the number of months."""
+    today = today or timezone.localdate()
+    this_month = today.replace(day=1)
+    year_start = this_month.replace(month=1)
+    first = min(add_months(this_month, 1 - months), year_start)
+    after = add_months(this_month, 1)
+    sales = bought = spent = {}
+    if modules.is_enabled("orders"):
+        from modules.orders import services as orders
+
+        totals = orders.month_totals(first, after)
+        sales, bought = totals["invoice"], totals["bill"]
+    if modules.is_enabled("expenses"):
+        from modules.expenses import services as expenses
+
+        spent = expenses.month_totals(first, after)
+
+    def figures(month_starts):
+        row = {
+            "sales": sum((sales.get(m, ZERO) for m in month_starts), ZERO),
+            "bought": sum((bought.get(m, ZERO) for m in month_starts), ZERO),
+            "spent": sum((spent.get(m, ZERO) for m in month_starts), ZERO),
+        }
+        row["costs"] = row["bought"] + row["spent"]
+        row["profit"] = row["sales"] - row["costs"]
+        row["margin"] = round(100 * row["profit"] / row["sales"]) if row["sales"] else None
+        return row
+
+    every = []
+    month = first
+    while month < after:
+        every.append(month)
+        month = add_months(month, 1)
+    shown = []
+    for start in every[-months:]:
+        row = figures([start])
+        row.update(month=start, label=f"{start:%b}", is_current=start == this_month)
+        shown.append(row)
+    year = figures([m for m in every if m >= year_start])
+    # Where the year's sales went: shares of the bigger of sales and costs.
+    base = max(year["sales"], year["costs"])
+    year["split"] = {
+        key: round(100 * max(year[key], ZERO) / base, 1) if base else 0
+        for key in ("bought", "spent", "profit")
+    }
+    return {
+        "months": shown,
+        "max": max((max(r["sales"], r["costs"]) for r in shown), default=ZERO),
+        "this_month": figures([this_month]),
+        "last_month": figures([add_months(this_month, -1)]),
+        "year": year,
+        "has_orders": modules.is_enabled("orders"),
+        "has_expenses": modules.is_enabled("expenses"),
+    }

@@ -15,6 +15,7 @@ from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Count, F, Q, QuerySet, Sum
+from django.db.models.functions import TruncMonth
 from django.utils import timezone
 
 from contacts import services as contacts
@@ -859,6 +860,27 @@ def lifecycle(document) -> list[dict]:
 
 def _month_key(day):
     return day.replace(day=1)
+
+
+def month_totals(start, end) -> dict:
+    """{"invoice": {first of the month: total before tax}, "bill": {…}} for
+    the issued invoices and recorded bills dated from `start` up to, not
+    including, `end`. One query, for the dashboard's overview."""
+    rows = (
+        Document.objects.filter(
+            kind__in=(Kind.INVOICE, Kind.BILL),
+            status=Status.ISSUED,
+            issue_date__gte=start,
+            issue_date__lt=end,
+        )
+        .annotate(month=TruncMonth("issue_date"))
+        .values("kind", "month")
+        .annotate(total=Sum("subtotal"))
+    )
+    found = {Kind.INVOICE.value: {}, Kind.BILL.value: {}}
+    for row in rows:
+        found[row["kind"]][_month_key(row["month"])] = row["total"] or ZERO
+    return found
 
 
 def report(kind, start, end) -> dict:

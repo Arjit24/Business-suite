@@ -11,6 +11,7 @@ from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Count, Q, QuerySet, Sum
+from django.db.models.functions import TruncMonth
 from django.utils import timezone
 
 from core import modules
@@ -140,6 +141,20 @@ def by_category(start, end, *, user=None) -> list[dict]:
         .order_by("-total")
     )
     return [{"name": row["category__name"], "total": row["total"]} for row in rows]
+
+
+def month_totals(start, end) -> dict:
+    """{first of the month: spent before tax} from `start` up to, not
+    including, `end`. One query, for the dashboard's overview."""
+    rows = (
+        Expense.objects.filter(date__gte=start, date__lt=end)
+        .annotate(month=TruncMonth("date"))
+        .values("month")
+        .annotate(total=Sum("amount"), tax=Sum("tax_amount"))
+    )
+    return {
+        row["month"].replace(day=1): (row["total"] or ZERO) - (row["tax"] or ZERO) for row in rows
+    }
 
 
 def summary(*, user=None) -> dict:

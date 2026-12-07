@@ -66,8 +66,7 @@ def dashboard_panels(request):
         request,
         "core/_dashboard_panels.html",
         {
-            "widgets": [m for m in enabled if m.dashboard_widget],
-            "stats": [m for m in enabled if m.dashboard_stats],
+            "modules": [m for m in enabled if m.dashboard_stats or m.dashboard_widget],
             "today": timezone.localdate(),
         },
     )
