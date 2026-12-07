@@ -19,6 +19,9 @@ from .models import Business, Challenge, Device, FailedAttempt, Member
 TOKEN_CONTEXT = "orvel token v1\n"  # noqa: S105 - a signing context, not a secret
 REQUEST_CONTEXT = "orvel request v1\n"
 MAX_LABEL_BYTES = 1024
+PROOF_BYTES = 32
+WRAPPED_KEY_BYTES = 12 + 32 + 16  # nonce, the 32-byte label key, the GCM tag
+_SCRYPT = {"n": 2**14, "r": 8, "p": 1, "dklen": 32}
 
 
 class ApiError(Exception):
@@ -88,11 +91,25 @@ def find_by_number(model, text: str, kind: str):
     return found
 
 
+def _new_business(number_hash: str) -> Business:
+    """A business with a fresh business ID (10 digits; a clash is rare, so try again)."""
+    for _ in range(10):
+        try:
+            with transaction.atomic():
+                return Business.objects.create(
+                    number_hash=number_hash, public_id=numbers.new_business_id()
+                )
+        except IntegrityError:
+            if Business.objects.filter(number_hash=number_hash).exists():
+                raise
+    raise RuntimeError("Couldn't find a free business ID.")
+
+
 @transaction.atomic
 def create_business(label: bytes | None = None):
     """A new business and its first Owner. Returns (business, number, owner, owner number)."""
     business_number = numbers.new_number(numbers.BUSINESS)
-    business = Business.objects.create(number_hash=numbers.number_hash(business_number))
+    business = _new_business(numbers.number_hash(business_number))
     owner, owner_number = add_member(business, Member.Role.OWNER, label)
     return business, business_number, owner, owner_number
 
@@ -219,6 +236,86 @@ def owner_by_business_number(text: str) -> Business:
     return business
 
 
+# --- The website password (docs/PHASE8_ACCOUNTS.md, step 5b) -------------------------------
+#
+# The browser (or the app) turns the password into a wrap key, which it keeps, and a 32-byte
+# proof, which it sends. The server stores scrypt(HMAC(pepper, proof)) with its own salt, so
+# neither the database nor the server ever sees the password, and a stolen database alone
+# can't be tested against guesses.
+
+
+def hash_proof(proof: bytes) -> str:
+    salt = secrets.token_bytes(16)
+    keyed = hmac.new(numbers.pepper(), proof, hashlib.sha256).digest()
+    digest = hashlib.scrypt(keyed, salt=salt, **_SCRYPT)
+    return f"scrypt1${signing.b64encode(salt)}${signing.b64encode(digest)}"
+
+
+def proof_matches(stored: str, proof: bytes) -> bool:
+    try:
+        scheme, salt, digest = stored.split("$")
+        if scheme != "scrypt1":
+            return False
+        keyed = hmac.new(numbers.pepper(), proof, hashlib.sha256).digest()
+        tried = hashlib.scrypt(keyed, salt=signing.b64decode(salt), **_SCRYPT)
+        return hmac.compare_digest(tried, signing.b64decode(digest))
+    except ValueError:
+        return False
+
+
+def check_website_values(proof, wrapped_key, label) -> None:
+    if not isinstance(proof, bytes) or len(proof) != PROOF_BYTES:
+        raise ApiError(400, "bad_request", f"proof must be {PROOF_BYTES} bytes.")
+    if not isinstance(wrapped_key, bytes) or len(wrapped_key) != WRAPPED_KEY_BYTES:
+        raise ApiError(400, "bad_request", f"wrapped_key must be {WRAPPED_KEY_BYTES} bytes.")
+    if label is not None and (not isinstance(label, bytes) or len(label) > MAX_LABEL_BYTES):
+        raise ApiError(400, "bad_request", "label is too long.")
+
+
+_KEEP = object()
+
+
+def set_website_password(
+    business: Business, proof: bytes, wrapped_key: bytes, label=_KEEP
+) -> Business:
+    """Set (or reset) the website password and, when given, the encrypted name (``label``,
+    as for members). Earlier
+    sign-ins to the Owner pages end (accounts.owner checks ``password_set_at``)."""
+    check_website_values(proof, wrapped_key, None if label is _KEEP else label)
+    with transaction.atomic():
+        business = Business.objects.select_for_update().get(pk=business.pk)
+        if not business.is_active:
+            raise revoked()
+        business.password_hash = hash_proof(proof)
+        business.password_set_at = timezone.now()
+        business.label_key_wrapped = wrapped_key
+        if label is not _KEEP:
+            business.label = label
+        business.save()
+    return business
+
+
+def owner_by_password(business_id: str, proof: bytes) -> Business:
+    """The business for a business ID and website-password proof. Unknown IDs, businesses
+    without a password and wrong passwords give the same answer, and count against the ID."""
+    try:
+        public_id = numbers.normalise_business_id(business_id)
+    except numbers.BadNumber:
+        raise ApiError(400, "bad_request", "That isn't a business ID.") from None
+    subject = _subject_hash("website", public_id)
+    check_not_blocked(subject)
+    business = Business.objects.filter(public_id=public_id).first()
+    stored = business.password_hash if business else ""
+    if not stored or not isinstance(proof, bytes) or not proof_matches(stored, proof):
+        if not stored:  # spend the same time as a real check
+            hashlib.scrypt(bytes(32), salt=bytes(16), **_SCRYPT)
+        record_failure(subject)
+        raise ApiError(401, "wrong_password", "That business ID and password don't match.")
+    if not business.is_active:
+        raise revoked()
+    return business
+
+
 def owner_by_device(
     device_id: str, nonce: str, signature: bytes, method: str, path: str, body: bytes
 ) -> Business:
@@ -312,6 +409,7 @@ def close_business(business: Business) -> Business:
         )
         business.members.update(status=Member.Status.REVOKED, label=None, updated_at=now)
         business.status = Business.Status.CLOSED
+        business.label = business.label_key_wrapped = None
         business.save()
     return business
 

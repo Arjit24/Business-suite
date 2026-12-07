@@ -72,7 +72,7 @@ def build(
         "version": version,
         **downloads(version, downloads_url),
         "source_links": source_links(source),
-        "accounts_url": accounts or ACCOUNTS_URL,
+        "accounts_url": (accounts or ACCOUNTS_URL).rstrip("/") + "/",
     }
     pages = {}
     for name in PAGES:

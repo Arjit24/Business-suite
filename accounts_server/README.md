@@ -53,21 +53,29 @@ key can learn the new one; old tokens keep verifying.
 the browser. It shows the Turnstile widget; posting it creates a business and its Owner (as
 `POST /v1/businesses`) and shows the business number and the Owner's member number once, with
 print and copy buttons. The Owner then types the member number into the app. No cookies, never
-cached, a strict Content-Security-Policy (only Cloudflare's widget and one nonce'd script).
+cached, a strict Content-Security-Policy (only Cloudflare's widget and `/owner.js`).
 
 ## The Owner pages
 
 At the site's root (`accounts.ariv24.com`), `accounts/owner.py`: the Owner types the
-**business number** and gets a signed cookie holding only the business id and the sign-in
-time (no sessions table; 30 minutes idle, 8 hours at most, gone when the account closes).
-Sign-in is limited like the API: failed tries per number in the database, per address in
-memory (`sign_in` in `ACCOUNTS_RATE_LIMITS`).
+**business ID** (10 digits, not a secret) and the **website password**, and gets a signed
+cookie holding only the business id and the sign-in time (no sessions table; 30 minutes
+idle, 8 hours at most, gone when the password changes or the account closes). The password
+never reaches the server: `/owner.js` turns it into a wrap key (kept in the tab) and a proof
+(posted; stored as scrypt of its HMAC with the pepper), with PBKDF2 as written in
+docs/PHASE8_ACCOUNTS.md, step 5b. Sign-in is limited like the API: failed tries per business
+ID in the database, per address in memory (`sign_in` in `ACCOUNTS_RATE_LIMITS`).
 
-- `/members`: each member's role, status, computers and last check; the business id. Labels
-  are decrypted **in the browser** by `/owner.js` (HKDF of the business number, AES-GCM,
-  the app's scheme in `core/orvel_members.py`); the sign-in form derives the key before
-  posting and keeps only the key in the tab's `sessionStorage`. Without a label, or without
-  the key, a member shows as "Number ending XXXX".
+- `/reset`: the business number sets or resets the password (and the business's name),
+  through a 15-minute signed ticket; the page that shows a new account's numbers carries one
+  too. The app sets it with `PUT /v1/business/website` (core/orvel_website.py).
+
+- `/members`: the business's name and ID; each member's role, status, computers and last
+  check. The name and labels are decrypted **in the browser** by `/owner.js` (HKDF of the
+  business number, AES-GCM, the app's scheme in `core/orvel_members.py`): the label key comes
+  wrapped under the wrap key, or from the business number typed in "Show names", and only
+  keys are kept, in the tab's `sessionStorage`. Without a label, or without the key, a
+  member shows as "Number ending XXXX".
 - Actions: change role, new number (shown once), revoke, remove a computer, close the account
   (type the business number again). The last active Owner rule holds (`last_owner`).
 - Forms are protected by Django's CSRF middleware (the API and `/new` are exempt);
@@ -78,20 +86,21 @@ memory (`sign_in` in `ACCOUNTS_RATE_LIMITS`).
 
 JSON in and out. Binary values (keys, signatures, nonces, labels) are base64url without
 padding; times are RFC 3339 in UTC; errors are `{"error": code, "detail": text}` with codes
-`bad_request`, `unknown_number`, `revoked`, `bad_signature`, `bad_challenge`, `not_authorised`,
+`bad_request`, `unknown_number`, `wrong_password`, `revoked`, `bad_signature`, `bad_challenge`, `not_authorised`,
 `not_found`, `last_owner`, `turnstile_failed`, `rate_limited` (429 with `Retry-After`).
 
 | Request | Body | Answer |
 |---|---|---|
-| `POST /v1/businesses` | `turnstile_token`, optional `label` | 201 `business_id`, `business_number`, `member_id`, `member_number`, `role` |
+| `POST /v1/businesses` | `turnstile_token`, optional `label` | 201 `business_id`, `public_id` (the business ID), `business_number`, `member_id`, `member_number`, `role` |
 | `POST /v1/devices` | `member_number`, `public_key` (32-byte Ed25519) | 201 `device_id`, `member_id`, `business_id`, `role`, `token` |
 | `GET /v1/challenge` | | `nonce` (one use, 5 minutes), `expires_at` |
 | `POST /v1/tokens` | `device_id`, `nonce`, `signature` | `token`, or 403 `revoked` |
-| `GET /v1/members` | | `business_id`, `members` (id, role, status, label, number_tail, created_at, devices) |
+| `GET /v1/members` | | `business_id`, `public_id`, `members` (id, role, status, label, number_tail, created_at, devices) |
 | `POST /v1/members` | `role`, optional `label` | 201 `member_id`, `member_number`, `role` |
 | `PATCH /v1/members/<id>` | any of `role`, `label`, `status: "revoked"` | the member |
 | `POST /v1/members/<id>/reissue` | | `member_id`, `member_number` (old number and devices revoked) |
 | `DELETE /v1/devices/<id>` | | 204 |
+| `PUT /v1/business/website` | `proof` (32 bytes), `wrapped_key` (60 bytes), optional `label` (the encrypted name; `null` clears it) | `business_id`, `public_id`; earlier Owner page sign-ins end |
 | `POST /v1/business/close` | | `business_id`, `status: "closed"`; can't be undone |
 | `GET /v1/keys` | | `current`, `keys` (kid, public_key, endorsed_by, endorsement) |
 

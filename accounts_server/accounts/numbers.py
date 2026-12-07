@@ -53,6 +53,29 @@ def display(number: str) -> str:
     return "-".join(number[i : i + 4] for i in range(0, len(number), 4))
 
 
+BUSINESS_ID_LENGTH = 10
+
+
+def new_business_id() -> str:
+    """A fresh business ID: 10 random digits (not a secret; the website password is)."""
+    return "".join(secrets.choice("0123456789") for _ in range(BUSINESS_ID_LENGTH))
+
+
+def normalise_business_id(text: str) -> str:
+    """The 10 digits of a typed business ID (dashes and spaces ignored), or ``BadNumber``."""
+    if not isinstance(text, str):
+        raise BadNumber("A business ID must be text.")
+    cleaned = "".join(text.split()).replace("-", "")
+    if len(cleaned) != BUSINESS_ID_LENGTH or not cleaned.isascii() or not cleaned.isdigit():
+        raise BadNumber("That isn't a business ID.")
+    return cleaned
+
+
+def display_business_id(business_id: str) -> str:
+    """``4821093756`` → ``48210-93756``."""
+    return f"{business_id[:5]}-{business_id[5:]}"
+
+
 def pepper() -> bytes:
     value = settings.ACCOUNTS_PEPPER
     if not value or len(value) < MIN_PEPPER_LENGTH:

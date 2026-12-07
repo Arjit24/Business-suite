@@ -38,6 +38,11 @@ urlpatterns = [
         account_views.business_number,
         name="orvel_business_number",
     ),
+    path(
+        "settings/users/website-password/",
+        account_views.website_password,
+        name="orvel_website_password",
+    ),
     path("accounts/password/forgot/", account_views.password_forgot, name="password_forgot"),
     path(
         "accounts/password/reset/<uidb64>/<token>/",

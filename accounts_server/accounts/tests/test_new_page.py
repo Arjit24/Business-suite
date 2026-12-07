@@ -56,9 +56,14 @@ def test_creating_an_account_shows_both_numbers_once(client):
     owner = Member.objects.get()
     assert owner.business == business and owner.role == Member.Role.OWNER
     assert owner.number_tail == member_number[-4:]
-    # A nonce'd script only; the policy names the same nonce.
-    nonce = re.search(r'<script nonce="([^"]+)">', response.content.decode()).group(1)
-    assert f"'nonce-{nonce}'" in response["Content-Security-Policy"]
+    # The only script is /owner.js (copy, print, the password form); no inline script.
+    page = response.content.decode()
+    assert '<script src="/owner.js" defer></script>' in page and "<script nonce" not in page
+    assert "script-src 'self'" in response["Content-Security-Policy"]
+    # The form for a website password comes with a ticket and the business ID.
+    assert 'action="/reset/password"' in page and 'data-number-from="business-number"' in page
+    assert f'data-business-id="{business.public_id}"' in page and 'name="ticket"' in page
+    assert response["Referrer-Policy"] == "same-origin"
 
 
 def test_member_number_enrols_a_device(client, api):

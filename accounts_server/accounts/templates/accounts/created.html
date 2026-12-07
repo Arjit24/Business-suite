@@ -10,25 +10,9 @@
   <button type="button" class="secondary" data-copy="member-number">Copy member number</button>
   <button type="button" class="secondary" data-copy="business-number">Copy business number</button>
 </div>
-<p><strong>Next:</strong> go back to Orvel's setup page and type your member number. You can close this page once both numbers are saved.</p>
+<p><strong>Next:</strong> go back to Orvel's setup page and type your member number.</p>
+<h2 style="font-size:1.15rem;margin:22px 0 4px">Sign in to this website later</h2>
+<p class="muted">Optional: choose a password to manage your account here with the business ID. You can also set it later with the business number.</p>
+{% include "accounts/_password_fields.html" with number_from="business-number" %}
 <p class="muted">Each person you add later gets their own member number from Orvel. Your business number lets you manage the account if you ever lose your member number.</p>
-<script nonce="{{ nonce }}">
-  document.querySelector("[data-print]").addEventListener("click", () => window.print());
-  document.querySelectorAll("[data-copy]").forEach((button) => {
-    button.addEventListener("click", async () => {
-      const field = document.getElementById(button.dataset.copy);
-      try {
-        await navigator.clipboard.writeText(field.textContent.trim());
-        button.textContent = "Copied";
-      } catch (error) {
-        // No clipboard access: select the number so Ctrl+C or Cmd+C copies it.
-        const range = document.createRange();
-        range.selectNodeContents(field);
-        window.getSelection().removeAllRanges();
-        window.getSelection().addRange(range);
-        button.textContent = "Selected: press Ctrl+C or \u2318C";
-      }
-    });
-  });
-</script>
 {% endblock %}

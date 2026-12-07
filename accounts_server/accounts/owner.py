@@ -1,18 +1,23 @@
-"""The Owner pages (Phase 8 step 5): sign in with the business number, see the business's
-members and devices, change roles, reissue or revoke numbers, remove devices, close the account.
+"""The Owner pages (Phase 8 steps 5 and 5b): sign in with the business ID and website
+password, see the business's name, members and devices, change roles, reissue or revoke
+numbers, remove devices, reset the password with the business number, close the account.
 
-**Signing in.** The Owner types the business number; it is checked like the API's
-``Authorization: Business`` (``services.owner_by_business_number``: failed tries per number in
-the database, per-address limits in memory, no address stored or logged). The answer is a
-signed cookie holding only the business id and the sign-in time (Django's signing with
-``SECRET_KEY``; nothing in the database). It ends after ``ACCOUNTS_OWNER_IDLE_SECONDS``
-without a page, after ``ACCOUNTS_OWNER_MAX_SECONDS`` in any case, on sign-out, and as soon
-as the business is closed. The business number itself is never kept, not even in the cookie.
+**Signing in.** The browser turns the password into a wrap key (kept in the tab) and a proof
+(posted); ``services.owner_by_password`` checks the proof (failed tries per business ID in the
+database, per-address limits in memory, no address stored or logged). The password never
+reaches the server. The answer is a signed cookie holding only the business id and the
+sign-in time (Django's signing with ``SECRET_KEY``; nothing in the database). It ends after
+``ACCOUNTS_OWNER_IDLE_SECONDS`` without a page, after ``ACCOUNTS_OWNER_MAX_SECONDS`` in any
+case, on sign-out, when the password changes, and as soon as the business is closed.
 
-**Labels** are decrypted in the browser (``static/accounts/owner.js``): the sign-in form
-derives the label key from the number before posting it and keeps that key in the tab's
-sessionStorage. The server sends only ciphertext, and the last four characters of the number
-for members without a label.
+**Resetting** (``/reset``): the business number, checked like the API's ``Authorization:
+Business``, gives a 15-minute ticket for setting a new password and name; the page that shows
+a new account's numbers carries one too.
+
+**Names and labels** are decrypted in the browser (``static/accounts/owner.js``): the label key
+is kept here wrapped under the wrap key, so signing in opens it; the business number, typed
+on the reset page or in "Show names", opens it too. The server sends only ciphertext, and the
+last four characters of the number for members without a label.
 
 Forms are protected by Django's CSRF middleware (SameSite=Strict cookies besides); pages
 are never cached or framed, and their Content-Security-Policy allows only ``/owner.js``.
@@ -33,9 +38,11 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from . import numbers, ratelimit, services
 from .models import Business, Device, Member
 from .services import ApiError
-from .signing import b64encode
+from .signing import b64decode, b64encode
 
 COOKIE_SALT = "orvel owner pages v1"
+RESET_SALT = "orvel website reset v1"
+RESET_SECONDS = 15 * 60
 SCRIPT = Path(__file__).parent / "static" / "accounts" / "owner.js"
 
 # Messages shown after an action, by code (the redirect carries the code, never data).
@@ -43,6 +50,7 @@ DONE = {
     "role": "Role changed.",
     "revoked": "Number revoked. Its devices are signed out at their next check.",
     "device": "Device removed. It's signed out at its next check.",
+    "password": "Website password saved.",
 }
 ERRORS = {
     "last_owner": "A business needs at least one active Owner. Make someone else an Owner first.",
@@ -51,7 +59,8 @@ ERRORS = {
     "rate_limited": "Too many requests. Wait a minute and try again.",
 }
 SIGNED_OUT = {
-    "expired": "You were signed out after a while without using the page. Sign in again.",
+    "expired": "You were signed out after a while without using the page, or the password "
+    "changed. Sign in again.",
     "closed": "This account is closed.",
     "out": "You're signed out.",
 }
@@ -114,6 +123,10 @@ def _signed_in(request) -> tuple[Business, int] | None:
     if time.time() - signed_in_at > settings.ACCOUNTS_OWNER_MAX_SECONDS:
         request.signed_out = "expired"
         return None
+    changed = business.password_set_at
+    if changed and signed_in_at < int(changed.timestamp()):  # signed in before a new password
+        request.signed_out = "expired"
+        return None
     if not business.is_active:
         request.signed_out = "closed"
         return None
@@ -166,19 +179,26 @@ def sign_in(request):
         if _signed_in(request):
             return redirect("owner_members")
         return _sign_in_form(request)
+    proof = _proof(request.POST.get("proof", ""))
+    if proof is None:
+        return _sign_in_form(
+            request, "Signing in needs JavaScript, which keeps your password in this browser.", 400
+        )
     try:
         ratelimit.hit(request, "sign_in")
-        business = services.owner_by_business_number(request.POST.get("business_number", ""))
+        business = services.owner_by_password(request.POST.get("business_id", ""), proof)
     except ratelimit.RateLimited as error:
         response = _sign_in_form(request, ERRORS["rate_limited"], status=429)
         response["Retry-After"] = str(error.retry_after)
         return response
     except ApiError as error:
         message = {
-            "bad_request": "That isn't a business number. It starts with B and has 20 characters.",
-            "unknown_number": "No account has that business number.",
+            "bad_request": "That isn't a business ID. It has 10 digits, like 48210-93756.",
+            "wrong_password": "That business ID and password don't match. No password yet, "
+            "or forgotten it? Set one with your business number.",
             "revoked": "That account is closed.",
-            "rate_limited": "Too many wrong tries for that number. Wait a while and try again.",
+            "rate_limited": "Too many wrong tries for that business ID. Wait a while and try "
+            "again.",
         }.get(error.code, "That didn't work. Try again.")
         response = _sign_in_form(request, message, status=error.status)
         if error.retry_after:
@@ -187,6 +207,14 @@ def sign_in(request):
     response = redirect("owner_members")
     _set_cookie(response, str(business.id), int(time.time()))
     return response
+
+
+def _proof(value: str) -> bytes | None:
+    try:
+        proof = b64decode(value)
+    except ValueError:
+        return None
+    return proof if len(proof) == services.PROOF_BYTES else None
 
 
 @require_POST
@@ -226,6 +254,11 @@ def members(request, business):
             "referrer": "same-origin",
             "owner_pages": True,
             "business": business,
+            "business_id": numbers.display_business_id(business.public_id),
+            "name": b64encode(bytes(business.label)) if business.label else "",
+            "wrapped_key": (
+                b64encode(bytes(business.label_key_wrapped)) if business.label_key_wrapped else ""
+            ),
             "rows": rows,
             "roles": Member.Role.choices,
             "done": DONE.get(request.GET.get("done", ""), ""),
@@ -291,7 +324,12 @@ def remove_device(request, business, device_id):
 @require_http_methods(["GET", "POST"])
 @owner_page
 def close(request, business):
-    context = {"referrer": "same-origin", "owner_pages": True, "business": business}
+    context = {
+        "referrer": "same-origin",
+        "owner_pages": True,
+        "business": business,
+        "business_id": numbers.display_business_id(business.public_id),
+    }
     if request.method == "GET":
         return render(request, "accounts/close.html", context)
     # Typing the business number again guards against a slip; wrong tries count as usual.
@@ -307,6 +345,86 @@ def close(request, business):
     response = render(request, "accounts/closed.html", context)
     _clear_cookie(response)
     response.signs_out = True
+    return response
+
+
+# --- Setting or resetting the password with the business number ---------------------------
+
+
+def reset_ticket(business: Business) -> str:
+    return signing.dumps({"b": str(business.id)}, salt=RESET_SALT)
+
+
+def password_form_context(business: Business, ticket: str) -> dict:
+    return {
+        "ticket": ticket,
+        "business_id": numbers.display_business_id(business.public_id),
+        "business_id_digits": business.public_id,
+        "name": b64encode(bytes(business.label)) if business.label else "",
+    }
+
+
+@never_cache
+@require_http_methods(["GET", "POST"])
+def reset(request):
+    """Step one: the business number (the browser derives the label key from it first)."""
+    if request.method == "GET":
+        return _page(request, "accounts/reset.html")
+    try:
+        ratelimit.hit(request, "sign_in")
+        business = services.owner_by_business_number(request.POST.get("business_number", ""))
+    except ratelimit.RateLimited as error:
+        response = _page(request, "accounts/reset.html", {"error": ERRORS["rate_limited"]}, 429)
+        response["Retry-After"] = str(error.retry_after)
+        return response
+    except ApiError as error:
+        message = {
+            "bad_request": "That isn't a business number. It starts with B and has 20 characters.",
+            "unknown_number": "No account has that business number.",
+            "revoked": "That account is closed.",
+            "rate_limited": "Too many wrong tries for that number. Wait a while and try again.",
+        }.get(error.code, "That didn't work. Try again.")
+        response = _page(request, "accounts/reset.html", {"error": message}, error.status)
+        if error.retry_after:
+            response["Retry-After"] = str(error.retry_after)
+        return response
+    context = password_form_context(business, reset_ticket(business))
+    return _page(request, "accounts/set_password.html", context)
+
+
+@never_cache
+@require_POST
+def set_password(request):
+    """Step two: the new password's proof, the wrapped label key and the encrypted name, with
+    the ticket from step one (or from a new account's page). Signs the Owner in."""
+    try:
+        data = signing.loads(request.POST.get("ticket", ""), salt=RESET_SALT, max_age=RESET_SECONDS)
+        business = Business.objects.get(pk=data["b"])
+    except (
+        signing.BadSignature,
+        KeyError,
+        TypeError,
+        ValueError,
+        ValidationError,
+        Business.DoesNotExist,
+    ):
+        message = "This page expired. Start again with your business number."
+        return _page(request, "accounts/reset.html", {"error": message}, 400)
+    try:
+        proof = b64decode(request.POST.get("proof", ""))
+        wrapped = b64decode(request.POST.get("wrapped_key", ""))
+        label = b64decode(request.POST.get("label", "")) or None
+        business = services.set_website_password(business, proof, wrapped, label)
+    except (ValueError, ApiError) as error:
+        if isinstance(error, ApiError) and error.code == "revoked":
+            return _page(
+                request, "accounts/owner_message.html", {"message": SIGNED_OUT["closed"]}, 403
+            )
+        context = password_form_context(business, request.POST.get("ticket", ""))
+        context["error"] = "That didn't work. Setting a password needs JavaScript; try again."
+        return _page(request, "accounts/set_password.html", context, 400)
+    response = redirect("/members?done=password")
+    _set_cookie(response, str(business.id), int(time.time()))
     return response
 
 

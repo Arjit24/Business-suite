@@ -1,5 +1,6 @@
 """What the accounts server stores: random ids, hashed numbers, roles, device public keys and
-encrypted labels. No names, emails, phone numbers, business names or IP addresses."""
+encrypted labels and names. No names, emails, phone numbers, business names or IP addresses in
+the clear."""
 
 import uuid
 
@@ -21,8 +22,20 @@ class Business(BaseModel):
         CLOSED = "closed"
 
     number_hash = models.CharField(max_length=64, unique=True)
+    # The business ID: 10 random digits, not a secret. With the website password it opens
+    # the Owner pages (accounts.owner); the business number resets that password.
+    public_id = models.CharField(max_length=10, unique=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
     plan = models.CharField(max_length=20, default="free")  # for billing later
+    # The website password, as checked here: scrypt of the proof the browser derives from it
+    # (services.hash_proof). The password itself never reaches the server. Empty: none set.
+    password_hash = models.CharField(max_length=200, blank=True, default="")
+    password_set_at = models.DateTimeField(null=True, blank=True)
+    # The label key wrapped under a key derived from the website password, in the browser;
+    # opaque bytes here (docs/PHASE8_ACCOUNTS.md, step 5b).
+    label_key_wrapped = models.BinaryField(null=True, blank=True)
+    # The business's name, encrypted like a member's label; opaque bytes here.
+    label = models.BinaryField(null=True, blank=True)
 
     def __str__(self):
         return f"business {self.id}"

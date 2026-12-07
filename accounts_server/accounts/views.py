@@ -95,6 +95,7 @@ def businesses(request):
     return JsonResponse(
         {
             "business_id": str(business.id),
+            "public_id": business.public_id,
             "business_number": business_number,
             "member_id": str(owner.id),
             "member_number": owner_number,
@@ -217,7 +218,11 @@ def members(request):
             .prefetch_related("devices")
         )
         return JsonResponse(
-            {"business_id": str(business.id), "members": [_member_json(m) for m in listed]}
+            {
+                "business_id": str(business.id),
+                "public_id": business.public_id,
+                "members": [_member_json(m) for m in listed],
+            }
         )
     data = _body(request)
     member, number = services.add_member(business, _role(data), _label(data))
@@ -257,6 +262,22 @@ def close(request):
     """Close the business's account for good; afterwards everything answers ``revoked``."""
     business = services.close_business(_owner_business(request))
     return JsonResponse({"business_id": str(business.id), "status": business.status})
+
+
+@api("owner", ("PUT",))
+def website(request):
+    """Set the website password (as a proof derived from it), the label key wrapped under
+    it and, when given, the business's encrypted name as ``label`` (docs/PHASE8_ACCOUNTS.md,
+    step 5b)."""
+    business = _owner_business(request)
+    data = _body(request)
+    proof = _binary(data.get("proof"), "proof", size=services.PROOF_BYTES)
+    wrapped = _binary(data.get("wrapped_key"), "wrapped_key", size=services.WRAPPED_KEY_BYTES)
+    extra = {}
+    if "label" in data:
+        extra["label"] = _label(data)
+    business = services.set_website_password(business, proof, wrapped, **extra)
+    return JsonResponse({"business_id": str(business.id), "public_id": business.public_id})
 
 
 @api("owner", ("DELETE",))
