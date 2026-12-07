@@ -1,7 +1,7 @@
 # Website fonts
 
-The download site's own fonts (the app keeps Sora and IBM Plex Sans in
-`static/vendor/fonts/`). `website/build.py` copies this folder into the build,
+The download site's fonts. The app uses the same two, from its own copy in
+`static/vendor/fonts/` (keep both in step when updating). `website/build.py` copies this folder into the build,
 so the site loads nothing from other servers.
 
 | Font | Version | Files | Licence | Source | SHA-256 |
