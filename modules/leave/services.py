@@ -101,13 +101,17 @@ def year_label(start: date) -> str:
     return str(start.year) if start.month == 1 else f"{start.year}–{(start.year + 1) % 100:02d}"
 
 
-def count_days(starts_on: date, ends_on: date, *, half_day: bool = False, cfg=None) -> Decimal:
+def count_days(
+    starts_on: date, ends_on: date, *, half_day: bool = False, cfg=None, off=None
+) -> Decimal:
     """Days of leave between two dates (both included): working days that
-    aren't public holidays. A half day counts 0.5."""
+    aren't public holidays. A half day counts 0.5. `off`: the holidays'
+    dates, when the caller has them already (a set covering the range)."""
     if ends_on < starts_on:
         return ZERO
     weekdays = (cfg or leave_settings()).weekdays
-    off = set(holidays(starts_on, ends_on).values_list("date", flat=True))
+    if off is None:
+        off = set(holidays(starts_on, ends_on).values_list("date", flat=True))
     count, day = 0, starts_on
     while day <= ends_on:
         if day.weekday() in weekdays and day not in off:
@@ -117,13 +121,13 @@ def count_days(starts_on: date, ends_on: date, *, half_day: bool = False, cfg=No
     return days * HALF if half_day else days
 
 
-def _days_within(request: LeaveRequest, start: date, end: date, cfg) -> Decimal:
+def _days_within(request: LeaveRequest, start: date, end: date, cfg, off=None) -> Decimal:
     first, last = max(request.starts_on, start), min(request.ends_on, end)
     if last < first:
         return ZERO
     if first == request.starts_on and last == request.ends_on:
         return request.days
-    return count_days(first, last, half_day=request.half_day, cfg=cfg)
+    return count_days(first, last, half_day=request.half_day, cfg=cfg, off=off)
 
 
 # --- who may do what ---------------------------------------------------------------
@@ -311,7 +315,8 @@ def balance_table(year_start: date | None = None) -> dict:
 
 def _tallies(start: date, end: date, cfg, kinds, *, employee_id=None) -> dict:
     """{(employee id, leave type id): [extra, taken, waiting]} for the leave
-    year start..end, in two queries however many people and kinds."""
+    year start..end, in two queries however many people and kinds (three when
+    a request crosses the year's edge: the year's holidays, looked up once)."""
     tallies = defaultdict(lambda: [ZERO, ZERO, ZERO])
     adjustments = Adjustment.objects.filter(year_start=start, leave_type__in=kinds)
     found = LeaveRequest.objects.filter(
@@ -323,8 +328,12 @@ def _tallies(start: date, end: date, cfg, kinds, *, employee_id=None) -> dict:
     totals = adjustments.values("employee_id", "leave_type_id").annotate(total=Sum("days"))
     for row in totals.order_by():
         tallies[(row["employee_id"], row["leave_type_id"])][0] += row["total"] or ZERO
+    found = list(found)
+    off = None
+    if any(r.starts_on < start or r.ends_on > end for r in found):
+        off = set(holidays(start, end).values_list("date", flat=True))
     for request in found:
-        days = _days_within(request, start, end, cfg)
+        days = _days_within(request, start, end, cfg, off)
         tallies[(request.employee_id, request.leave_type_id)][
             1 if request.status == Status.APPROVED else 2
         ] += days

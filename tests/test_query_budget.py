@@ -82,8 +82,10 @@ PAGES = [
     ("leave", "/leave/", 17),
     ("leave_team", "/leave/team/", None),
     ("approvals", "/leave/approvals/", None),
-    # settings, kinds, balances (2), staff, and the adjustment form's people and kinds
-    ("balances", "/leave/balances/", 17),
+    # settings, kinds, balances (2), staff, and the adjustment form's people and kinds;
+    # plus the year's holidays once when a request crosses the year's edge (sample data
+    # is made relative to today, so that depends on the date)
+    ("balances", "/leave/balances/", 18),
     # the request, whose it is, settings, balance (2), overlapping leave
     ("leave_request", lambda: _detail("/leave/", "modules.leave.models.LeaveRequest"), 16),
     # a section per module: sales, purchases, expenses, stock, time

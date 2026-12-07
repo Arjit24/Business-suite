@@ -2,6 +2,8 @@ from datetime import date, timedelta
 from decimal import Decimal as D
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -145,6 +147,29 @@ def test_leave_over_new_year_counts_in_each_year(team):
     annual = kind("Annual leave")
     assert services.balance(ravi.pk, annual, date(2030, 1, 1))["taken"] == 2
     assert services.balance(ravi.pk, annual, date(2031, 1, 1))["taken"] == 3
+
+
+def test_balances_look_up_holidays_once_however_many_cross_new_year(team):
+    Holiday.objects.create(date=date(2030, 12, 31), name="Year's end")
+    year = date(2030, 1, 1)
+
+    def queries():
+        with CaptureQueriesContext(connection) as captured:
+            table = services.balance_table(year)
+        return len(captured), table
+
+    ask(team["meera"], date(2030, 12, 30), date(2031, 1, 3), user=team["kiran"].user)
+    one, _ = queries()
+    for name in ("ravi", "kiran"):
+        ask(team[name], date(2030, 12, 30), date(2031, 1, 3), user=team["kiran"].user)
+    three, table = queries()
+    assert three == one
+    counted = {
+        row["employee"].name: row["cells"][0]["taken"] + row["cells"][0]["waiting"]
+        for row in table["rows"]
+    }
+    assert table["kinds"][0] == kind("Annual leave")
+    assert counted == {"Meera": 1, "Ravi": 1, "Kiran": 1}  # Mon 30 Dec; the 31st is a holiday
 
 
 def test_nobody_is_off_at_weekends(team):
