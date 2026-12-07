@@ -456,7 +456,7 @@ class Command(BaseCommand):
         from modules.expenses.models import Expense
 
         categories = {c.name: c for c in expenses.categories()}
-        monthly = [("Rent", "Shop rent", "65000"), ("Utilities", "Electricity", "8400")]
+        monthly = [("Rent", "Shop rent", "18000"), ("Utilities", "Electricity", "3200")]
         for month in range(self.months):
             paid = expenses.add_months(expenses.month_start(self.today), -month)
             if paid + timedelta(days=4) > self.today:
