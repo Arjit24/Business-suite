@@ -31,7 +31,9 @@ def test_site_builds_with_links_and_assets(tmp_path):
         "img/mark-live.svg",
         "img/icon.svg",
         "img/dashboard.jpg",
-        "fonts/sora-latin-wght-normal.woff2",
+        "fonts/young-serif-latin-400-normal.woff2",
+        "fonts/spline-sans-latin-wght-normal.woff2",
+        "fonts/LICENSE-YoungSerif.txt",
     ):
         assert (out / name).exists(), name
 
@@ -68,3 +70,15 @@ def test_site_icons_exist(tmp_path):
     for html in pages(out).values():
         for name in set(re.findall(r'icons\.svg#([a-z0-9-]+)"', html)):
             assert f'id="{name}"' in sprite, name
+
+
+def test_site_fonts_exist(tmp_path):
+    out = build(tmp_path)
+    css = (out / "site.css").read_text(encoding="utf-8")
+    fonts = set(re.findall(r'url\("(fonts/[^"]+)"\)', css))
+    assert fonts, "site.css names no fonts"
+    for name in fonts:
+        assert (out / name).exists(), name
+    for html in pages(out).values():
+        for name in re.findall(r'<link rel="preload" href="(fonts/[^"]+)"', html):
+            assert name in fonts, name

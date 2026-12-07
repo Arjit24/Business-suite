@@ -1,29 +1,33 @@
 /* Orvel: the whole look, in one file (no CSS framework).
- * The look follows Orvin: a near-black sidebar, one blue accent, Sora for
- * headings and IBM Plex Sans for text, white cards on a light grey page.
+ * The look follows Orvin: a near-black sidebar, one blue accent, white cards
+ * on a light grey page. Fonts as on the website: Young Serif for headings and
+ * words (one weight, so never bold: font-synthesis is off for it) and
+ * Spline Sans for text and every number: stat tiles, totals and counts use
+ * --font-body, and Young Serif's @font-face leaves out the digits 0-9, so a
+ * number in a heading falls through to Spline Sans too.
  * Order: fonts, tokens, base elements, forms, buttons, tables, the app
  * shell, then components in roughly the order pages use them. */
 
 /* ---------- fonts (static/vendor/fonts, SIL Open Font License) ---------- */
 
 @font-face {
-  font-family: "Sora"; font-style: normal; font-display: swap; font-weight: 100 800;
-  src: url("../vendor/fonts/sora-latin-ext-wght-normal.woff2") format("woff2-variations");
+  font-family: "Young Serif"; font-style: normal; font-display: swap; font-weight: 400;
+  src: url("../vendor/fonts/young-serif-latin-ext-400-normal.woff2") format("woff2");
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 @font-face {
-  font-family: "Sora"; font-style: normal; font-display: swap; font-weight: 100 800;
-  src: url("../vendor/fonts/sora-latin-wght-normal.woff2") format("woff2-variations");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  font-family: "Young Serif"; font-style: normal; font-display: swap; font-weight: 400;
+  src: url("../vendor/fonts/young-serif-latin-400-normal.woff2") format("woff2");
+  unicode-range: U+0000-002F, U+003A-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: "IBM Plex Sans"; font-style: normal; font-display: swap; font-weight: 100 700;
-  src: url("../vendor/fonts/ibm-plex-sans-latin-ext-wght-normal.woff2") format("woff2-variations");
+  font-family: "Spline Sans"; font-style: normal; font-display: swap; font-weight: 300 700;
+  src: url("../vendor/fonts/spline-sans-latin-ext-wght-normal.woff2") format("woff2-variations");
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 @font-face {
-  font-family: "IBM Plex Sans"; font-style: normal; font-display: swap; font-weight: 100 700;
-  src: url("../vendor/fonts/ibm-plex-sans-latin-wght-normal.woff2") format("woff2-variations");
+  font-family: "Spline Sans"; font-style: normal; font-display: swap; font-weight: 300 700;
+  src: url("../vendor/fonts/spline-sans-latin-wght-normal.woff2") format("woff2-variations");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
@@ -58,8 +62,8 @@
   --red: #B42318;     --red-bg: #FDECEA;
   --violet: #6A3FC8;  --violet-bg: #F1ECFC;
 
-  --font-display: "Sora", ui-sans-serif, system-ui, sans-serif;
-  --font-body: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Young Serif", "Spline Sans", ui-serif, Georgia, serif; /* digits: Spline Sans (not in Young Serif's range) */
+  --font-body: "Spline Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   --sidebar-w: 16.5rem;
@@ -80,7 +84,7 @@ body {
   font: 400 0.9375rem/1.55 var(--font-body);
   -webkit-font-smoothing: antialiased;
 }
-h1, h2, h3, h4 { margin: 0 0 0.75rem; font-family: var(--font-display); color: var(--ink); letter-spacing: -0.02em; line-height: 1.2; text-wrap: balance; }
+h1, h2, h3, h4 { margin: 0 0 0.75rem; font-family: var(--font-display); font-weight: 400; font-synthesis: none; color: var(--ink); letter-spacing: -0.02em; line-height: 1.2; text-wrap: balance; }
 h1 { font-size: clamp(1.5rem, 1.2vw + 1.1rem, 2rem); font-weight: 700; }
 h2 { font-size: 1.25rem; font-weight: 600; margin-top: 1.75rem; }
 h3 { font-size: 1.0625rem; font-weight: 600; }
@@ -219,7 +223,7 @@ thead tr:first-child > *:last-child { border-top-right-radius: var(--radius); }
   position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column;
   background: var(--night); color: var(--night-ink); overflow: hidden; z-index: 30;
 }
-.sidebar-brand { display: flex; align-items: center; gap: 0.7rem; padding: 0 1.15rem; height: var(--topbar-h); border-bottom: 1px solid var(--night-rule); color: #fff; font: 600 1.0625rem/1.2 var(--font-display); letter-spacing: -0.01em; flex: none; }
+.sidebar-brand { display: flex; align-items: center; gap: 0.7rem; padding: 0 1.15rem; height: var(--topbar-h); border-bottom: 1px solid var(--night-rule); color: #fff; font: 400 1.125rem/1.2 var(--font-display); font-synthesis: none; letter-spacing: -0.01em; flex: none; }
 .sidebar-brand:hover { color: #fff; text-decoration: none; }
 .sidebar-brand img { width: 2rem; height: 2rem; border-radius: 8px; flex: none; }
 .sidebar-brand span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -257,7 +261,7 @@ thead tr:first-child > *:last-child { border-top-right-radius: var(--radius); }
 .user-menu > summary { list-style: none; display: flex; align-items: center; gap: 0.55rem; padding: 0.3rem 0.65rem 0.3rem 0.3rem; border: 1px solid var(--rule); border-radius: 999px; cursor: pointer; background: var(--surface); font-weight: 500; font-size: 0.9rem; }
 .user-menu > summary::-webkit-details-marker { display: none; }
 .user-menu > summary:hover { border-color: var(--rule-strong); }
-.avatar { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--accent); color: #fff; font: 600 0.75rem/1 var(--font-display); letter-spacing: 0.02em; text-transform: uppercase; flex: none; }
+.avatar { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--accent); color: #fff; font: 600 0.75rem/1 var(--font-body); letter-spacing: 0.02em; text-transform: uppercase; flex: none; }
 .avatar-lg { width: 2.75rem; height: 2.75rem; font-size: 1rem; }
 .menu-panel { position: absolute; right: 0; top: calc(100% + 0.5rem); min-width: 15rem; padding: 0.4rem; margin: 0; list-style: none; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); box-shadow: var(--shadow-lift); }
 .menu-panel li { margin: 0; }
@@ -274,7 +278,7 @@ thead tr:first-child > *:last-child { border-top-right-radius: var(--radius); }
 .auth-aside::after { content: ""; position: absolute; inset: auto -20% -35% auto; width: 32rem; height: 32rem; border-radius: 50%; background: radial-gradient(circle, rgb(62 92 224 / 0.35), transparent 65%); pointer-events: none; }
 .auth-aside h2 { color: #fff; font-size: clamp(1.6rem, 2vw + 0.8rem, 2.4rem); margin: 0 0 1rem; line-height: 1.15; }
 .auth-aside p { color: var(--night-muted); max-width: 30rem; }
-.auth-aside .brand-row { display: flex; align-items: center; gap: 0.7rem; color: #fff; font: 600 1.1rem var(--font-display); }
+.auth-aside .brand-row { display: flex; align-items: center; gap: 0.7rem; color: #fff; font: 400 1.15rem var(--font-display); font-synthesis: none; }
 .auth-aside .brand-row img { width: 2.25rem; height: 2.25rem; }
 .auth-aside ul { list-style: none; padding: 0; margin: 1.5rem 0 0; display: grid; gap: 0.7rem; }
 .auth-aside li { display: flex; gap: 0.6rem; align-items: center; color: var(--night-ink); }
@@ -346,13 +350,13 @@ article h2:first-child, .card h2:first-child { margin-top: 0; }
 @media (prefers-reduced-motion: reduce) { .stat.is-loading { animation: none; } }
 a.stat:hover { border-color: #C5CEF5; text-decoration: none; color: inherit; box-shadow: var(--shadow-lift); }
 .stat-label { display: flex; align-items: center; gap: 0.45rem; color: var(--muted); font-size: 0.8125rem; font-weight: 500; }
-.stat-value { display: block; margin-top: 0.4rem; font: 700 1.6rem/1.15 var(--font-display); letter-spacing: -0.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.stat-value { display: block; margin-top: 0.4rem; font: 700 1.6rem/1.15 var(--font-body); letter-spacing: -0.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
 .stat-value.good { color: var(--green); }
 .stat-value.warn { color: var(--amber); }
 .stat-value.bad { color: var(--red); }
 .stat-note { display: block; margin-top: 0.2rem; color: var(--muted); font-size: 0.8125rem; }
 .page-figure { text-align: right; }
-.page-figure strong { font: 700 1.6rem/1 var(--font-display); }
+.page-figure strong { font: 700 1.6rem/1 var(--font-body); font-variant-numeric: tabular-nums; }
 .page-figure span { color: var(--muted); font-weight: 600; margin-left: 0.25rem; }
 
 /* Flow charts: a row of steps joined by arrows, as on Orvin's dashboard. */
@@ -363,7 +367,7 @@ a.stat:hover { border-color: #C5CEF5; text-decoration: none; color: inherit; box
 a.flow-step:hover { border-color: #C5CEF5; background: #F5F7FE; text-decoration: none; color: inherit; }
 .flow-step .icon { color: var(--accent); width: 1.5rem; height: 1.5rem; margin-bottom: 0.4rem; }
 .flow-step strong { font-size: 0.9375rem; }
-.flow-step .flow-value { font: 700 1.125rem/1.25 var(--font-display); }
+.flow-step .flow-value { font: 700 1.125rem/1.25 var(--font-body); font-variant-numeric: tabular-nums; }
 .flow-step small { color: var(--muted); }
 .flow-arrow { flex: 0 0 2rem; display: grid; place-items: center; color: var(--rule-strong); }
 .flow-arrow .icon { width: 1.1rem; height: 1.1rem; }
@@ -516,7 +520,7 @@ table.lines .line-number { min-width: 6rem; text-align: right; }
 .totals { max-width: 22rem; margin: 0 0 1rem auto; display: grid; grid-template-columns: 1fr auto; gap: 0.45rem 1.5rem; font-size: 0.9375rem; }
 .totals dt { color: var(--ink-2); font-size: 0.9375rem; }
 .totals dd { text-align: right; font-variant-numeric: tabular-nums; }
-.totals .grand { font: 700 1.25rem/1.3 var(--font-display); color: var(--ink); padding-top: 0.6rem; border-top: 1px solid var(--rule); }
+.totals .grand { font: 700 1.25rem/1.3 var(--font-body); font-variant-numeric: tabular-nums; color: var(--ink); padding-top: 0.6rem; border-top: 1px solid var(--rule); }
 table.totals { width: auto; min-width: 18rem; margin-left: auto; border: 0; background: none; }
 table.totals th, table.totals td { padding: 0.35rem 0.5rem; border: 0; }
 .doc-actions { padding-top: 1rem; border-top: 1px solid var(--rule); margin-top: 1.25rem; }
@@ -581,7 +585,7 @@ table.timesheet td, table.timesheet th { padding-inline: 0.6rem; }
 .plain-list li { padding: 0.3rem 0; border-bottom: 1px solid var(--rule); }
 .public-page { min-height: 100vh; display: grid; justify-items: center; align-content: start; padding: 2.5rem 1rem; background: var(--bg); }
 .public-card { width: 100%; max-width: 40rem; }
-.public-brand { display: flex; align-items: center; gap: 0.6rem; font-family: var(--font-display, inherit); font-weight: 600; font-size: 1.1rem; margin-bottom: 1.25rem; }
+.public-brand { display: flex; align-items: center; gap: 0.6rem; font-family: var(--font-display, inherit); font-weight: 400; font-synthesis: none; font-size: 1.15rem; margin-bottom: 1.25rem; }
 .public-brand img { width: 32px; height: 32px; border-radius: 8px; }
 .choice-list { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: 0.6rem; }
 .choice-list a { display: flex; justify-content: space-between; gap: 1rem; padding: 0.85rem 1rem; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); color: var(--ink); text-decoration: none; }
