@@ -2,6 +2,7 @@ from django import forms
 
 from core.hooks import ExtraFieldsMixin
 from core.models import BusinessProfile
+from core.uploads import check_image
 from core.validators import timezone_names
 
 
@@ -261,3 +262,21 @@ class UnlockForm(forms.Form):
         widget=forms.PasswordInput(attrs={"autocomplete": "current-password", "autofocus": True}),
         help_text="Your password, or one you used before it was reset.",
     )
+
+
+class LogoForm(forms.Form):
+    """The business's logo (core.logo checks and redraws it)."""
+
+    logo = forms.FileField(
+        label="Logo",
+        help_text="A PNG, JPEG or WebP picture, up to 2 MB. A square or wide logo on a "
+        "transparent or white background looks best.",
+        widget=forms.FileInput(attrs={"accept": "image/png,image/jpeg,image/webp"}),
+    )
+
+    def clean_logo(self):
+        from core import logo
+
+        upload = self.cleaned_data["logo"]
+        check_image(upload, what="The logo", max_bytes=logo.MAX_UPLOAD_BYTES)
+        return upload

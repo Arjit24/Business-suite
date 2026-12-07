@@ -8,6 +8,7 @@ from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.http import FileResponse, Http404, HttpResponse
@@ -23,6 +24,7 @@ from core import (
     backup,
     cloud_backup,
     daily,
+    logo,
     mailer,
     modules,
     orvel_account,
@@ -35,7 +37,7 @@ from core import (
     user_keys,
 )
 from core.account_views import NEW_RECOVERY_KEY
-from core.forms import AuditFilterForm, BusinessProfileForm, SetupForm
+from core.forms import AuditFilterForm, BusinessProfileForm, LogoForm, SetupForm
 from core.models import AuditEntry, BusinessProfile, User
 from core.modules import ModuleError, enable, enabled_manifests, get_manifest, quick_actions_for
 from core.roles import Role, assign_role, has_role, role_required
@@ -200,16 +202,46 @@ def security(request):
     return render(request, "core/security.html", context)
 
 
-@role_required(Role.OWNER)
+@role_required(Role.MANAGER)
+@require_http_methods(["GET", "POST"])
 def business_profile(request):
-    """Owners edit the business name, address, currency, timezone and locale."""
+    """Owners edit the business name, address, currency, timezone and locale.
+    Owners and Managers change the business's logo (core.logo)."""
+    is_owner = has_role(request.user, Role.OWNER)
     profile = BusinessProfile.get()
-    form = BusinessProfileForm(request.POST or None, instance=profile)
-    if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(request, "Business profile saved.")
+    action = request.POST.get("action", "profile") if request.method == "POST" else ""
+    form = (
+        BusinessProfileForm(request.POST if action == "profile" else None, instance=profile)
+        if is_owner
+        else None
+    )
+    logo_form = LogoForm(
+        request.POST if action == "logo" else None, request.FILES if action == "logo" else None
+    )
+    if action == "profile":
+        if not is_owner:
+            raise PermissionDenied
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Business profile saved.")
+            return redirect("business_profile")
+    elif action == "logo" and logo_form.is_valid():
+        try:
+            logo.save(logo_form.cleaned_data["logo"])
+        except ValidationError as error:
+            logo_form.add_error("logo", error)
+        else:
+            messages.success(request, "Logo saved. It shows for everyone in the business.")
+            return redirect("business_profile")
+    elif action == "remove_logo":
+        if logo.remove():
+            messages.success(request, "Logo removed. The Orvel mark shows in its place.")
         return redirect("business_profile")
-    return render(request, "core/business_profile.html", {"form": form})
+    return render(
+        request,
+        "core/business_profile.html",
+        {"form": form, "logo_form": logo_form, "profile": profile},
+    )
 
 
 def module_placeholder(request, key):

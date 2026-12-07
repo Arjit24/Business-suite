@@ -478,3 +478,17 @@ def frozen(moment):
         yield
     finally:
         orvel_account._now = original
+
+
+def logo_upload(fmt="PNG", size=(300, 120), mode="RGBA"):
+    """A small picture to upload as the business's logo (core.logo) in tests."""
+    import io
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from PIL import Image
+
+    out = io.BytesIO()
+    colour = (200, 30, 30, 255) if mode == "RGBA" else (200, 30, 30)
+    Image.new(mode, size, colour).save(out, fmt)
+    ext = {"PNG": "png", "JPEG": "jpg", "WEBP": "webp", "GIF": "gif"}[fmt]
+    return SimpleUploadedFile(f"logo.{ext}", out.getvalue(), content_type=f"image/{ext}")

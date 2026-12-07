@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from django.conf import settings
 from django.utils.functional import SimpleLazyObject
 
+from core import logo
 from core.models import BusinessProfile
 from core.modules import menu_for
 from core.roles import Role, has_role
@@ -54,6 +55,10 @@ def suite(request):
         found = profile()
         return found.currency if found else ""
 
+    def logo_url():
+        signed_in = bool(user and user.is_authenticated)
+        return logo.url(None if team_mode and not signed_in else profile(), signed_in=signed_in)
+
     def menu():
         # A view can say which menu entry a page belongs to (an invoice's
         # page sits under "Invoices") by setting request.menu_path.
@@ -77,6 +82,8 @@ def suite(request):
         "business_name": SimpleLazyObject(business_name),
         "user_initials": SimpleLazyObject(initials),
         "business_currency": SimpleLazyObject(business_currency),
+        # The business's logo (core.logo), or "": pages fall back to the Orvel mark.
+        "business_logo": SimpleLazyObject(logo_url),
         "module_menu": SimpleLazyObject(menu),
         "page_tone": SimpleLazyObject(page_tone),
         "is_owner": has_role(user, Role.OWNER) if user else False,

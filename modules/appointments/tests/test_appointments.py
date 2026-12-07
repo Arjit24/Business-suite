@@ -408,3 +408,16 @@ def test_past_bookings_cant_be_cancelled(day, cut):
     assert not services.can_cancel_online(past)
     with pytest.raises(services.AppointmentError):
         services.cancel_online(past)
+
+
+def test_booking_page_shows_the_logo(client, cut, online):
+    from core import logo
+    from core.testing import logo_upload
+
+    page = client.get(reverse("appointments:book")).content.decode()
+    fallback = '<img src="/static/suite/icon-180.png"'
+    assert fallback in page and "/logo/" not in page
+    logo.save(logo_upload())
+    page = client.get(reverse("appointments:book")).content.decode()
+    assert 'src="/logo/?v=' in page and fallback not in page
+    assert client.get("/logo/").content.startswith(b"\x89PNG")  # served without sign-in

@@ -32,3 +32,37 @@ def check_photo_or_pdf(upload, *, what: str = "The file", max_bytes: int = MAX_B
         raise ValidationError(f"{what} must be a photo or a PDF.") from error
     finally:
         upload.seek(0)
+
+
+IMAGE_FORMATS = ("PNG", "JPEG", "WEBP")
+# A logo or picture this many pixels or more is refused before it is decoded
+# (a small file can claim a huge picture: a "decompression bomb").
+MAX_PIXELS = 40_000_000
+
+
+def check_image(upload, *, what: str = "The picture", max_bytes: int = MAX_BYTES) -> None:
+    """Raise ValidationError unless `upload` is a PNG, JPEG or WebP picture of
+    at most max_bytes. SVG is refused: it can carry scripts and links, and
+    PDFs can't draw it."""
+    if not upload:
+        return
+    if upload.size > max_bytes:
+        raise ValidationError(f"{what} must be {max_bytes // (1024 * 1024)} MB or smaller.")
+    head = upload.read(512)
+    upload.seek(0)
+    if b"<svg" in head.lower() or head.lstrip().startswith(b"<?xml"):
+        raise ValidationError(f"{what} can't be an SVG. Save it as a PNG and upload that.")
+    from PIL import Image, UnidentifiedImageError
+
+    unreadable = (UnidentifiedImageError, Image.DecompressionBombError, OSError, SyntaxError)
+    try:
+        with Image.open(upload) as image:
+            if image.format not in IMAGE_FORMATS:
+                raise ValidationError(f"{what} must be a PNG, JPEG or WebP picture.")
+            if image.width * image.height >= MAX_PIXELS:
+                raise ValidationError(f"{what} is too large; make it smaller than 6000 × 6000.")
+            image.verify()
+    except (*unreadable, ValueError) as error:
+        raise ValidationError(f"{what} must be a PNG, JPEG or WebP picture.") from error
+    finally:
+        upload.seek(0)

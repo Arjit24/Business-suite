@@ -92,6 +92,7 @@ PAGES = [
     ("reports", "/reports/", 22),
     ("audit_log", "/settings/audit/", None),
     ("users", "/settings/users/", None),
+    ("business_profile", "/settings/business/", None),
 ]
 
 

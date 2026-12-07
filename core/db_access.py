@@ -252,6 +252,8 @@ grants = [
     # seal data to someone); the locked private halves only their own (below).
     # Owners make them for others (a new account, a reset).
     write(EVERYONE, "core.UserKey", "core.KeyWrap"),
+    # The business's logo (core.logo): Owners and Managers change it.
+    grant(Role.MANAGER, ["UPDATE"], "core.BusinessProfile", columns=("logo", "updated_at")),
     # Daily jobs run as a Manager, backups as an Owner.
     write(Role.MANAGER, "core.JobRun"),
     # Owners' settings pages.

@@ -16,7 +16,7 @@
     <div>
       <h3>{% if document.is_sale %}From{% else %}Buyer{% endif %}</h3>
       <div class="doc-seller">
-        <span class="avatar avatar-lg">{{ business.name|slice:":1" }}</span>
+        {% if business_logo %}<img src="{{ business_logo }}" alt="{{ business.name }} logo" class="business-logo doc-logo">{% else %}<span class="avatar avatar-lg">{{ business.name|slice:":1" }}</span>{% endif %}
         <div><strong>{{ business.legal_name|default:business.name }}</strong>
           <br><span class="muted">{% if business.address_line1 %}{{ business.address_line1 }}<br>{% endif %}{% if business.city %}{{ business.postal_code }} {{ business.city }}{% endif %}</span></div>
       </div>

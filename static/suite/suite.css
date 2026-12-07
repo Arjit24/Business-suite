@@ -73,6 +73,9 @@
   --shadow: 0 1px 2px rgb(18 20 28 / 0.04), 0 8px 24px -12px rgb(18 20 28 / 0.12);
   --shadow-lift: 0 2px 4px rgb(18 20 28 / 0.06), 0 20px 44px -18px rgb(18 20 28 / 0.25);
   --focus: 0 0 0 3px rgb(62 92 224 / 0.25);
+
+  /* Behind the business's logo: most logos are drawn for a white page. */
+  --logo-tile: #FFFFFF;
 }
 
 /* ---------- base ---------- */
@@ -757,3 +760,16 @@ article > header h3 > .icon:first-child { color: var(--tone); }
 .help-list ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.75rem; }
 .help-list li { display: flex; gap: 0.6rem; align-items: flex-start; font-size: 0.9rem; color: var(--ink-2); }
 .help-list li .icon { flex: 0 0 auto; color: var(--accent); margin-top: 0.15rem; }
+
+/* ---------- the business's logo (core.logo) ---------- */
+
+img.business-logo { background: var(--logo-tile); object-fit: contain; padding: 3px; border-radius: var(--radius-s); }
+.sidebar-brand img.business-logo { width: auto; height: 2.25rem; max-width: 6.5rem; }
+.auth-aside .brand-row img.business-logo { width: auto; height: 2.75rem; max-width: 9rem; }
+.public-brand img.business-logo { width: auto; height: 2.5rem; max-width: 9rem; }
+.doc-seller img.doc-logo { width: auto; height: 3.25rem; max-width: 9rem; border-radius: var(--radius-s); }
+.logo-edit { display: grid; grid-template-columns: minmax(10rem, 14rem) 1fr; gap: 1.5rem; align-items: start; }
+.logo-preview { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6rem; min-height: 8rem; padding: 1rem; border: 1px dashed var(--rule-strong); border-radius: var(--radius); background: var(--surface-2); text-align: center; font-size: 0.85rem; }
+.logo-preview img { max-width: 100%; max-height: 7rem; object-fit: contain; }
+.logo-preview img.logo-fallback { width: 3rem; height: 3rem; }
+@media (max-width: 40rem) { .logo-edit { grid-template-columns: 1fr; } }

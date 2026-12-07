@@ -44,6 +44,7 @@ def test_check_flags_public_view_not_on_allow_list():
     assert {e.id for e in errors} == {"core.E002"}
     assert {e.msg.split("'")[1] for e in errors} == {
         "healthz",
+        "business_logo",
         "admin:login",
         "setup",
         "two_factor",
@@ -91,6 +92,11 @@ def test_public_urls_load_signed_out(client, name):
         enable("contacts")
         enable("appointments")
         BookingSettings.objects.create(online=True)
+    if name == "business_logo":  # 404 until there is one
+        from core import logo
+        from core.testing import logo_upload
+
+        logo.save(logo_upload())
     try:
         url = reverse(name)
     except NoReverseMatch:

@@ -212,6 +212,9 @@ class BusinessProfile(Audited, AddressFields, BaseModel):
         default=False,
         help_text="Everyone must set up an authenticator app before they can use the suite.",
     )
+    # The business's logo (core.logo): a PNG redrawn from the upload, in the
+    # suite's file storage. Owners and Managers change it on the profile page.
+    logo = models.FileField(upload_to="logo/", blank=True, editable=False)
     # The Orvel account this business belongs to (core.orvel_account); empty
     # when it isn't linked to one (local-only installs).
     orvel_business_id = models.CharField(max_length=64, blank=True, editable=False)
