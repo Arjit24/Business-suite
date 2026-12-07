@@ -82,3 +82,10 @@ def test_site_fonts_exist(tmp_path):
     for html in pages(out).values():
         for name in re.findall(r'<link rel="preload" href="(fonts/[^"]+)"', html):
             assert name in fonts, name
+
+
+def test_windows_can_stay_on_an_older_release(tmp_path):
+    out = build(tmp_path, downloads_url="https://downloads.example.com", windows_version="0.3.0")
+    index = pages(out)["index.html"]
+    assert 'href="https://downloads.example.com/v0.3.0/Orvel-Setup-0.3.0-windows.exe"' in index
+    assert f"/v{__version__}/Orvel-{__version__}-macos-arm64.dmg" in index
