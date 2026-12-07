@@ -99,7 +99,8 @@ def test_local_only_by_default(client, settings):
 
 
 @pytest.mark.django_db
-def test_off_without_a_trusted_key(tmp_path):
+def test_off_without_a_trusted_key(tmp_path, monkeypatch):
+    monkeypatch.setattr(account_tokens, "bundled_dir", lambda: tmp_path / "no-keys")
     with override_settings(
         SUITE_ACCOUNTS_URL="https://accounts.test",
         SUITE_ACCOUNTS_KEYS=str(tmp_path),

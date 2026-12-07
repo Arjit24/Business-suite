@@ -131,3 +131,9 @@ def test_shipped_keys_are_named_by_their_paserk_id(tmp_path):
     (tmp_path / "orvel.pub").write_text(SERVER_FIRST_KEY + "\n", encoding="utf-8")
     (tmp_path / "junk.pub").write_text("not a key\n", encoding="utf-8")
     assert list(account_tokens.load_folder(tmp_path)) == [SERVER_KEYS[0]["kid"]]
+
+
+def test_shipped_production_key():
+    """The key that ships with the app parses and is named by its PASERK id."""
+    keys = account_tokens.load_folder(account_tokens.bundled_dir())
+    assert list(keys) == ["k4.pid.yHg1XMRVzYEF8KkqpOT6GQ5EibgoQ5Uzi77eCVJ4hB2-"]
