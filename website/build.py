@@ -1,6 +1,7 @@
 """Build the download site into website/_build/ (a folder of static files).
 
     .venv/bin/python website/build.py [--downloads URL] [--source URL] [--accounts URL]
+                                      [--windows-version X]
 
 Fills in the version (suite.__version__) and the download links, and
 copies its own fonts (website/fonts/) and the icons and app icons from the
@@ -32,17 +33,24 @@ PAGES = ("index.html", "help.html", "privacy.html")
 ACCOUNTS_URL = "https://accounts.ariv24.com/"
 
 
-def downloads(version: str, base: str = "", repo: str = DEFAULT_REPO) -> dict[str, str]:
+def downloads(
+    version: str, base: str = "", repo: str = DEFAULT_REPO, windows_version: str = ""
+) -> dict[str, str]:
     """Links to the installers the Desktop workflow makes for v<version>:
-    under `base` when the files are hosted there, else on the GitHub release."""
-    if base:
-        folder = f"{base.rstrip('/')}/v{version}"
-    else:
-        folder = f"https://github.com/{repo}/releases/download/v{version}"
+    under `base` when the files are hosted there, else on the GitHub release.
+    `windows_version` keeps the Windows link on an older release while its
+    installer for this one isn't built yet."""
+
+    def folder(release: str) -> str:
+        if base:
+            return f"{base.rstrip('/')}/v{release}"
+        return f"https://github.com/{repo}/releases/download/v{release}"
+
+    windows = windows_version or version
     return {
-        "windows_url": f"{folder}/Orvel-Setup-{version}-windows.exe",
-        "mac_arm_url": f"{folder}/Orvel-{version}-macos-arm64.dmg",
-        "mac_intel_url": f"{folder}/Orvel-{version}-macos-intel.dmg",
+        "windows_url": f"{folder(windows)}/Orvel-Setup-{windows}-windows.exe",
+        "mac_arm_url": f"{folder(version)}/Orvel-{version}-macos-arm64.dmg",
+        "mac_intel_url": f"{folder(version)}/Orvel-{version}-macos-intel.dmg",
     }
 
 
@@ -62,6 +70,7 @@ def build(
     source: str = "",
     version: str = "",
     accounts: str = "",
+    windows_version: str = "",
     out: Path = OUT,
 ) -> Path:
     sys.path.insert(0, str(ROOT))
@@ -70,7 +79,7 @@ def build(
     version = version or __version__
     values = {
         "version": version,
-        **downloads(version, downloads_url),
+        **downloads(version, downloads_url, windows_version=windows_version),
         "source_links": source_links(source),
         "accounts_url": (accounts or ACCOUNTS_URL).rstrip("/") + "/",
     }
@@ -124,6 +133,11 @@ if __name__ == "__main__":
         default=os.environ.get("SUITE_ACCOUNTS_URL", ""),
         help=f"the Owner pages, for the Sign in links (default: {ACCOUNTS_URL})",
     )
+    parser.add_argument(
+        "--windows-version",
+        default="",
+        help="link Windows to this older release while its installer isn't built yet",
+    )
     args = parser.parse_args()
     print(
         build(
@@ -131,5 +145,6 @@ if __name__ == "__main__":
             source=args.source,
             version=args.version,
             accounts=args.accounts,
+            windows_version=args.windows_version,
         )
     )
