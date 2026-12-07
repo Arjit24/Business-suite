@@ -59,7 +59,7 @@
         <a class="nav-item tone-{{ group.tone }}" href="{{ group.url }}"{% if group.active %} aria-current="page"{% endif %}>{% icon group.icon %}<span>{{ group.label }}</span></a>
       {% endif %}{% endfor %}
     </nav>
-    <div class="sidebar-foot">Orvel {{ suite_version }}</div>
+    <div class="sidebar-foot">{% if suite_website %}<a href="{{ suite_website }}" target="_blank" rel="noopener" title="Orvel's website: downloads and help">Orvel {{ suite_version }}{% icon "external-link" "icon-sm" %}</a>{% else %}Orvel {{ suite_version }}{% endif %}</div>
   </aside>
 
   <div class="main{% if page_tone %} tone-{{ page_tone }}{% endif %}">
