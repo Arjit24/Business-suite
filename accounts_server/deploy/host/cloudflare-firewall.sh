@@ -1,14 +1,22 @@
 #!/usr/bin/env bash
-# Let only Cloudflare's addresses reach port 443 on this VPS.
+# Let only Cloudflare's addresses reach the accounts server's port on this VPS.
 #
 # Docker's published ports skip ufw, so this filters them in Docker's own DOCKER-USER chain:
-# new connections arriving on the public interface for port 443 must come from Cloudflare's
-# published ranges (https://www.cloudflare.com/ips/). Everything else on 443 is dropped before
-# TLS starts. Caddy's client-certificate check (Authenticated Origin Pulls) is the real gate;
+# new connections arriving on the public interface for the port must come from Cloudflare's
+# published ranges (https://www.cloudflare.com/ips/). Everything else on that port is dropped
+# before TLS starts. Caddy's client-certificate check (Authenticated Origin Pulls) is the real gate;
 # this only keeps scanners away from it. Outgoing connections (Turnstile, R2) are untouched.
+#
+# The port is ORVEL_ACCOUNTS_PORT (default 443): the host port Caddy publishes, as in
+# ACCOUNTS_HTTPS_PORT. On a VPS shared with sites that visitors reach directly, the accounts
+# server gets its own port (8443) so this never touches theirs (docs/ACCOUNTS_SERVER.md,
+# "Sharing a VPS").
 #
 # Run as root after Docker starts; orvel-accounts-firewall.service does, at boot and weekly.
 set -euo pipefail
+
+port="${ORVEL_ACCOUNTS_PORT:-443}"
+[[ "${port}" =~ ^[0-9]+$ ]] || { echo "ORVEL_ACCOUNTS_PORT must be a port number." >&2; exit 1; }
 
 iface="${1:-$(ip route show default | awk '{print $5; exit}')}"
 [ -n "${iface}" ] || { echo "No default interface found; pass it as the first argument." >&2; exit 1; }
@@ -28,10 +36,10 @@ apply() {
     done
     "${tool}" -A ORVEL-CLOUDFLARE -j DROP
 
-    local hook=(-i "${iface}" -p tcp -m conntrack --ctorigdstport 443 --ctdir ORIGINAL
+    local hook=(-i "${iface}" -p tcp -m conntrack --ctorigdstport "${port}" --ctdir ORIGINAL
         -j ORVEL-CLOUDFLARE)
     "${tool}" -C DOCKER-USER "${hook[@]}" 2>/dev/null || "${tool}" -I DOCKER-USER "${hook[@]}"
-    echo "${tool}: port 443 on ${iface} open to $(wc -w <<<"${ranges}") Cloudflare ranges only."
+    echo "${tool}: port ${port} on ${iface} open to $(wc -w <<<"${ranges}") Cloudflare ranges only."
 }
 
 apply iptables https://www.cloudflare.com/ips-v4

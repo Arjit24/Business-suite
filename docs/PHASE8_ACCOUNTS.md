@@ -223,6 +223,9 @@ Cloudflare steps are for the owner to run (listed in the runbook).
   VPS, its `# public:` line (`k4.public.…`, also listed by `GET /v1/keys`) goes in
   `core/account_keys/production.pub` in a reviewed commit. Until then the app stays
   local-only (step 3). Runbook section 3.
+- **On a shared VPS** (added at deployment): `ACCOUNTS_HTTPS_PORT=8443`, a Cloudflare Origin Rule
+  to that port, and `ORVEL_ACCOUNTS_PORT` so `cloudflare-firewall.sh` filters only that port;
+  runbook section 1, "Sharing a VPS".
 - **Deployed 2026-12-06** on the shared VPS (port 8443 behind Cloudflare). Its key,
   `k4.pid.yHg1XMRVzYEF8KkqpOT6GQ5EibgoQ5Uzi77eCVJ4hB2-`, ships as
   `core/account_keys/production.pub`, so the desktop app's accounts are on from that release.
