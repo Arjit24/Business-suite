@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.contrib.auth.views import LogoutView
 from django.urls import include, path
 
-from core import account_link_views, account_views, team_views
+from core import account_link_views, account_views, logo, team_views
 from core import views as core_views
 from core.modules import module_urlpatterns
 from dbaudit import views as dbaudit_views
@@ -55,6 +55,7 @@ urlpatterns = [
     path("settings/team/neon/", team_views.neon_guide, name="team_neon"),
     path("setup/", core_views.setup_wizard, name="setup"),
     path("settings/business/", core_views.business_profile, name="business_profile"),
+    path("logo/", logo.view, name="business_logo"),
     path("settings/modules/", core_views.module_settings, name="module_settings"),
     path("settings/audit/", core_views.audit_log, name="audit_log"),
     path("settings/audit/database/", dbaudit_views.changes, name="db_changes"),

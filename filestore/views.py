@@ -16,6 +16,7 @@ KINDS = {
     "products": "Product pictures",
     "expenses": "Receipts",
     "people": "Staff documents",
+    "logo": "Business logo",
 }
 
 

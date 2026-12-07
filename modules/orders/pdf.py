@@ -12,8 +12,9 @@ from reportlab.lib.enums import TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from core import logo
 from core import pdf as fonts
 from core.models import BusinessProfile
 from modules.orders.models import Kind
@@ -48,6 +49,26 @@ def _business_block(profile) -> str:
         if value:
             lines.append(_text(value))
     return "<br/>".join(lines)
+
+
+LOGO_BOX = (45 * mm, 20 * mm)  # the most room the business's logo takes (width, height)
+
+
+def _logo(profile):
+    """The business's logo as a flowable sized to fit LOGO_BOX, or None."""
+    data = logo.as_bytes(profile)
+    if not data:
+        return None
+    try:
+        from reportlab.lib.utils import ImageReader
+
+        width, height = ImageReader(io.BytesIO(data)).getSize()
+    except (OSError, ValueError):
+        return None
+    scale = min(LOGO_BOX[0] / width, LOGO_BOX[1] / height)
+    image = Image(io.BytesIO(data), width=width * scale, height=height * scale)
+    image.hAlign = "LEFT"
+    return image
 
 
 def render(document) -> bytes:
@@ -88,6 +109,9 @@ def _render(document, styles) -> bytes:
     currency = document.currency
 
     story = []
+    mark = _logo(profile)
+    if mark is not None:
+        story += [mark, Spacer(1, 4 * mm)]
     head = Table(
         [
             [

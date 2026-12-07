@@ -76,6 +76,7 @@ PUBLIC_URL_NAMES = [
     "password_recover",
     "setup",  # first run only; answers 404 once setup is complete (core.setup)
     "healthz",
+    "business_logo",  # core.logo: the business's logo, shown on the sign-in and booking pages
     "admin:login",  # Django marks it public; it shows the same sign-in form
     # The booking page for customers (modules.appointments.public): 404 while the
     # module or online booking is off; a booking is reached only by its secret link.

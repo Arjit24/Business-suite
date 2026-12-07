@@ -1,10 +1,45 @@
 {% extends "base.html" %}
+{% load static suite_ui %}
 {% block title %}Business profile{% endblock %}
 {% block content %}
 <h1>Business profile</h1>
-<form method="post" novalidate>
-  {% csrf_token %}
-  {{ form.as_div }}
-  <button type="submit">Save</button>
-</form>
+<article class="card logo-card" id="logo">
+  <header><h2>Logo</h2></header>
+  <div class="logo-edit">
+    <div class="logo-preview">
+      {% if business_logo %}<img src="{{ business_logo }}" alt="{{ profile.name }} logo" class="business-logo">{% else %}<img src="{% static 'suite/mark.svg' %}" alt="" class="logo-fallback"><span class="muted">No logo yet: the Orvel mark shows in its place.</span>{% endif %}
+    </div>
+    <div>
+      <p class="muted">Shown to everyone in the business: in the menu, on the sign-in and booking pages, and on quotes, orders, invoices, purchase orders and bills (on screen and in their PDFs).</p>
+      <form method="post" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="action" value="logo">
+        {{ logo_form.as_div }}
+        <div class="actions">
+          <button type="submit">{% icon "upload" %}{% if business_logo %}Replace logo{% else %}Upload logo{% endif %}</button>
+        </div>
+      </form>
+      {% if profile.logo %}
+      <form method="post" class="inline">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="remove_logo">
+        <button type="submit" class="danger-outline">{% icon "trash-2" %}Remove logo</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+</article>
+{% if form %}
+<article class="card">
+  <header><h2>Details</h2></header>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="action" value="profile">
+    {{ form.as_div }}
+    <button type="submit">Save</button>
+  </form>
+</article>
+{% else %}
+<p class="muted">Only an Owner can change the business's name, address and other details.</p>
+{% endif %}
 {% endblock %}

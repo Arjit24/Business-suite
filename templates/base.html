@@ -21,7 +21,7 @@
 <div class="shell" data-shell>
   <aside class="sidebar" id="sidebar" aria-label="Main menu">
     <a href="{% url 'home' %}" class="sidebar-brand">
-      <img src="{% static 'suite/mark.svg' %}" alt="" width="32" height="32">
+      {% if business_logo %}<img src="{{ business_logo }}" alt="" class="business-logo">{% else %}<img src="{% static 'suite/mark.svg' %}" alt="" width="32" height="32">{% endif %}
       <span>{{ business_name }}</span>
     </a>
     <nav class="sidebar-scroll" aria-label="Modules">
@@ -44,8 +44,8 @@
       {% if is_manager %}
         <p class="sidebar-label">Settings</p>
         {% with name=request.resolver_match.url_name %}
+        <a class="nav-item" href="{% url 'business_profile' %}"{% if name == "business_profile" %} aria-current="page"{% endif %}>{% icon "building-2" %}<span>Business profile</span></a>
         {% if is_owner %}
-          <a class="nav-item" href="{% url 'business_profile' %}"{% if name == "business_profile" %} aria-current="page"{% endif %}>{% icon "building-2" %}<span>Business profile</span></a>
           <a class="nav-item" href="{% url 'module_settings' %}"{% if name == "module_settings" %} aria-current="page"{% endif %}>{% icon "layers" %}<span>Modules</span></a>
           <a class="nav-item" href="{% url 'users' %}"{% if name == "users" or name == "user_add" or name == "user_edit" %} aria-current="page"{% endif %}>{% icon "users" %}<span>Users</span></a>
           <a class="nav-item" href="{% url 'backup' %}"{% if name == "backup" %} aria-current="page"{% endif %}>{% icon "archive" %}<span>Backup and export</span></a>
@@ -71,8 +71,8 @@
         <summary aria-label="Your account"><span class="avatar">{{ user_initials }}</span><span class="user-name">{{ user.get_short_name|default:user.get_username }}</span>{% icon "chevron-down" "icon-sm" %}</summary>
         <ul class="menu-panel">
           <li class="menu-head"><strong>{{ user.get_full_name|default:user.get_username }}</strong><small>{{ user.get_username }}{% if is_owner %} · Owner{% elif is_manager %} · Manager{% endif %}</small></li>
+          {% if is_manager %}<li><a href="{% url 'business_profile' %}">{% icon "building-2" %}Business profile</a></li>{% endif %}
           {% if is_owner %}
-            <li><a href="{% url 'business_profile' %}">{% icon "building-2" %}Business profile</a></li>
             <li><a href="{% url 'module_settings' %}">{% icon "layers" %}Modules</a></li>
             <li><a href="{% url 'users' %}">{% icon "users" %}Users</a></li>
             <li><a href="{% url 'backup' %}">{% icon "archive" %}Backup and export</a></li>

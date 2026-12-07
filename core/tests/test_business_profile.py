@@ -93,11 +93,22 @@ def test_signed_out_users_go_to_login(client):
     assert response.url.startswith(reverse("login"))
 
 
-@pytest.mark.parametrize("role", [None, Role.STAFF, Role.MANAGER])
-def test_non_owners_get_403(client, role):
+@pytest.mark.parametrize("role", [None, Role.STAFF])
+def test_staff_get_403(client, role):
     client.force_login(user_with(role))
     assert client.get(URL).status_code == 403
     assert client.post(URL, VALID).status_code == 403
+    assert BusinessProfile.objects.filter(name=VALID["name"]).count() == 0
+
+
+def test_managers_see_only_the_logo(client):
+    """Managers change the logo (core.logo), never the business's details."""
+    client.force_login(user_with(Role.MANAGER))
+    response = client.get(URL)
+    assert response.status_code == 200
+    assert response.context["form"] is None
+    assert b"Only an Owner can change" in response.content
+    assert client.post(URL, {**VALID, "action": "profile"}).status_code == 403
     assert BusinessProfile.objects.filter(name=VALID["name"]).count() == 0
 
 

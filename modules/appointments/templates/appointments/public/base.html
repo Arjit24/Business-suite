@@ -4,7 +4,7 @@
 {% block page %}
 <div class="public-page">
   <main class="public-card" id="main">
-    <div class="public-brand"><img src="{% static 'suite/icon-180.png' %}" alt="">{{ business_name }}</div>
+    <div class="public-brand">{% if business_logo %}<img src="{{ business_logo }}" alt="" class="business-logo">{% else %}<img src="{% static 'suite/icon-180.png' %}" alt="">{% endif %}{{ business_name }}</div>
     {% include "core/_messages.html" %}
     {% block content %}{% endblock %}
   </main>

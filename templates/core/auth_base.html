@@ -3,7 +3,7 @@
 {% block page %}
 <div class="auth-page">
   <aside class="auth-aside">
-    <div class="brand-row"><img src="{% static 'suite/mark-live.svg' %}" alt="">{{ business_name }}</div>
+    <div class="brand-row">{% if business_logo %}<img src="{{ business_logo }}" alt="" class="business-logo">{% else %}<img src="{% static 'suite/mark-live.svg' %}" alt="">{% endif %}{{ business_name }}</div>
     <div>
       <h2>Contacts, sales, stock and deals, in one place.</h2>
       <p>Orvel runs on your own computer or server. Your records stay with you.</p>
