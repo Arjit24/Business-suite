@@ -89,8 +89,9 @@ PUBLIC_URL_NAMES = [
 # Until a business and an Owner exist, every page redirects to the setup wizard.
 SUITE_REQUIRE_SETUP = True
 
-# The public download page (website/), linked from the sign-in page. Empty hides the link.
-SUITE_WEBSITE_URL = os.environ.get("SUITE_WEBSITE_URL", "https://arjit24.github.io/Business-suite/")
+# The public download page (website/), linked from the sign-in page and the sidebar.
+# Empty hides the link.
+SUITE_WEBSITE_URL = os.environ.get("SUITE_WEBSITE_URL", "https://orvel.ariv24.com/")
 
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "home"

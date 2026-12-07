@@ -150,3 +150,18 @@ def test_stylesheet_has_a_dark_theme_for_the_setting_and_the_choice():
     assert sorted(line.strip() for line in first.splitlines() if line.strip()) == sorted(
         line.strip() for line in second.splitlines() if line.strip()
     )
+
+
+def sidebar_foot(client):
+    page = client.get("/").content.decode()
+    return page.split('class="sidebar-foot"', 1)[1].split("</div>", 1)[0]
+
+
+def test_sidebar_version_links_to_the_website(client, settings):
+    client.force_login(user_with(Role.STAFF))
+    settings.SUITE_WEBSITE_URL = "https://example.org/suite/"
+    foot = sidebar_foot(client)
+    assert 'href="https://example.org/suite/" target="_blank" rel="noopener"' in foot
+    settings.SUITE_WEBSITE_URL = ""
+    foot = sidebar_foot(client)
+    assert "href=" not in foot and "Orvel" in foot
