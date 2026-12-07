@@ -9,7 +9,7 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Count, Q, QuerySet
+from django.db.models import Count, Q, QuerySet, Sum
 from django.utils import timezone
 
 from contacts import services as contacts
@@ -108,8 +108,25 @@ def move_deal(deal: Deal, stage: Stage) -> Deal:
     return save_deal(deal)
 
 
-def deals(*, query="", stage=None, owner=None, state="open") -> QuerySet:
+def deals(
+    *,
+    query="",
+    stage=None,
+    owner=None,
+    state="open",
+    reached=None,
+    made_from=None,
+    made_before=None,
+) -> QuerySet:
+    """`reached`: a stage's id or "won", for the deals a funnel step counts;
+    `made_from`/`made_before`: the days they were made, the second excluded."""
     found = Deal.objects.select_related("stage", "contact", "owner")
+    if reached is not None:
+        found = found.filter(stage__in=funnel_stage_ids(reached))
+    if made_from:
+        found = found.filter(created_at__date__gte=made_from)
+    if made_before:
+        found = found.filter(created_at__date__lt=made_before)
     if state == "open":
         found = found.filter(stage__outcome=Outcome.OPEN)
     elif state in (Outcome.WON, Outcome.LOST):
@@ -155,6 +172,156 @@ def pipeline_summary() -> dict:
 
 def _cents(value) -> Decimal:
     return Decimal(value).quantize(Decimal("0.01"))
+
+
+def funnel_stage_ids(reached) -> list:
+    """The stages whose deals a funnel step counts: for an open stage, it and
+    the open stages after it, the won stages and, for the first, the lost
+    ones; for "won", the won stages. Nothing for an unknown stage."""
+    every = list(stages())
+    won = [s.pk for s in every if s.outcome == Outcome.WON]
+    if str(reached) == "won":
+        return won
+    opens = [s for s in every if s.outcome == Outcome.OPEN]
+    for i, stage in enumerate(opens):
+        if str(stage.pk) == str(reached):
+            lost = [s.pk for s in every if s.outcome == Outcome.LOST] if i == 0 else []
+            return [s.pk for s in opens[i:]] + won + lost
+    return []
+
+
+def _funnel_shapes(count: int) -> list[dict]:
+    """Half-widths (in % of the funnel's width) for `count` steps drawn as a
+    funnel of even trapezoids: each step's top and bottom, the darker lip
+    above it (from the step before's bottom to its top), and the middle of its
+    right edge, where its caption starts. The shape is the same whatever the
+    numbers; the numbers are written on it."""
+    lip_share, end = 0.18, 8.0
+    shrink = (50 - end) / (count + lip_share * (count - 1)) if count else 0
+    shapes, top = [], 50.0
+    for i in range(count):
+        if i:
+            top -= shrink * lip_share
+        bottom = top - shrink
+        shapes.append(
+            {
+                "lip": round(top + shrink * lip_share, 2) if i else None,
+                "top": round(top, 2),
+                "bottom": round(bottom, 2),
+                "edge": round((top + bottom) / 2, 2),
+            }
+        )
+        top = bottom
+    return shapes
+
+
+# Red at the first step through orange, amber and lime to green at Won.
+FUNNEL_STOPS = ("#D63A2F", "#E8692A", "#E9A21E", "#8DB534", "#22A05F")
+
+
+def _funnel_colour(t: float) -> tuple[str, str]:
+    """The colour `t` of the way (0 to 1) along FUNNEL_STOPS, and the text
+    colour that reads on it (dark on the light middle, white elsewhere)."""
+    stops = [tuple(int(c[i : i + 2], 16) for i in (1, 3, 5)) for c in FUNNEL_STOPS]
+    place = min(max(t, 0), 1) * (len(stops) - 1)
+    i = min(int(place), len(stops) - 2)
+    a, b, part = stops[i], stops[i + 1], place - i
+    rgb = [round(x + (y - x) * part) for x, y in zip(a, b, strict=True)]
+    lum = sum(w * (c / 255) ** 2.2 for w, c in zip((0.2126, 0.7152, 0.0722), rgb, strict=True))
+    return "#{:02X}{:02X}{:02X}".format(*rgb), "#1A1D29" if lum > 0.3 else "#FFFFFF"
+
+
+def funnel(first=None, after=None, *, detail=False) -> dict:
+    """How far the deals made from `first` up to, not including, `after` got.
+
+    Each open stage counts the deals that reached it: the ones there now, in a
+    later open stage, or won (stages run in order). Lost deals count only in
+    the first step, since nothing records where they stopped. `detail` adds
+    the days a won deal took and the commonest reasons for losing.
+    """
+    found = Deal.objects.all()
+    if first:
+        found = found.filter(created_at__date__gte=first)
+    if after:
+        found = found.filter(created_at__date__lt=after)
+    per_stage = {
+        row["stage_id"]: (row["n"], row["v"] or ZERO)
+        for row in found.values("stage_id").annotate(n=Count("pk"), v=Sum("value"))
+    }
+    every = list(stages())
+    opens = [s for s in every if s.outcome == Outcome.OPEN]
+
+    def total(stage_ids):
+        return (
+            sum(per_stage.get(i, (0, ZERO))[0] for i in stage_ids),
+            sum((per_stage.get(i, (0, ZERO))[1] for i in stage_ids), ZERO),
+        )
+
+    won = total([s.pk for s in every if s.outcome == Outcome.WON])
+    lost = total([s.pk for s in every if s.outcome == Outcome.LOST])
+    steps = []
+    for i, stage in enumerate(opens):
+        count, value = total([s.pk for s in opens[i:]])
+        count, value = count + won[0], value + won[1]
+        if i == 0:
+            count, value = count + lost[0], value + lost[1]
+        steps.append(
+            {
+                "key": str(stage.pk),
+                "name": stage.name,
+                "stage": stage,
+                "count": count,
+                "value": _cents(value),
+                "here": per_stage.get(stage.pk, (0, ZERO))[0],
+            }
+        )
+    steps.append(
+        {
+            "key": "won",
+            "name": "Won",
+            "stage": None,
+            "count": won[0],
+            "value": _cents(won[1]),
+            "here": won[0],
+        }
+    )
+    top = steps[0]["count"] if steps else 0
+    for i, step in enumerate(steps):
+        before = steps[i - 1]["count"] if i else None
+        step["share"] = 100 * step["count"] / top if top else 0
+        step["percent"] = round(step["share"])
+        step["from_previous"] = round(100 * step["count"] / before) if before else None
+    for i, (step, shape) in enumerate(zip(steps, _funnel_shapes(len(steps)), strict=True)):
+        step["shape"] = shape
+        shape["color"], shape["ink"] = _funnel_colour(i / (len(steps) - 1) if len(steps) > 1 else 1)
+    closed = won[0] + lost[0]
+    result = {
+        "steps": steps,
+        "first": first,
+        "after": after,
+        "entered": top,
+        "won": {"count": won[0], "value": _cents(won[1])},
+        "lost": {"count": lost[0], "value": _cents(lost[1])},
+        "win_rate": round(100 * won[0] / closed) if closed else None,
+        "average_won": _cents(won[1] / won[0]) if won[0] else None,
+    }
+    if detail:
+        won_ids = [s.pk for s in every if s.outcome == Outcome.WON]
+        days = [
+            (closed_on - timezone.localtime(created).date()).days
+            for created, closed_on in found.filter(
+                stage__in=won_ids, closed_on__isnull=False
+            ).values_list("created_at", "closed_on")
+        ]
+        result["days_to_win"] = round(sum(days) / len(days)) if days else None
+        result["lost_reasons"] = list(
+            found.filter(stage__outcome=Outcome.LOST)
+            .exclude(lost_reason="")
+            .values("lost_reason")
+            .annotate(count=Count("pk"))
+            .order_by("-count", "lost_reason")[:5]
+        )
+    return result
 
 
 # --- quotes -----------------------------------------------------------------

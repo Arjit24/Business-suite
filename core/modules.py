@@ -67,6 +67,16 @@ class MenuItem:
             yield from child.all_items()
 
 
+# The dashboard's parts, top to bottom: (key, heading, what it's about).
+DASHBOARD_SECTIONS = (
+    ("overview", "At a glance", "Money in and out across the business"),
+    ("sales", "Sales", "From the first conversation to money in the bank"),
+    ("operations", "Operations", "Stock, projects, bookings and spending"),
+    ("team", "Team", "People and time off"),
+    ("more", "More", ""),
+)
+
+
 @dataclass(frozen=True)
 class ModuleManifest:
     key: str  # stable id, also the URL prefix and namespace: "crm"
@@ -79,6 +89,10 @@ class ModuleManifest:
     dashboard_widget: str = ""  # template name, rendered on the dashboard (step 10)
     dashboard_stats: str = ""  # template with .stat tiles for the row at the top of the dashboard
     quick_actions: tuple[MenuItem, ...] = ()  # "New invoice" and the like, on the dashboard
+    # Which part of the dashboard its numbers and widgets go in: a key of
+    # DASHBOARD_SECTIONS.
+    dashboard_section: str = "more"
+    dashboard_order: int = 100  # lower comes first within its section
     # "module" (a part of the suite) or "plugin" (an add-on in plugins/, e.g. a
     # country's tax rules). Both switch on and off the same way.
     kind: str = "module"
@@ -325,6 +339,14 @@ def manifest_errors(found: list[Discovered]):
     for m in valid:
         if m.kind not in ("module", "plugin"):
             errors.append(("core.E016", f"Module '{m.key}' has unknown kind '{m.kind}'."))
+        if m.dashboard_section not in {key for key, *_ in DASHBOARD_SECTIONS}:
+            errors.append(
+                (
+                    "core.E017",
+                    f"Module '{m.key}' puts its dashboard in unknown section "
+                    f"'{m.dashboard_section}'.",
+                )
+            )
         for name, target in m.hooks.items():
             if name not in HOOKS:
                 errors.append(("core.E016", f"Module '{m.key}' answers unknown hook '{name}'."))

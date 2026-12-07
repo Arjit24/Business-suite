@@ -33,6 +33,7 @@ manifest = ModuleManifest(
             Role.MANAGER,
         ),
     ),
+    dashboard_section="operations",
     dashboard_stats="appointments/_stats.html",
     dashboard_widget="appointments/_widget.html",
     quick_actions=(

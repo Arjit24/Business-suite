@@ -38,7 +38,7 @@
     </form>
     {% endif %}
   </article>
-  <article style="border-color:#F5C2BD">
+  <article style="border-color:var(--red-line)">
     <header><h3>{% icon "log-out" %} Leave team mode</h3></header>
     <p>This computer goes back to its own data, as it was before it joined. The team database and everyone else's work stay as they are.</p>
     <form method="post">{% csrf_token %}<input type="hidden" name="action" value="leave">

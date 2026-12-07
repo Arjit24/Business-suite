@@ -117,3 +117,64 @@ def test_page_and_csv(client, business):
     assert response.content.decode("utf-8-sig").startswith("Category,Total")
     assert client.get("/reports/nothing.csv").status_code == 404
     assert timezone.localdate()  # the page used the business's dates
+
+
+def test_overview_per_month_this_month_and_year(business):
+    from modules.expenses import services as expenses
+    from modules.expenses.models import Expense
+    from modules.orders import services as orders
+    from modules.orders.models import Kind
+
+    acme = contacts.create_contact(kind="company", name="Acme", is_customer=True)
+    leaf = contacts.create_contact(kind="company", name="Leaf Co", is_vendor=True)
+    sale = orders.create_document(
+        Kind.INVOICE, contact=acme, taxes=[], lines=[{"description": "Tea", "unit_price": "100"}]
+    )
+    orders.issue(sale)
+    bill = orders.create_document(
+        Kind.BILL, contact=leaf, taxes=[], lines=[{"description": "Leaves", "unit_price": "30"}]
+    )
+    orders.issue(bill)
+    expenses.save_expense(
+        Expense(
+            category=expenses.categories().first(),
+            description="Rent",
+            amount=D("12"),
+            tax_amount=D("2"),
+        )
+    )
+    view = services.overview()
+    now = view["this_month"]
+    assert (now["sales"], now["bought"], now["spent"]) == (D("100"), D("30"), D("10"))
+    assert now["costs"] == D("40") and now["profit"] == D("60") and now["margin"] == 60
+    assert view["last_month"]["sales"] == 0 and view["last_month"]["margin"] is None
+    assert len(view["months"]) == 6 and view["months"][-1]["is_current"]
+    assert view["max"] == D("100")
+    assert view["year"]["split"] == {"bought": 30.0, "spent": 10.0, "profit": 60.0}
+
+
+def test_overview_when_costs_are_more_than_sales():
+    enable("contacts")
+    enable("expenses")
+    enable("reports")
+    from modules.expenses import services as expenses
+    from modules.expenses.models import Expense
+
+    expenses.save_expense(
+        Expense(category=expenses.categories().first(), description="Rent", amount=D("50"))
+    )
+    year = services.overview(today=date.today())["year"]
+    assert year["profit"] == D("-50") and year["split"]["profit"] == 0
+    assert year["split"]["spent"] == 100.0
+
+
+def test_overview_on_the_dashboard_for_managers_only(client, business):
+    manager = User.objects.create_user("mira")
+    assign_role(manager, Role.MANAGER)
+    client.force_login(manager)
+    panels = client.get("/dashboard/panels/").content.decode()
+    assert "Sales this month" in panels and "Money in and out" in panels
+    staff = User.objects.create_user("sam")
+    assign_role(staff, Role.STAFF)
+    client.force_login(staff)
+    assert "Money in and out" not in client.get("/dashboard/panels/").content.decode()

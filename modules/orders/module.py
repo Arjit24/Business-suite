@@ -46,6 +46,7 @@ manifest = ModuleManifest(
     ),
     dashboard_widget="orders/_widget.html",
     hooks={"guide.steps": "modules.orders.guide.steps", "daily.tasks": "modules.orders.daily.run"},
+    dashboard_section="sales",
     dashboard_stats="orders/_stats.html",
     quick_actions=(
         MenuItem("New invoice", "orders:create", "manage_orders", "receipt", ("invoices",)),

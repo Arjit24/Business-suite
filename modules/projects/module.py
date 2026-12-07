@@ -32,6 +32,7 @@ manifest = ModuleManifest(
         ModulePermission("invoice_time", "Can put billable time on invoices", Role.MANAGER),
     ),
     dashboard_widget="projects/_widget.html",
+    dashboard_section="operations",
     dashboard_stats="projects/_stats.html",
     quick_actions=(
         MenuItem("New project", "projects:project_create", "manage_projects", "folder-kanban"),

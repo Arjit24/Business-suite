@@ -33,8 +33,9 @@ BUDGET = 15  # the aim for every page
 # (name, url or a function giving one, budget when a page can't reach BUDGET)
 PAGES = [
     ("dashboard", "/", None),
-    # Loaded by the dashboard after it shows: every module's numbers and widgets.
-    ("dashboard_panels", "/dashboard/panels/", 35),
+    # Loaded by the dashboard after it shows: every module's numbers and widgets,
+    # with the overview's sales and costs per month and CRM's funnel.
+    ("dashboard_panels", "/dashboard/panels/", 37),
     # The getting-started guide: nothing once the business is set up.
     ("guide_card", "/guide/card/", None),
     ("guide", "/guide/", 25),  # every step, done or not: a query each

@@ -34,6 +34,7 @@ manifest = ModuleManifest(
             "manage_leave", "Can set kinds of leave, holidays and allowances", Role.MANAGER
         ),
     ),
+    dashboard_section="team",
     dashboard_stats="leave/_stats.html",
     dashboard_widget="leave/_widget.html",
     quick_actions=(MenuItem("Ask for leave", "leave:create", "request_leave", "calendar"),),
