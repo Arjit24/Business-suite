@@ -110,6 +110,33 @@ EOF
 systemctl restart docker
 ```
 
+### Sharing a VPS with other sites
+
+The server can live beside other apps. What changes when something else already answers on
+ports 80 and 443 (another Caddy, nginx, Traefik), for sites that visitors reach directly:
+
+- **Its own port.** Set `ACCOUNTS_HTTPS_PORT=8443` in `.env` (one of the ports Cloudflare
+  proxies). The accounts server keeps its own Caddy, with the origin-pull check and no logs;
+  don't route it through the other proxy, which may log requests and doesn't check
+  Cloudflare's certificate.
+- **A Cloudflare Origin Rule** (Rules → Origin Rules): hostname equals `accounts.ariv24.com` →
+  destination port **8443**. Visitors and the app still use `https://accounts.ariv24.com/`.
+- **The firewall on that port only.** Set `Environment=ORVEL_ACCOUNTS_PORT=8443` in
+  `/etc/systemd/system/orvel-accounts-firewall.service` before enabling it (section 3).
+  Left at 443 it would let only Cloudflare reach the other sites too. Open the port in ufw for
+  the record (`ufw allow 8443/tcp comment 'orvel accounts, Cloudflare only'`); Docker's
+  published ports skip ufw, so the `DOCKER-USER` filter is what actually guards it.
+- **Leave the host's own settings as they are** where they already meet this section: SSH keys
+  only, ufw, unattended upgrades (automatic reboots are optional: they restart every app).
+  Merge the log limits into an existing `/etc/docker/daemon.json` rather than replacing it;
+  `"log-driver": "journald"` is fine (journald caps its own size).
+- **Cloudflare settings are per hostname where they can be:** records for the other sites can
+  stay "DNS only"; Full (strict), Authenticated Origin Pulls and the rules in section 2 only
+  act on proxied hostnames.
+- **The trade-off:** a hole in another app on the same host could reach `.env` (the pepper and
+  signing key). If that host grows, move the server to its own VPS: restore from the R2
+  backups (section 4, "A new VPS") and point the DNS record at it; apps notice nothing.
+
 ## 2. Cloudflare
 
 In the Cloudflare dashboard for the `ariv24.com` zone:
@@ -203,7 +230,8 @@ iptables -S ORVEL-CLOUDFLARE | head    # Cloudflare's ranges, then DROP
 ```
 
 The units expect the code in `/opt/orvel-accounts/accounts_server`; change their paths if it
-lives elsewhere. Run the first backup and a restore check by hand (section 4).
+lives elsewhere. Run the first backup and a restore check by hand (section 4). `restore.sh` needs `column`
+(`apt install bsdextrautils` on a minimal Debian).
 
 ## 4. Backups and restores
 
