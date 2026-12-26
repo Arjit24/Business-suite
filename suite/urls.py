@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.contrib.auth.views import LogoutView
 from django.urls import include, path
 
-from core import account_link_views, account_views, logo, team_views
+from core import account_link_views, account_views, logo, team_views, update_views
 from core import views as core_views
 from core.modules import module_urlpatterns
 from dbaudit import views as dbaudit_views
@@ -50,6 +50,7 @@ urlpatterns = [
         name="password_reset_confirm",
     ),
     path("accounts/password/recover/", account_views.password_recover, name="password_recover"),
+    path("settings/updates/", update_views.updates_page, name="updates"),
     path("settings/email/", core_views.email_settings, name="email_settings"),
     path("settings/team/", team_views.team_setup, name="team_setup"),
     path("settings/team/neon/", team_views.neon_guide, name="team_neon"),

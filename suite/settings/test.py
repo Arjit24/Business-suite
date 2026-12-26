@@ -40,6 +40,7 @@ SUITE_BACKUP_DIR = Path(tempfile.mkdtemp(prefix="suite-test-backups-"))
 SUITE_CLOUD_BACKUP_CONFIG = SUITE_BACKUP_DIR / "cloud-backup.json"
 SUITE_EMAIL_CONFIG = SUITE_BACKUP_DIR / "email.json"
 SUITE_DAILY_STATE = SUITE_BACKUP_DIR / "daily.json"
+SUITE_UPDATE_STATE = SUITE_BACKUP_DIR / "update.json"
 SUITE_ACCOUNTS_URL = ""  # local-only; tests opt in with core.testing.FakeAccountsServer
 SUITE_ACCOUNTS_KEYS = ""
 SUITE_ACCOUNTS_DIR = SUITE_BACKUP_DIR / "orvel-account"

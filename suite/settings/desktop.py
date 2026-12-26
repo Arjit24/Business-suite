@@ -25,6 +25,9 @@ SUITE_ACCOUNTS_DIR = DATA_DIR / "orvel-account"  # device keys and tokens (core.
 # Orvel's accounts server. SUITE_ACCOUNTS_URL="" in the environment: local-only.
 # The server's key ships in core/account_keys/production.pub.
 SUITE_ACCOUNTS_URL = os.environ.get("SUITE_ACCOUNTS_URL", "https://accounts.ariv24.com")
+SUITE_UPDATE_STATE = DATA_DIR / "update.json"  # the newest version seen (core.updates)
+# Asked once a day for the newest version number. SUITE_UPDATE_URL="": never.
+SUITE_UPDATE_URL = os.environ.get("SUITE_UPDATE_URL", "https://orvel.ariv24.com/version.json")
 DEBUG = env_bool("SUITE_DEBUG", default=False)
 
 # The desktop app is only ever reached from this computer.

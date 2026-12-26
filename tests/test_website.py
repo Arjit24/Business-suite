@@ -2,7 +2,10 @@
 from other servers (links to where the installers are hosted are fine)."""
 
 import importlib.util
+import json
 import re
+
+import pytest
 
 from suite import __version__
 from suite.settings.base import BASE_DIR
@@ -88,4 +91,16 @@ def test_windows_can_stay_on_an_older_release(tmp_path):
     out = build(tmp_path, downloads_url="https://downloads.example.com", windows_version="0.3.0")
     index = pages(out)["index.html"]
     assert 'href="https://downloads.example.com/v0.3.0/Orvel-Setup-0.3.0-windows.exe"' in index
+    assert json.loads((out / "version.json").read_text(encoding="utf-8"))["windows"] == "0.3.0"
     assert f"/v{__version__}/Orvel-{__version__}-macos-arm64.dmg" in index
+
+
+@pytest.mark.parametrize("version", ["", "1.2.3"])
+def test_version_file_for_the_desktop_app(tmp_path, version):
+    out = build(tmp_path, version=version)
+    latest = json.loads((out / "version.json").read_text(encoding="utf-8"))
+    assert latest == {
+        "version": version or __version__,
+        "url": "https://orvel.ariv24.com/#download",
+    }
+    assert 'id="download"' in pages(out)["index.html"]

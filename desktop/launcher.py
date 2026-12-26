@@ -18,7 +18,8 @@ What it does, in order:
   5. saves a backup once a day while it runs (core.backup.auto_backup; once
      per business in team mode), runs the daily jobs (core.daily), and
      sends an encrypted copy off the computer if that's set up (core.cloud_backup),
-     and keeps signed-in people's Orvel accounts checked (core.orvel_account)
+     keeps signed-in people's Orvel accounts checked (core.orvel_account),
+     and looks once a day for a newer version (core.updates)
   6. shows the app in a native window; closing the window quits the app
 
 This is also the entry point PyInstaller packages (desktop/business_suite.spec).
@@ -293,6 +294,25 @@ def keep_accounts_in_step() -> None:
     threading.Thread(target=loop, daemon=True, name="suite-accounts").start()
 
 
+UPDATE_CHECK_SECONDS = 60 * 60
+
+
+def keep_updates_checked() -> None:
+    """While the app runs: ask once a day whether a newer version exists
+    (core.updates.check decides when), never inside a request."""
+    from core import updates
+
+    def loop():
+        while True:
+            try:
+                updates.check()
+            except Exception:
+                log.exception("Update check failed")
+            time.sleep(UPDATE_CHECK_SECONDS)
+
+    threading.Thread(target=loop, daemon=True, name="suite-updates").start()
+
+
 # --- the window -------------------------------------------------------------
 
 
@@ -364,6 +384,7 @@ def boot(args, data_dir, on_wait=None) -> tuple[str, object]:
     atexit.register(single_instance.remove_info, data_dir)
     keep_daily_backups()
     keep_accounts_in_step()
+    keep_updates_checked()
     return url, focus
 
 

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load suite_ui %}
+{% block title %}Updates{% endblock %}
+{% block content %}
+<div class="page-head"><hgroup><h1>Updates</h1><p>You have Orvel {{ suite_version }}.</p></hgroup></div>
+
+{% if configured %}
+<article>
+  <header><h3>{% icon "download" %} Newest version</h3></header>
+  <p>{% if newest %}The newest version Orvel knows about is <strong>{{ newest }}</strong>.{% else %}Orvel doesn't know the newest version yet.{% endif %}
+    {% if checked_at %}Last checked {{ checked_at|date:"j M Y, H:i" }}.{% else %}It hasn't checked yet.{% endif %}</p>
+  {% if update %}<p><a href="{{ update.url }}" target="_blank" rel="noopener">Download Orvel {{ update.version }}</a>. Your data is backed up before it updates.</p>{% endif %}
+  {% if on %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="check"><button type="submit" class="secondary">Check now</button></form>{% endif %}
+</article>
+
+<article>
+  <header><h3>Daily check</h3></header>
+  <p>Orvel asks orvel.ariv24.com for the newest version number once a day. It sends nothing about you or your business.</p>
+  <form method="post">
+    {% csrf_token %}<input type="hidden" name="action" value="save">
+    <label class="checkbox"><input type="checkbox" name="enabled"{% if on %} checked{% endif %}>Check for a newer version every day</label>
+    <button type="submit">Save</button>
+  </form>
+</article>
+{% else %}
+<article><p>Updates are handled where the server is run.</p></article>
+{% endif %}
+{% endblock %}

@@ -3,7 +3,8 @@
     .venv/bin/python website/build.py [--downloads URL] [--source URL] [--accounts URL]
                                       [--windows-version X]
 
-Fills in the version (suite.__version__) and the download links, and
+Fills in the version (suite.__version__) and the download links, writes
+version.json (the desktop app reads it to tell people about updates), and
 copies its own fonts (website/fonts/) and the icons and app icons from the
 app's static folder, so the site, like the app, loads nothing from other
 servers. Publish the
@@ -20,6 +21,7 @@ accounts server, for the "Sign in" links (default accounts.ariv24.com).
 """
 
 import argparse
+import json
 import os
 import shutil
 import sys
@@ -31,6 +33,8 @@ OUT = SITE / "_build"
 DEFAULT_REPO = "Arjit24/Business-suite"
 PAGES = ("index.html", "help.html", "privacy.html")
 ACCOUNTS_URL = "https://accounts.ariv24.com/"
+# Where version.json sends the desktop app's "Download it" link (core.updates).
+DOWNLOAD_PAGE = "https://orvel.ariv24.com/#download"
 
 
 def downloads(
@@ -109,6 +113,10 @@ def build(
     # the site's fonts and their licences (website/fonts/README.md)
     shutil.copytree(SITE / "fonts", out / "fonts", ignore=shutil.ignore_patterns("README.md"))
     shutil.copy(ROOT / "static/vendor/lucide/LICENSE", out / "img/icons-LICENSE.txt")
+    latest = {"version": version, "url": DOWNLOAD_PAGE}
+    if windows_version:  # its installer isn't ready: don't tell Windows users about this one
+        latest["windows"] = windows_version
+    (out / "version.json").write_text(json.dumps(latest) + "\n", encoding="utf-8")
     (out / ".nojekyll").write_text("")
     return out
 
