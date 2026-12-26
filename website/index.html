@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Orvel: contacts, sales, stock, projects, appointments and staff for small businesses</title>
-  <meta name="description" content="Orvel is a free, open-source app for small businesses: contacts, CRM, quotes and invoices, purchases, stock, projects and time tracking, expenses, appointments with online booking, a staff directory and leave, in one place. It runs on your own computer or server and works offline.">
+  <meta name="description" content="Orvel is a free app for small businesses: contacts, CRM, quotes and invoices, purchases, stock, projects and time tracking, expenses, appointments with online booking, a staff directory and leave, in one place. It runs on your own computer or server and works offline.">
   <meta name="theme-color" content="#12141C">
   <link rel="icon" href="img/icon.svg" type="image/svg+xml">
   <link rel="icon" href="img/icon-32.png" sizes="32x32">
@@ -38,7 +38,7 @@
       <div class="ring" aria-hidden="true"></div>
       <div class="container hero-grid">
         <div class="hero-text">
-          <p class="version"><span class="mono">v{{version}}</span> Free and open source</p>
+          <p class="version"><span class="mono">v{{version}}</span> Free</p>
           <h1>Your whole business, <span class="arcs">in one ring.</span></h1>
           <p class="lead">Contacts, deals, invoices, stock, projects, appointments and staff, joined up. A won deal becomes a quote, an invoice takes the goods off the shelf, and the dashboard shows what you're owed. It runs on your own computer.</p>
           <div class="actions">
@@ -46,7 +46,7 @@
             <a class="btn btn-ghost" href="{{mac_arm_url}}"><svg class="icon"><use href="img/icons.svg#download"></use></svg>Mac</a>
           </div>
           <p class="small-print">Intel Mac? <a href="{{mac_intel_url}}">Get the Intel version</a>. A server? <a href="#run">Use Docker</a>.</p>
-          <p class="small-print">Your Orvel account: <a href="{{accounts_url}}new">create one</a> (a business number, no email needed) or <a href="{{accounts_url}}">sign in</a> with your business ID.</p>
+          <p class="small-print">An Orvel account is optional. With one, Orvel needs to go online at least every 14 days, or it stops saving changes until it does. Without one, it never needs the internet. <a href="{{accounts_url}}new">Create an account</a> (no email needed) or <a href="{{accounts_url}}">sign in</a> with your business ID.</p>
         </div>
         <figure class="window hero-window">
           <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -55,7 +55,7 @@
         </figure>
       </div>
       <ul class="container facts">
-        <li><svg class="icon"><use href="img/icons.svg#wifi-off"></use></svg><span><strong>Works offline</strong>No internet needed day to day.</span></li>
+        <li><svg class="icon"><use href="img/icons.svg#wifi-off"></use></svg><span><strong>Works offline</strong>No internet needed without an account. With one, go online every 14 days.</span></li>
         <li><svg class="icon"><use href="img/icons.svg#hard-drive"></use></svg><span><strong>On your computer</strong>Records live in a folder you choose.</span></li>
         <li><svg class="icon"><use href="img/icons.svg#archive"></use></svg><span><strong>Backed up daily</strong>And before every update.</span></li>
         <li><svg class="icon"><use href="img/icons.svg#users"></use></svg><span><strong>No per-user fees</strong>Add the whole team.</span></li>
@@ -159,9 +159,9 @@
       <div class="container data-grid">
         <div>
           <h2>Your records stay with you.</h2>
-          <p class="lead">Nothing is uploaded unless you choose to, and everything lives in one folder. Your Orvel account is a random number, not an email: <a href="privacy.html">the account server keeps no names</a>.</p>
-          <pre class="folder" aria-label="What is in the app's data folder"><span class="dim">~/</span>Orvel/
-├── suite.sqlite3   <span class="dim"># every record, one file</span>
+          <p class="lead">Nothing is uploaded unless you choose to, and everything lives in one folder. An Orvel account is optional. It is a random number, not an email, and <a href="privacy.html">the account server keeps no names</a>. With one, Orvel needs to go online at least every 14 days, or it stops saving changes until it does. Without one, it never needs the internet.</p>
+          <pre class="folder" aria-label="What is in the app's data folder">BusinessSuite/      <span class="dim"># or the folder you choose</span>
+├── db.sqlite3      <span class="dim"># every record, one file</span>
 ├── backups/        <span class="dim"># daily, and before updates</span>
 └── media/          <span class="dim"># pictures, receipts, documents</span></pre>
         </div>
@@ -232,7 +232,7 @@
         <a href="help.html">Help</a>
         <a href="privacy.html">Privacy</a>{{source_links}}
       </nav>
-      <p class="footer-legal">Open source. Your data stays yours.</p>
+      <p class="footer-legal">Free. Your data stays yours.</p>
     </div>
   </footer>
 

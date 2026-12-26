@@ -36,7 +36,7 @@
       <div class="head">
         <p class="eyebrow">Help</p>
         <h1>Getting started, and getting back in.</h1>
-        <p class="lead">Orvel runs on your own computer or server. Each copy keeps its own users and passwords, and this website can't reset a password: here's how to do it in the app. (Signing in on the website is only for managing your Orvel account numbers.)</p>
+        <p class="lead">Orvel runs on your own computer or server. Each copy keeps its own users and passwords, and this website can't reset a password: here's how to do it in the app. (Signing in on the website is only for managing your Orvel account numbers, if you have an account.)</p>
       </div>
 
       <section id="install">
@@ -54,8 +54,10 @@
           <li>Open it. If your Mac says it couldn't check the app, choose <strong>Done</strong>, then go to System Settings → Privacy &amp; Security and click <strong>Open Anyway</strong>. You only do this once.</li>
         </ol>
         <h3>The first time it opens</h3>
-        <p>It asks where to keep your data (a folder you choose), then for your business name, currency, timezone, and the Owner's username and password. It then shows your <strong>recovery key</strong>: print it or save it in a password manager. It's how you get back in if you forget your password.</p>
+        <p>It asks where to keep your data (a folder you choose), then for your business name, currency, timezone, and the Owner's username and password. An Orvel account is optional: leave the member number empty to set up without one. You can't add an account to a business later yet. It then shows your <strong>recovery key</strong>: print it or save it in a password manager. It's how you get back in if you forget your password.</p>
         <p>To let others use it, the Owner adds them under <em>Settings → Users</em>. Each person gets a temporary password and chooses their own when they first sign in.</p>
+        <h3>Do you need an Orvel account?</h3>
+        <p>No. With one, you can see and switch off your team's people and computers on this website. With an account, Orvel needs to go online at least every 14 days, or it stops saving changes until it does. It warns you after 2 days. Without one, Orvel never needs the internet.</p>
         <h3>Used Business Suite before?</h3>
         <p>Orvel is the new name for Business Suite, from version 0.3. Install it the usual way: it finds your data and opens with everything as it was, and backups from Business Suite restore as normal. On Windows the installer replaces the old app. On a Mac, drag the old <em>Business Suite</em> app to the Bin once Orvel opens.</p>
       </section>
@@ -85,7 +87,7 @@
 
       <section id="team">
         <h2>Share it with your team</h2>
-        <p>Team mode lets several computers work on one business. Instead of a file on one computer, the records live in a database that belongs to your business. You pay nothing to start: a free <a href="https://neon.com">Neon</a> project is enough for a small team, and if you outgrow it, you upgrade with Neon, not with us. Team mode needs the internet; a business on one computer doesn't need it at all.</p>
+        <p>Team mode lets several computers work on one business. Instead of a file on one computer, the records live in a database that belongs to your business. You pay nothing to start: a free <a href="https://neon.com">Neon</a> project is enough for a small team, and if you outgrow it, you upgrade with Neon, not with us. Team mode needs the internet. A business on one computer doesn't, unless it has an Orvel account: then it needs to go online at least every 14 days.</p>
         <h3>Set it up (the Owner, once)</h3>
         <ol>
           <li>Make a free project at Neon and pick the region nearest to you. Copy its connection string (the direct one, not the one with <code>-pooler</code> in it). Orvel's <em>Settings → Team mode</em> page has a step-by-step guide.</li>
@@ -139,7 +141,7 @@
         <a href="help.html">Help</a>
         <a href="privacy.html">Privacy</a>{{source_links}}
       </nav>
-      <p class="footer-legal">Version {{version}}. Open source. Your data stays yours.</p>
+      <p class="footer-legal">Version {{version}}. Free. Your data stays yours.</p>
     </div>
   </footer>
 </body>

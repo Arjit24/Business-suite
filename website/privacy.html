@@ -35,7 +35,7 @@
       <div class="head">
         <p class="eyebrow">Privacy</p>
         <h1>We keep numbers, not people.</h1>
-        <p class="lead">Your business's records stay on your own computers, or in a database you own. Orvel's account server only checks that a computer belongs to a business, using random account numbers. It never learns who you are.</p>
+        <p class="lead">Your business's records stay on your own computers, or in a database you own. An Orvel account is optional. If you use one, our account server only checks that a computer belongs to a business, using random account numbers. It never learns who you are.</p>
       </div>
 
       <section id="records">
@@ -45,7 +45,8 @@
 
       <section id="server">
         <h2>The account server</h2>
-        <p>Every business has an Orvel account, run by us at <code>accounts.ariv24.com</code>. Like a numbered account, it has no email or phone number: a <strong>business number</strong> for the business, and a <strong>member number</strong> for each person. To use the Owner pages on this website, the business also gets a short <strong>business ID</strong> and a website password.</p>
+        <p>An Orvel account is optional. We run the account server at <code>accounts.ariv24.com</code>. Like a numbered account, it has no email or phone number: a <strong>business number</strong> for the business, and a <strong>member number</strong> for each person. To use the Owner pages on this website, the business also gets a short <strong>business ID</strong> and a website password.</p>
+        <p>With an account, Orvel needs to go online at least every 14 days, or it stops saving changes until it does. Without one, it never needs the internet.</p>
         <h3>What it keeps</h3>
         <ul>
           <li><strong>For each business:</strong> a random id, its business ID (10 digits, not a secret), a keyed hash of the business number (not the number itself), when it was made, and whether it's open or closed. With a website password: a hash of a check your browser makes from the password (never the password itself), when it was set, and the business's name and a key for people's names, both encrypted in your browser or in the app first, so the server can't read them.</li>
@@ -67,6 +68,11 @@
         <p>An Owner can close the account on the website. Every number stops working and the encrypted names are deleted. Your records stay where they always were.</p>
       </section>
 
+      <section id="updates">
+        <h2>Checking for new versions</h2>
+        <p>The desktop app asks <code>orvel.ariv24.com</code> for the newest version number once a day. It sends nothing about you or your business. Like any website, our host (Cloudflare) sees the IP address. An Owner can switch this off in <em>Settings → Updates</em>.</p>
+      </section>
+
       <section id="lost">
         <h2>Lost numbers can't be recovered</h2>
         <p>We only keep hashes of numbers, so we can't look a number up or send it to you, and there's no email to send it to. Keep the business number printed or in a password manager.</p>
@@ -74,7 +80,7 @@
           <li><strong>A person loses their member number:</strong> an Owner gives them a new one, in Orvel or on the website. The old one stops working.</li>
           <li><strong>An Owner loses theirs:</strong> another Owner, or the business number on the website, gives them a new one.</li>
           <li><strong>The website password is forgotten:</strong> set a new one with the business number, or from the app on a computer that keeps the business number.</li>
-          <li><strong>The business number and every Owner's number are lost:</strong> nobody can manage that account any more. Your records are still on your computers; make a new account and link them to it.</li>
+          <li><strong>The business number and every Owner's number are lost:</strong> nobody can manage that account any more. Your records are still on your computers; adding a new account to an existing business isn't possible yet.</li>
         </ul>
       </section>
     </div>
@@ -89,7 +95,7 @@
         <a href="help.html">Help</a>
         <a href="privacy.html">Privacy</a>{{source_links}}
       </nav>
-      <p class="footer-legal">Version {{version}}. Open source. Your data stays yours.</p>
+      <p class="footer-legal">Version {{version}}. Free. Your data stays yours.</p>
     </div>
   </footer>
 </body>

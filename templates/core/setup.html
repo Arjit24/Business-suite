@@ -21,16 +21,6 @@
 <form method="post" novalidate>
   {% csrf_token %}
   {{ form.non_field_errors }}
-  {% if with_orvel %}
-  <fieldset>
-    <legend>Your Orvel account</legend>
-    <p class="muted">Orvel checks who belongs to your business with an account number: no email, no name, nothing from inside the app. Each person gets their own member number; you get the business number too.</p>
-    <p><a href="{{ new_account_url }}" target="_blank" rel="noopener" role="button" class="secondary">Create an Orvel account</a>
-      <small class="helptext">Opens in your browser. Save both numbers it shows (print them or keep them in a password manager): they can't be shown again. Then type your member number below.</small></p>
-    <p class="muted">Already have a business number? Type the member number your account gave you as its Owner.</p>
-    <div>{{ form.member_number.label_tag }}{{ form.member_number }}<small class="helptext">{{ form.member_number.help_text }}</small>{{ form.member_number.errors }}</div>
-  </fieldset>
-  {% endif %}
   <fieldset>
     <legend>Your business</legend>
     {% for field in form %}{% if field.name in "business_name currency timezone" %}
@@ -44,6 +34,17 @@
     {% for field in form %}{% if field.name not in "business_name currency timezone" and field.name != "member_number" %}
       <div>{{ field.label_tag }}{{ field }}{% if field.help_text %}<small class="helptext">{{ field.help_text }}</small>{% endif %}{{ field.errors }}</div>
     {% endif %}{% endfor %}
+  </fieldset>
+  {% endif %}
+  {% if with_orvel %}
+  <fieldset>
+    <legend>Orvel account (optional)</legend>
+    <p class="muted">You don't need an account to use Orvel on this computer. With one, you can see and switch off your team's people and computers on Orvel's website. An account is only numbers: no email, no name, nothing from inside the app.</p>
+    <p class="muted">With an account, each computer checks in online. It warns you after 2 days without internet, and can't save changes after 14 days until it checks again. Without one, Orvel never needs the internet. You can't add an account to this business later yet.</p>
+    <p><a href="{{ new_account_url }}" target="_blank" rel="noopener" role="button" class="secondary">Create an Orvel account</a>
+      <small class="helptext">Opens in your browser. Save both numbers it shows (print them or keep them in a password manager): they can't be shown again. Then type your member number below.</small></p>
+    <p class="muted">Already have a business number? Type the member number your account gave you as its Owner.</p>
+    <div>{{ form.member_number.label_tag }}{{ form.member_number }}<small class="helptext">{{ form.member_number.help_text }}</small>{{ form.member_number.errors }}</div>
   </fieldset>
   {% endif %}
   <button type="submit">Finish setup</button>

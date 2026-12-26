@@ -11,6 +11,8 @@ Status: **in progress**. Planned 2026-12-04; steps 1 to 5 built 2026-12-05.
 | 5 | Website: Owner pages, smaller public site | Built (see "As built: step 5") |
 | 6 | Upgrading 0.3.0 installs, self-hosting, docs, release 0.4.0 | Not started |
 
+2026-12-26: the account is now optional at first-run setup. Leave the member number empty and the business is local-only (no checks, never read-only). Adding an account to an existing business is still step 6.
+
 Read `docs/BUSINESS_SUITE_PLAN.md`, `docs/PHASE7_TEAM_MODE.md` and `CLAUDE.md` first.
 
 ## The idea

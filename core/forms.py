@@ -66,13 +66,14 @@ class SetupForm(forms.Form):
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
     )
 
-    # Orvel account (core.orvel_account): the Owner's member number, when
-    # this install checks accounts. Enrolled with the server on "Finish".
+    # Orvel account (core.orvel_account), optional: the Owner's member number,
+    # when this install checks accounts. Enrolled with the server on "Finish".
     member_number = forms.CharField(
         label="Your member number",
         max_length=40,
+        required=False,
         help_text="Starts with M. Orvel shows it once, with your business number, when you "
-        "create the account.",
+        "create the account. Leave this empty to set up without an account.",
     )
 
     ACCOUNT_FIELDS = ("username", "first_name", "email", "password1", "password2")
@@ -106,8 +107,11 @@ class SetupForm(forms.Form):
     def clean_member_number(self):
         from core import orvel_account
 
+        number = self.cleaned_data["member_number"]
+        if not number:
+            return ""  # set up without a link: local-only
         try:
-            return orvel_account.normalize_number(self.cleaned_data["member_number"])
+            return orvel_account.normalize_number(number)
         except orvel_account.AccountError as problem:
             raise forms.ValidationError(str(problem)) from problem
 
