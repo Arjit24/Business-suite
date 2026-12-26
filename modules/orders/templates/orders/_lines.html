@@ -1,6 +1,6 @@
 {% load orders_tags suite_ui %}
 <div class="table-wrap"><table>
-  <thead><tr><th>#</th><th>SKU</th><th>Item</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Discount</th><th class="num">Amount</th>{% if document.kind == "purchase_order" %}<th class="num">Received</th>{% endif %}</tr></thead>
+  <thead><tr><th>#</th><th>SKU</th><th>Item</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Discount</th>{% if taxes %}<th class="num">Tax</th>{% endif %}<th class="num">Amount</th>{% if document.kind == "purchase_order" %}<th class="num">Received</th>{% endif %}</tr></thead>
   <tbody>
   {% for line in lines %}
     <tr>
@@ -10,6 +10,7 @@
       <td class="num">{{ line.quantity|qty }} <small class="muted">{{ line.unit }}</small></td>
       <td class="num">{% money line.unit_price document.currency %}</td>
       <td class="num">{% if line.discount_percent %}{{ line.discount_percent|qty }}%{% endif %}</td>
+      {% if taxes %}<td class="num">{{ line.tax_label|default:"—" }}</td>{% endif %}
       <td class="num">{% money line.amount document.currency %}</td>
       {% if document.kind == "purchase_order" %}<td class="num">{{ line.quantity_received|qty }}</td>{% endif %}
     </tr>
@@ -18,10 +19,11 @@
 </table></div>
 <dl class="totals">
   <dt>Subtotal</dt><dd>{% money document.subtotal document.currency %}</dd>
-  {% for tax in taxes %}<dt>{{ tax.name }} ({{ tax.rate|qty }}%)</dt><dd>{% money tax.amount document.currency %}</dd>{% endfor %}
+  {% for tax in taxes %}<dt>{{ tax|tax_label }}{% if tax.base != document.subtotal %} <small class="muted">on {% money tax.base document.currency %}</small>{% endif %}</dt><dd>{% money tax.amount document.currency %}</dd>{% endfor %}
   <dt class="grand">Total</dt><dd class="grand">{% money document.total document.currency %}</dd>
-  {% if document.is_payable and document.amount_paid %}
-    <dt>Paid</dt><dd>{% money document.amount_paid document.currency %}</dd>
-    <dt><strong>Still owed</strong></dt><dd><strong>{% money document.balance document.currency %}</strong></dd>
+  {% if document.is_payable and document.balance != document.total %}
+    {% if document.amount_credited %}<dt>{% if document.is_credit %}Taken off {{ document.source.number }}{% else %}Credited{% endif %}</dt><dd>{% money document.amount_credited document.currency %}</dd>{% endif %}
+    {% if document.amount_paid %}<dt>{% if document.is_credit %}Refunded{% else %}Paid{% endif %}</dt><dd>{% money document.amount_paid document.currency %}</dd>{% endif %}
+    <dt><strong>{% if document.is_credit %}Still to refund{% else %}Still owed{% endif %}</strong></dt><dd><strong>{% money document.balance document.currency %}</strong></dd>
   {% endif %}
 </dl>

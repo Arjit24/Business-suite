@@ -89,6 +89,7 @@ def test_figures_and_estimated_profit(business):
     assert data["purchases"]["total"] == D("30")
     assert data["profit"] == {
         "income": D("100"),
+        "goods": D("0"),
         "bought": D("30"),
         "spent": D("10"),
         "profit": D("60"),
@@ -150,7 +151,12 @@ def test_overview_per_month_this_month_and_year(business):
     assert view["last_month"]["sales"] == 0 and view["last_month"]["margin"] is None
     assert len(view["months"]) == 6 and view["months"][-1]["is_current"]
     assert view["max"] == D("100")
-    assert view["year"]["split"] == {"bought": 30.0, "spent": 10.0, "profit": 60.0}
+    assert view["year"]["split"] == {
+        "goods": 0,
+        "bought": 30.0,
+        "spent": 10.0,
+        "profit": 60.0,
+    }
 
 
 def test_overview_when_costs_are_more_than_sales():

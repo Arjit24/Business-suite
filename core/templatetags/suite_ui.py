@@ -28,6 +28,8 @@ def icon(name, extra=""):
 TONES = {
     "green": {
         "paid",
+        "refunded",
+        "credited",
         "accepted",
         "won",
         "fulfilled",
@@ -45,6 +47,7 @@ TONES = {
     "amber": {
         "sent",
         "partly paid",
+        "to refund",
         "partly received",
         "part paid",
         "pending",
@@ -85,45 +88,21 @@ def percent_of(value, total):
     return max(0, min(100, round(value * 100 / total, 1)))
 
 
-SYMBOLS = {
-    "USD": "$",
-    "EUR": "€",
-    "GBP": "£",
-    "INR": "₹",
-    "JPY": "¥",
-    "CNY": "¥",
-    "AUD": "A$",
-    "CAD": "C$",
-    "CHF": "CHF ",
-    "NZD": "NZ$",
-    "SGD": "S$",
-    "HKD": "HK$",
-    "ZAR": "R ",
-    "AED": "AED ",
-    "BRL": "R$",
-    "MXN": "MX$",
-    "KRW": "₩",
-    "NGN": "₦",
-    "KES": "KSh ",
-}
-
-
 @register.simple_tag(takes_context=True)
 def money(context, value, currency="", compact=False):
     """1234.5 → "€1,234.50" in the business currency (or the one given).
     compact=True rounds to whole units ("€1,235") for summaries and charts."""
-    from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+    from decimal import Decimal, InvalidOperation
 
-    code = currency or context.get("business_currency") or ""
-    step = Decimal("1") if compact else Decimal("0.01")
+    from core.money import amount
+
     try:
-        amount = Decimal(value or 0).quantize(step, rounding=ROUND_HALF_UP)
+        value = Decimal(value or 0)
+        return amount(
+            value, currency or context.get("business_currency") or "", 0 if compact else 2
+        )
     except (InvalidOperation, TypeError, ValueError):
         return value
-    sign = "−" if amount < 0 else ""
-    text = f"{abs(amount):,.0f}" if compact else f"{abs(amount):,.2f}"
-    symbol = SYMBOLS.get(str(code).upper(), f"{code} " if code else "")
-    return f"{sign}{symbol}{text}"
 
 
 @register.filter

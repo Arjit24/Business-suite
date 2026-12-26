@@ -34,8 +34,8 @@ BUDGET = 15  # the aim for every page
 PAGES = [
     ("dashboard", "/", None),
     # Loaded by the dashboard after it shows: every module's numbers and widgets,
-    # with the overview's sales and costs per month and CRM's funnel.
-    ("dashboard_panels", "/dashboard/panels/", 37),
+    # with the overview's sales, cost of goods and other costs per month and CRM's funnel.
+    ("dashboard_panels", "/dashboard/panels/", 38),
     # The getting-started guide: nothing once the business is set up.
     ("guide_card", "/guide/card/", None),
     ("guide", "/guide/", 25),  # every step, done or not: a query each
@@ -89,8 +89,9 @@ PAGES = [
     ("balances", "/leave/balances/", 18),
     # the request, whose it is, settings, balance (2), overlapping leave
     ("leave_request", lambda: _detail("/leave/", "modules.leave.models.LeaveRequest"), 16),
-    # a section per module: sales, purchases, expenses, stock, time
-    ("reports", "/reports/", 22),
+    # a section per module: sales, purchases, expenses, stock, time, and the cost of
+    # what was sold for the profit
+    ("reports", "/reports/", 24),
     ("audit_log", "/settings/audit/", None),
     ("users", "/settings/users/", None),
     ("business_profile", "/settings/business/", None),

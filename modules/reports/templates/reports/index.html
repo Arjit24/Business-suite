@@ -21,22 +21,24 @@
 {% if data.profit %}
 <section class="flow" aria-label="Estimated profit">
   <p class="flow-title">Estimated profit for the period, before tax</p>
-  <ol class="flow-steps">
-    <li style="display:contents"><div class="flow-step tone-blue">{% icon "trending-up" %}<strong>Sales</strong><span class="flow-value">{% money data.profit.income %}</span><small>Invoices issued, before tax</small></div></li>
+  <ol class="flow-steps flow-sum">
+    <li style="display:contents"><div class="flow-step tone-blue">{% icon "trending-up" %}<strong>Sales</strong><span class="flow-value">{% money data.profit.income compact=True %}</span><small>Invoices less credit notes, before tax</small></div></li>
     <li class="flow-arrow" aria-hidden="true">−</li>
-    <li style="display:contents"><div class="flow-step tone-orange">{% icon "shopping-cart" %}<strong>Purchases</strong><span class="flow-value">{% money data.profit.bought %}</span><small>Supplier bills, before tax</small></div></li>
+    <li style="display:contents"><div class="flow-step tone-amber">{% icon "package" %}<strong>Goods sold</strong><span class="flow-value">{% money data.profit.goods compact=True %}</span><small>What they cost you</small></div></li>
     <li class="flow-arrow" aria-hidden="true">−</li>
-    <li style="display:contents"><div class="flow-step tone-rose">{% icon "wallet" %}<strong>Expenses</strong><span class="flow-value">{% money data.profit.spent %}</span><small>Spent, before tax</small></div></li>
+    <li style="display:contents"><div class="flow-step tone-orange">{% icon "shopping-cart" %}<strong>Other bills</strong><span class="flow-value">{% money data.profit.bought compact=True %}</span><small>For anything not kept in stock</small></div></li>
+    <li class="flow-arrow" aria-hidden="true">−</li>
+    <li style="display:contents"><div class="flow-step tone-rose">{% icon "wallet" %}<strong>Expenses</strong><span class="flow-value">{% money data.profit.spent compact=True %}</span><small>Spent, before tax</small></div></li>
     <li class="flow-arrow" aria-hidden="true">=</li>
-    <li style="display:contents"><div class="flow-step {% if data.profit.profit >= 0 %}tone-green is-gain{% else %}is-loss{% endif %}">{% icon "circle-dollar-sign" %}<strong>Profit</strong><span class="flow-value">{% money data.profit.profit %}</span><small>A guide, not accounts</small></div></li>
+    <li style="display:contents"><div class="flow-step {% if data.profit.profit >= 0 %}tone-green is-gain{% else %}is-loss{% endif %}">{% icon "circle-dollar-sign" %}<strong>Profit</strong><span class="flow-value">{% money data.profit.profit compact=True %}</span><small>A guide, not accounts</small></div></li>
   </ol>
 </section>
 {% endif %}
 
 {% if data.sales %}
 <div class="stats">
-  <div class="stat tone-blue"><span class="stat-label">{% icon "receipt" "icon-sm" %}Invoiced</span><span class="stat-value good">{% money data.sales.total %}</span><span class="stat-note">{{ data.sales.count }} invoice{{ data.sales.count|pluralize }}, {% money data.sales.tax %} tax</span></div>
-  <div class="stat tone-green"><span class="stat-label">{% icon "banknote" "icon-sm" %}Received</span><span class="stat-value">{% money data.sales.payments %}</span><span class="stat-note">Payments dated in the period</span></div>
+  <div class="stat tone-blue"><span class="stat-label">{% icon "receipt" "icon-sm" %}Invoiced</span><span class="stat-value good">{% money data.sales.total %}</span><span class="stat-note">{{ data.sales.count }} invoice{{ data.sales.count|pluralize }}, {% money data.sales.tax %} tax{% if data.sales.credited %}, less {% money data.sales.credited %} credited{% endif %}</span></div>
+  <div class="stat tone-green"><span class="stat-label">{% icon "banknote" "icon-sm" %}Received</span><span class="stat-value">{% money data.sales.payments %}</span><span class="stat-note">Payments less refunds in the period</span></div>
   <div class="stat tone-amber"><span class="stat-label">{% icon "wallet" "icon-sm" %}Still owed</span><span class="stat-value{% if data.sales.outstanding %} warn{% endif %}">{% money data.sales.outstanding %}</span><span class="stat-note">On these invoices</span></div>
   {% if data.purchases %}<div class="stat tone-orange"><span class="stat-label">{% icon "shopping-cart" "icon-sm" %}Bills</span><span class="stat-value">{% money data.purchases.total %}</span><span class="stat-note">{{ data.purchases.count }} bill{{ data.purchases.count|pluralize }}, {% money data.purchases.payments %} paid</span></div>{% endif %}
 </div>
@@ -104,5 +106,5 @@
 {% if not data.sales and not data.expenses and not data.stock and not data.hours %}
 <div class="empty">{% icon "chart-column" %}<strong>Nothing to report yet</strong><p>Switch on Orders, Expenses, Inventory or Projects, and their figures appear here.</p></div>
 {% endif %}
-<p class="muted"><small>The profit is an estimate from invoices, bills and expenses dated in the period, before tax. It isn't accounts: ask your accountant for those.</small></p>
+<p class="muted"><small>The profit is an estimate from invoices, credit notes, bills and expenses dated in the period, before tax. Goods kept in stock count as a cost when they're sold, at the cost price they had then, not when you buy them. It isn't accounts: ask your accountant for those.</small></p>
 {% endblock %}

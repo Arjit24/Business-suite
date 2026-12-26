@@ -1,0 +1,5 @@
+{% load orders_tags suite_ui %}{% if preview %}<dl class="totals">
+  <dt>Subtotal</dt><dd>{% money preview.0 %}</dd>
+  {% for tax in preview.1 %}<dt>{{ tax|tax_label }}{% if tax.base != preview.0 %} <small class="muted">on {% money tax.base %}</small>{% endif %}</dt><dd>{% money tax.amount %}</dd>{% endfor %}
+  <dt class="grand">Total</dt><dd class="grand">{% money preview.2 %}</dd>
+</dl>{% endif %}

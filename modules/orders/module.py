@@ -4,9 +4,9 @@ from core.roles import Role
 manifest = ModuleManifest(
     key="orders",
     name="Orders",
-    version="0.2.0",
+    version="0.3.0",
     description=(
-        "Quotes, sales orders, invoices and payments; purchase orders and bills. "
+        "Quotes, sales orders, invoices, payments and credit notes; purchase orders and bills. "
         "Takes stock in and out when Inventory is on."
     ),
     depends_on=("contacts",),
@@ -21,6 +21,7 @@ manifest = ModuleManifest(
                 MenuItem("Quotes", "orders:list", url_args=("quotes",)),
                 MenuItem("Sales orders", "orders:list", url_args=("sales-orders",)),
                 MenuItem("Invoices", "orders:list", url_args=("invoices",)),
+                MenuItem("Credit notes", "orders:list", url_args=("credit-notes",)),
                 MenuItem("Recurring", "orders:recurring"),
                 MenuItem("Taxes and numbering", "orders:tax_rates", "manage_order_settings"),
             ),
@@ -45,7 +46,12 @@ manifest = ModuleManifest(
         ModulePermission("manage_order_settings", "Can change tax rates and numbering", Role.OWNER),
     ),
     dashboard_widget="orders/_widget.html",
-    hooks={"guide.steps": "modules.orders.guide.steps", "daily.tasks": "modules.orders.daily.run"},
+    hooks={
+        "guide.steps": "modules.orders.guide.steps",
+        "daily.tasks": "modules.orders.daily.run",
+        "form.extra_fields": "modules.orders.product_tax.extra_fields",
+        "page.extra_rows": "modules.orders.product_tax.extra_rows",
+    },
     dashboard_section="sales",
     dashboard_stats="orders/_stats.html",
     quick_actions=(

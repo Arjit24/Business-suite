@@ -5,10 +5,10 @@
 <div class="page-head">
   <hgroup>
     <h1>{{ kind_label }}s</h1>
-    <p>{% if kind == "quote" %}Prices you've offered customers. An accepted quote becomes a sales order.{% elif kind == "order" %}What customers have ordered. Fulfilling an order takes the goods out of stock.{% elif kind == "invoice" %}What customers owe you. Record payments as they come in.{% elif kind == "purchase_order" %}What you've ordered from suppliers. Receive goods as they arrive to add them to stock.{% else %}What you owe suppliers.{% endif %}</p>
+    <p>{% if kind == "quote" %}Prices you've offered customers. An accepted quote becomes a sales order.{% elif kind == "order" %}What customers have ordered. Fulfilling an order takes the goods out of stock.{% elif kind == "invoice" %}What customers owe you. Record payments as they come in.{% elif kind == "credit_note" %}What you've taken off invoices or paid back. Make one from the invoice.{% elif kind == "purchase_order" %}What you've ordered from suppliers. Receive goods as they arrive to add them to stock.{% else %}What you owe suppliers.{% endif %}</p>
   </hgroup>
   <div class="actions">
-    {% if perms.orders.manage_orders %}<a role="button" href="{% url 'orders:create' kind_slug %}">{% icon "plus" %}New {{ kind_label|lower }}</a>{% endif %}
+    {% if perms.orders.manage_orders and can_create %}<a role="button" href="{% url 'orders:create' kind_slug %}">{% icon "plus" %}New {{ kind_label|lower }}</a>{% endif %}
     <a role="button" class="secondary" href="{% url 'orders:export' kind_slug %}">{% icon "download" %}Download CSV</a>
   </div>
 </div>
@@ -29,17 +29,17 @@
 </form>
 {% if page.object_list %}
 <div class="table-wrap"><table>
-  <thead><tr><th>Number</th><th>Date</th><th>{% if kind == "purchase_order" or kind == "bill" %}Supplier{% else %}Customer{% endif %}</th><th>Status</th><th class="num">Total</th>{% if kind == "invoice" or kind == "bill" %}<th class="num">Owed</th>{% endif %}<th></th></tr></thead>
+  <thead><tr><th>Number</th><th>Date</th><th>{% if kind == "purchase_order" or kind == "bill" %}Supplier{% else %}Customer{% endif %}</th><th>Status</th><th class="num">Total</th>{% if has_balance %}<th class="num">{% if kind == "credit_note" %}To refund{% else %}Owed{% endif %}</th>{% endif %}<th></th></tr></thead>
   <tbody>
   {% for d in page.object_list %}
     <tr>
-      <td><a href="{{ d.get_absolute_url }}" class="mono">{{ d.number }}</a></td>
+      <td><a href="{{ d.get_absolute_url }}"{% if d.number %} class="mono"{% endif %}>{{ d.number_label }}</a></td>
       <td class="muted">{{ d.issue_date|date:"j M Y" }}</td>
       <td>{{ d.contact_name }}</td>
       <td>{% doc_status d %}</td>
       <td class="num">{% money d.total d.currency %}</td>
-      {% if kind == "invoice" or kind == "bill" %}<td class="num">{% if d.status == "issued" and d.balance %}{% money d.balance d.currency %}{% endif %}</td>{% endif %}
-      <td class="num"><a href="{{ d.get_absolute_url }}" aria-label="Open {{ d.number }}">{% icon "chevron-right" %}</a></td>
+      {% if has_balance %}<td class="num">{% if d.status == "issued" and d.balance %}{% money d.balance d.currency %}{% endif %}</td>{% endif %}
+      <td class="num"><a href="{{ d.get_absolute_url }}" aria-label="Open {{ d }}">{% icon "chevron-right" %}</a></td>
     </tr>
   {% endfor %}
   </tbody>
@@ -48,7 +48,7 @@
 {% else %}
 <div class="empty">{% icon "receipt" %}<strong>{% if q or status %}Nothing matches{% else %}No {{ kind_label|lower }}s yet{% endif %}</strong>
   {% if not q and not status %}<p>{{ empty_hint }}{% if needs_contact %} Each one is for a contact, so add your first one before you start.{% endif %}</p>{% endif %}
-  {% if perms.orders.manage_orders and not q and not status %}<div class="actions">{% if needs_contact %}<a role="button" href="{% url 'contacts:create' %}">{% icon "plus" %}Add a contact first</a><a role="button" class="secondary" href="{% url 'orders:create' kind_slug %}">New {{ kind_label|lower }}</a>{% else %}<a role="button" href="{% url 'orders:create' kind_slug %}">{% icon "plus" %}New {{ kind_label|lower }}</a>{% endif %}</div>{% endif %}
+  {% if perms.orders.manage_orders and can_create and not q and not status %}<div class="actions">{% if needs_contact %}<a role="button" href="{% url 'contacts:create' %}">{% icon "plus" %}Add a contact first</a><a role="button" class="secondary" href="{% url 'orders:create' kind_slug %}">New {{ kind_label|lower }}</a>{% else %}<a role="button" href="{% url 'orders:create' kind_slug %}">{% icon "plus" %}New {{ kind_label|lower }}</a>{% endif %}</div>{% endif %}
 </div>
 {% endif %}
 {% endblock %}

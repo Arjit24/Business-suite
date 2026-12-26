@@ -1,9 +1,9 @@
-"""Quotes, sales orders, invoices, purchase orders and bills, with their lines,
-taxes and payments. Other modules use `modules.orders.services`.
+"""Quotes, sales orders, invoices, credit notes, purchase orders and bills, with
+their lines, taxes and payments. Other modules use `modules.orders.services`.
 
-All five kinds are one `Document` model: they share their shape, and the
-flow between them (quote → order → invoice, purchase order → bill) is a
-conversion that copies the lines into a new document of the next kind.
+All kinds are one `Document` model: they share their shape, and the flow
+between them (quote → order → invoice → credit note, purchase order → bill)
+is a conversion that copies the lines into a new document of the next kind.
 """
 
 from decimal import ROUND_HALF_UP, Decimal
@@ -29,6 +29,12 @@ def money_field(verbose_name=None, **kwargs):
     return models.DecimalField(
         verbose_name, max_digits=14, decimal_places=2, default=ZERO, **kwargs
     )
+
+
+def rate_label(name, rate) -> str:
+    """ "VAT (20%)"; a name that says the rate already, like "GST 18%", as it is."""
+    percent = f"{Decimal(rate).normalize():f}%"
+    return name if percent in name.split() else f"{name} ({percent})"
 
 
 class TaxRate(Audited, BaseModel):
@@ -62,24 +68,47 @@ class TaxRate(Audited, BaseModel):
         ]
 
     def __str__(self):
-        return f"{self.name} ({self.rate.normalize():f}%)"
+        return rate_label(self.name, self.rate)
+
+
+class ProductTax(Audited, BaseModel):
+    """The tax a product usually has, set on its page (modules.orders.product_tax).
+    No row: the document's taxes. A row without a rate: no tax."""
+
+    product_id = models.UUIDField(unique=True)
+    tax_rate = models.ForeignKey(
+        TaxRate, on_delete=models.CASCADE, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        verbose_name = "product's usual tax"
+        verbose_name_plural = "products' usual taxes"
+
+    def __str__(self):
+        return str(self.tax_rate) if self.tax_rate_id else "No tax"
 
 
 class Kind(models.TextChoices):
     QUOTE = "quote", "Quote"
     ORDER = "order", "Sales order"
     INVOICE = "invoice", "Invoice"
+    CREDIT_NOTE = "credit_note", "Credit note"
     PURCHASE_ORDER = "purchase_order", "Purchase order"
     BILL = "bill", "Bill"
 
 
-SALES_KINDS = (Kind.QUOTE, Kind.ORDER, Kind.INVOICE)
+SALES_KINDS = (Kind.QUOTE, Kind.ORDER, Kind.INVOICE, Kind.CREDIT_NOTE)
 PURCHASE_KINDS = (Kind.PURCHASE_ORDER, Kind.BILL)
-PAYABLE_KINDS = (Kind.INVOICE, Kind.BILL)
+PAYABLE_KINDS = (Kind.INVOICE, Kind.BILL)  # someone owes money on these
+# Issued once, then fixed; money moves on them (on a credit note: refunds).
+ISSUED_KINDS = (Kind.INVOICE, Kind.CREDIT_NOTE, Kind.BILL)
+# Numbered when issued, not when made, so a deleted draft leaves no gap.
+NUMBERED_ON_ISSUE = (Kind.INVOICE, Kind.CREDIT_NOTE)
 DEFAULT_PREFIXES = {
     Kind.QUOTE: "Q-",
     Kind.ORDER: "SO-",
     Kind.INVOICE: "INV-",
+    Kind.CREDIT_NOTE: "CN-",
     Kind.PURCHASE_ORDER: "PO-",
     Kind.BILL: "BILL-",
 }
@@ -87,6 +116,7 @@ URL_KINDS = {
     Kind.QUOTE: "quotes",
     Kind.ORDER: "sales-orders",
     Kind.INVOICE: "invoices",
+    Kind.CREDIT_NOTE: "credit-notes",
     Kind.PURCHASE_ORDER: "purchase-orders",
     Kind.BILL: "bills",
 }
@@ -131,6 +161,7 @@ FIRST_STATUS = {
     Kind.QUOTE: Status.DRAFT,
     Kind.ORDER: Status.OPEN,
     Kind.INVOICE: Status.DRAFT,
+    Kind.CREDIT_NOTE: Status.DRAFT,
     Kind.PURCHASE_ORDER: Status.DRAFT,
     Kind.BILL: Status.DRAFT,
 }
@@ -138,7 +169,8 @@ FIRST_STATUS = {
 
 class Document(Audited, BaseModel):
     kind = models.CharField(max_length=20, choices=Kind.choices, db_index=True)
-    number = models.CharField(max_length=40)
+    # Empty while an invoice or credit note is a draft (NUMBERED_ON_ISSUE).
+    number = models.CharField(max_length=40, blank=True)
     status = models.CharField(max_length=20, choices=Status.choices)
     # Contacts are shared; documents keep a copy of the name and address as
     # they were, so editing the contact later doesn't rewrite old documents.
@@ -162,8 +194,16 @@ class Document(Audited, BaseModel):
     tax_total = money_field()
     total = money_field()
     amount_paid = money_field()
+    # On an invoice: how much its credit notes took off what's owed. On a credit
+    # note: the part that went on the invoice; the rest is refunded.
+    amount_credited = money_field()
     stock_applied = models.BooleanField(
         default=False, help_text="Stock has been taken out (sales) or put in (purchases)."
+    )
+    restock = models.BooleanField(
+        "the goods came back",
+        default=True,
+        help_text="Credit notes only: put the goods back in stock when it's issued.",
     )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
@@ -177,12 +217,24 @@ class Document(Audited, BaseModel):
         ordering = ["-issue_date", "-created_at"]
         constraints = [
             models.UniqueConstraint(
-                fields=["kind", "number"], name="orders_document_number_unique"
+                fields=["kind", "number"],
+                condition=~models.Q(number=""),
+                name="orders_document_number_unique",
             ),
         ]
 
     def __str__(self):
+        if not self.number:
+            return f"Draft {self.get_kind_display().lower()}"
         return f"{self.get_kind_display()} {self.number}"
+
+    @property
+    def number_label(self) -> str:
+        return self.number or "Draft"
+
+    @property
+    def file_name(self) -> str:
+        return f"{self.number or 'draft-' + self.kind.replace('_', '-')}.pdf"
 
     def get_absolute_url(self):
         return reverse("orders:detail", args=[self.pk])
@@ -193,19 +245,24 @@ class Document(Audited, BaseModel):
 
     @property
     def is_payable(self) -> bool:
-        return self.kind in PAYABLE_KINDS
+        return self.kind in ISSUED_KINDS
+
+    @property
+    def is_credit(self) -> bool:
+        return self.kind == Kind.CREDIT_NOTE
 
     @property
     def balance(self) -> Decimal:
-        return self.total - self.amount_paid
+        """Still owed; on a credit note, still to refund."""
+        return self.total - self.amount_paid - self.amount_credited
 
     @property
     def payment_state(self) -> str:
         if not self.is_payable or self.status != Status.ISSUED:
             return ""
-        if self.amount_paid <= 0:
-            return "unpaid"
-        return "paid" if self.balance <= 0 else "partly paid"
+        if self.balance <= 0:
+            return "paid"
+        return "partly paid" if self.amount_paid > 0 or self.amount_credited > 0 else "unpaid"
 
     @property
     def is_overdue(self) -> bool:
@@ -220,7 +277,9 @@ class Document(Audited, BaseModel):
         if self.kind == Kind.BILL and self.status == Status.ISSUED:
             return "Recorded"
         if self.payment_state == "paid":
-            return "Paid"
+            if self.is_credit:
+                return "Refunded" if self.amount_paid else "Credited"
+            return "Paid" if self.amount_paid or not self.amount_credited else "Credited"
         return self.get_status_display()
 
     @property
@@ -252,6 +311,16 @@ class DocumentLine(Audited, BaseModel):
         validators=[MinValueValidator(ZERO), MaxValueValidator(Decimal("100"))],
     )
     amount = money_field()
+    # The taxes on this line as they were when chosen: [{"name", "rate", "tax_rate"}].
+    # DocumentTax holds what they come to for the document.
+    taxes = models.JSONField(default=list, blank=True)
+    # The line this one was copied from (an id, not a link: a purchase order's lines
+    # are replaced when it's edited). Billed and credited amounts are added up by it.
+    from_line = models.UUIDField(null=True, blank=True, db_index=True, editable=False)
+    # Set on issuing, for a product kept in stock: what one cost (cost of goods sold).
+    unit_cost = models.DecimalField(
+        max_digits=14, decimal_places=2, null=True, blank=True, editable=False
+    )
     quantity_received = models.DecimalField(
         max_digits=14, decimal_places=3, default=ZERO, help_text="Purchase orders only."
     )
@@ -260,7 +329,7 @@ class DocumentLine(Audited, BaseModel):
         ordering = ["position", "created_at"]
 
     def __str__(self):
-        return f"{self.document.number}: {self.description}"
+        return f"{self.document.number_label}: {self.description}"
 
     def compute_amount(self) -> Decimal:
         gross = self.quantity * self.unit_price
@@ -270,9 +339,15 @@ class DocumentLine(Audited, BaseModel):
     def quantity_outstanding(self) -> Decimal:
         return max(self.quantity - self.quantity_received, ZERO)
 
+    @property
+    def tax_label(self) -> str:
+        """The line's taxes for a table: "18%", "20% + 1%" or "" for none."""
+        return " + ".join(f"{Decimal(tax['rate']).normalize():f}%" for tax in self.taxes)
+
 
 class DocumentTax(Audited, BaseModel):
-    """A tax applied to a document, copied from a TaxRate at the time."""
+    """What one tax comes to on a document, worked out from its lines' taxes
+    (and split by a plugin, e.g. GST into CGST and SGST)."""
 
     document = models.ForeignKey(Document, on_delete=models.CASCADE, related_name="taxes")
     tax_rate = models.ForeignKey(
@@ -280,6 +355,7 @@ class DocumentTax(Audited, BaseModel):
     )
     name = models.CharField(max_length=50)
     rate = models.DecimalField(max_digits=6, decimal_places=3)
+    base = money_field(help_text="The amount the tax is worked out on.")
     amount = money_field()
     position = models.PositiveIntegerField(default=0)
 
@@ -291,7 +367,7 @@ class DocumentTax(Audited, BaseModel):
 
 
 class Payment(Audited, BaseModel):
-    """Money received for an invoice, or paid for a bill."""
+    """Money received for an invoice, paid for a bill, or refunded for a credit note."""
 
     class Method(models.TextChoices):
         CASH = "cash", "Cash"
@@ -312,7 +388,7 @@ class Payment(Audited, BaseModel):
         ordering = ["date", "created_at"]
 
     def __str__(self):
-        return f"{self.amount} for {self.document.number}"
+        return f"{self.amount} for {self.document.number_label}"
 
 
 class RecurringInvoice(Audited, BaseModel):

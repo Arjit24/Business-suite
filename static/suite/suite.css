@@ -182,6 +182,7 @@ hgroup > h1 { margin-bottom: 0.25rem; }
 .muted { color: var(--muted); }
 .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mono { font-family: var(--font-mono); font-size: 0.875em; }
+td > a.mono { white-space: nowrap; }
 .container { width: 100%; max-width: 1200px; margin-inline: auto; padding-inline: 1.5rem; }
 .narrow { max-width: 34rem; }
 .narrow.wide { max-width: 42rem; }
@@ -425,7 +426,7 @@ article h2:first-child, .card h2:first-child { margin-top: 0; }
 @media (prefers-reduced-motion: reduce) { .stat.is-loading { animation: none; } }
 a.stat:hover { border-color: var(--hover-line); text-decoration: none; color: inherit; box-shadow: var(--shadow-lift); }
 .stat-label { display: flex; align-items: center; gap: 0.45rem; color: var(--muted); font-size: 0.8125rem; font-weight: 500; }
-.stat-value { display: block; margin-top: 0.4rem; font: 700 1.6rem/1.15 var(--font-body); letter-spacing: -0.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.stat-value { display: block; margin-top: 0.4rem; font: 700 1.6rem/1.15 var(--font-body); letter-spacing: -0.02em; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .stat-value.good { color: var(--green); }
 .stat-value.warn { color: var(--amber); }
 .stat-value.bad { color: var(--red); }
@@ -444,6 +445,12 @@ a.flow-step:hover { border-color: var(--hover-line); background: var(--hover-fil
 .flow-step strong { font-size: 0.9375rem; }
 .flow-step .flow-value { font: 700 1.125rem/1.25 var(--font-body); font-variant-numeric: tabular-nums; }
 .flow-step small { color: var(--muted); }
+.flow-steps.compact .flow-step small { white-space: nowrap; }
+/* A sum (sales − costs = profit): amounts stay whole, and the row wraps to fit them. */
+.flow-sum { flex-wrap: wrap; row-gap: 0.75rem; }
+.flow-sum .flow-step { min-width: 8.5rem; }
+.flow-sum .flow-value { white-space: nowrap; }
+.flow-sum .flow-arrow { flex-basis: 1.5rem; transform: none; color: var(--muted); font-size: 1.125rem; font-weight: 600; }
 .flow-arrow { flex: 0 0 2rem; display: grid; place-items: center; color: var(--rule-strong); }
 .flow-arrow .icon { width: 1.1rem; height: 1.1rem; }
 .flow-steps.compact .flow-step { padding: 0.7rem 0.85rem; flex-direction: row; align-items: center; gap: 0.6rem; }
@@ -494,8 +501,8 @@ a.flow-step:hover { border-color: var(--hover-line); background: var(--hover-fil
 .empty .actions { justify-content: center; margin-top: 1rem; }
 
 /* Tabs inside a module page (kept for pages that switch between lists) */
-.tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--rule); margin: 0 0 1.25rem; overflow-x: auto; }
-.tabs a { padding: 0.6rem 0.85rem; color: var(--muted); font-weight: 500; font-size: 0.9rem; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+.tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--rule); margin: 0 0 1.25rem; overflow: auto hidden; }
+.tabs a { padding: 0.6rem 0.85rem; color: var(--muted); font-weight: 500; font-size: 0.9rem; border-bottom: 2px solid transparent; white-space: nowrap; }
 .tabs a:hover { color: var(--ink); text-decoration: none; }
 .tabs a[aria-current="page"] { color: var(--accent); border-bottom-color: var(--accent); }
 
@@ -588,13 +595,21 @@ details:not(.dropdown, .user-menu, .nav-group) > summary { cursor: pointer; font
 .doc-seller img { width: 3rem; height: 3rem; border-radius: 10px; object-fit: contain; }
 table.lines input, table.lines select { margin: 0; min-height: 2.25rem; padding: 0.35rem 0.55rem; }
 table.lines select { padding-right: 2rem; }
-table.lines td { padding: 0.5rem; }
-table.lines .line-description { min-width: 16rem; }
-table.lines .line-product { min-width: 13rem; }
-table.lines .line-number { min-width: 6rem; text-align: right; }
+table.lines td { padding: 0.5rem 0.35rem; }
+table.lines th { padding-inline: 0.45rem; }
+table.lines .line-description { min-width: 11rem; }
+table.lines .line-product { min-width: 10.5rem; }
+table.lines .line-number { min-width: 5.25rem; text-align: right; appearance: textfield; -moz-appearance: textfield; }
+table.lines .line-number::-webkit-inner-spin-button, table.lines .line-number::-webkit-outer-spin-button { appearance: none; margin: 0; }
+table.lines .line-tax { min-width: 6rem; }
+/* The list of products under a line's search box (static/suite/lines.js). */
+.combo-list { position: fixed; z-index: 60; max-width: min(32rem, calc(100vw - 1rem)); max-height: 18rem; overflow-y: auto; margin: 0; padding: 0.3rem; list-style: none; background: var(--surface); border: 1px solid var(--rule-strong); border-radius: var(--radius-s); box-shadow: var(--shadow-lift); }
+.combo-list li { display: flex; justify-content: space-between; align-items: baseline; gap: 1.25rem; margin: 0; padding: 0.45rem 0.6rem; border-radius: 6px; cursor: pointer; }
+.combo-list li small { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.combo-list li:hover, .combo-list li[aria-selected="true"] { background: var(--accent-soft); }
 .totals { max-width: 22rem; margin: 0 0 1rem auto; display: grid; grid-template-columns: 1fr auto; gap: 0.45rem 1.5rem; font-size: 0.9375rem; }
 .totals dt { color: var(--ink-2); font-size: 0.9375rem; }
-.totals dd { text-align: right; font-variant-numeric: tabular-nums; }
+.totals dd { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .totals .grand { font: 700 1.25rem/1.3 var(--font-body); font-variant-numeric: tabular-nums; color: var(--ink); padding-top: 0.6rem; border-top: 1px solid var(--rule); }
 table.totals { width: auto; min-width: 18rem; margin-left: auto; border: 0; background: none; }
 table.totals th, table.totals td { padding: 0.35rem 0.5rem; border: 0; }
@@ -925,6 +940,7 @@ img.business-logo { background: var(--logo-tile); object-fit: contain; padding: 
 .split-total span { display: block; font: 700 1.6rem/1.2 var(--font-body); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--ink); }
 .split-bar { display: flex; height: 0.9rem; border-radius: 999px; overflow: hidden; background: var(--track); gap: 2px; }
 .split-bar > span { min-width: 0; }
+.seg-goods { background: var(--accent); }
 .seg-bought { background: var(--chart-out); }
 .seg-spent { background: var(--chart-spent); }
 .seg-profit { background: var(--chart-in); }

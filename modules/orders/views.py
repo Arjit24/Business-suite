@@ -1,15 +1,17 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
 from django.core.paginator import Paginator
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
+from core.account_middleware import saves_nothing
 from core.exports import csv_response
 from core.models import BusinessProfile
 from modules.orders import pdf, services
+from modules.orders import taxes as line_taxes
 from modules.orders.forms import (
     DocumentForm,
     LineFormSet,
@@ -18,7 +20,16 @@ from modules.orders.forms import (
     TaxRateForm,
     line_initial,
 )
-from modules.orders.models import URL_KINDS, Document, Kind, Payment, Status, TaxRate
+from modules.orders.models import (
+    ISSUED_KINDS,
+    NUMBERED_ON_ISSUE,
+    URL_KINDS,
+    Document,
+    Kind,
+    Payment,
+    Status,
+    TaxRate,
+)
 
 VIEW = "orders.view_orders"
 MANAGE = "orders.manage_orders"
@@ -31,6 +42,7 @@ STATUS_FILTERS = {
     Kind.QUOTE: [Status.DRAFT, Status.SENT, Status.ACCEPTED, Status.DECLINED],
     Kind.ORDER: [Status.OPEN, Status.FULFILLED, Status.CANCELLED],
     Kind.INVOICE: [Status.DRAFT, "unpaid", "overdue", Status.ISSUED, Status.VOID],
+    Kind.CREDIT_NOTE: [Status.DRAFT, "unpaid", Status.ISSUED, Status.VOID],
     Kind.PURCHASE_ORDER: [
         Status.DRAFT,
         Status.ORDERED,
@@ -68,6 +80,8 @@ EMPTY_HINTS = {
     Kind.ORDER: "Record what a customer has agreed to buy, then deliver it and invoice it.",
     Kind.INVOICE: "Bill a customer for what you sold. Print it, email it as a PDF and "
     "record payments as they come in.",
+    Kind.CREDIT_NOTE: "Give a customer money back, or take it off what they owe. Open the "
+    "invoice and choose Make credit note.",
     Kind.PURCHASE_ORDER: "Order stock or services from a vendor; receiving it adds the stock.",
     Kind.BILL: "Record what vendors charge you, and pay it on time.",
 }
@@ -106,7 +120,12 @@ def document_list(request, kind):
             "page": page,
             "q": q,
             "status": status,
-            "statuses": [(s, FILTER_LABELS[s]) for s in STATUS_FILTERS[kind]],
+            "statuses": [
+                (s, "To refund" if kind == Kind.CREDIT_NOTE and s == "unpaid" else FILTER_LABELS[s])
+                for s in STATUS_FILTERS[kind]
+            ],
+            "can_create": kind != Kind.CREDIT_NOTE,
+            "has_balance": kind in ISSUED_KINDS,
             "query": query.urlencode(),
             "tabs": [(URL_KINDS[k], k.label) for k in Kind],
             "summary": services.unpaid_summary(kind) if kind in (Kind.INVOICE, Kind.BILL) else None,
@@ -130,6 +149,7 @@ def export(request, kind):
         "tax",
         "total",
         "paid",
+        "credited",
         "balance",
     ]
     rows = (
@@ -145,6 +165,7 @@ def export(request, kind):
             d.tax_total,
             d.total,
             d.amount_paid,
+            d.amount_credited,
             d.balance,
         ]
         for d in services.documents(kind).order_by("issue_date", "number")
@@ -156,10 +177,12 @@ def export(request, kind):
 @permission_required(VIEW, raise_exception=True)
 @require_safe
 def detail(request, pk):
-    # The page and its flow chart both list the documents made from this one.
-    found = Document.objects.select_related("source").prefetch_related("derived")
+    # The page and its flow chart both list the documents made from this one, and
+    # what can be done next depends on its lines.
+    found = Document.objects.select_related("source").prefetch_related("derived", "lines")
     document = get_object_or_404(found, pk=pk)
     actions = services.actions(document)
+    names = {action.name for action in actions}
     _in_menu(request, document.kind)
     return render(
         request,
@@ -172,8 +195,8 @@ def detail(request, pk):
             "derived": document.derived.all(),
             "actions": [a for a in actions if a.name not in ("pay", "receive", "convert")],
             "conversions": [(a, URL_KINDS[a.target]) for a in actions if a.name == "convert"],
-            "can_pay": services.allowed(document, "pay"),
-            "can_receive": services.allowed(document, "receive"),
+            "can_pay": "pay" in names,
+            "can_receive": "receive" in names,
             "can_edit": services.can_edit(document),
             "can_delete": services.can_delete(document),
             "kind_slug": URL_KINDS[document.kind],
@@ -188,6 +211,8 @@ def _stock_note(document):
     if not services.inventory_on():
         return ""
     if document.stock_applied:
+        if document.is_credit:
+            return "The goods are back in stock."
         return (
             "Stock for this document has been taken out."
             if document.is_sale
@@ -197,25 +222,25 @@ def _stock_note(document):
 
 
 def _editor(request, kind, document=None):
-    """The create/edit page. Buttons: Save, Recalculate (fill prices, show
-    totals) and Add lines."""
+    """The create/edit page. Buttons: Save, and without JavaScript Recalculate
+    (fill prices, show totals) and Add lines."""
     _in_menu(request, kind)
-    choices = services.product_choices()
     form = DocumentForm(request.POST or None, instance=document, kind=kind)
+    choices = line_taxes.line_choices(form.rates, document)
     if request.method == "POST":
         data = request.POST
         if "add_lines" in data:
             data = data.copy()
             data["lines-TOTAL_FORMS"] = str(int(data.get("lines-TOTAL_FORMS", 0)) + NEW_LINES)
-        formset = LineFormSet(data, prefix="lines", product_choices=choices)
+        formset = LineFormSet(data, prefix="lines", tax_choices=choices)
     else:
-        initial = line_initial(document) if document else []
+        initial = line_initial(document, choices, form.usual) if document else []
         formset = LineFormSet(
             initial=initial + [{}] * (NEW_LINES if not document else 1),
             prefix="lines",
-            product_choices=choices,
+            tax_choices=choices,
         )
-    preview = None
+    preview = (document.subtotal, document.taxes.all(), document.total) if document else None
     submitted = request.method == "POST" and "add_lines" not in request.POST
     if submitted and form.is_valid() and formset.is_valid():
         try:
@@ -225,14 +250,12 @@ def _editor(request, kind, document=None):
         else:
             if "recalculate" not in request.POST:
                 return _save(request, form, kind, lines, document)
-            preview = services.compute_totals(
-                [{**ln, "unit_price": ln["unit_price"] or 0} for ln in lines],
-                form.selected_taxes(),
-            )
+            preview = _totals(form, lines, kind, document)
+            labels = services.product_labels(line["product_id"] for line in lines)
             formset = LineFormSet(
-                initial=[_as_initial(line) for line in lines] + [{}],
+                initial=[_as_initial(line, labels) for line in lines] + [{}],
                 prefix="lines",
-                product_choices=choices,
+                tax_choices=choices,
             )
     return render(
         request,
@@ -245,56 +268,116 @@ def _editor(request, kind, document=None):
             "kind_label": Kind(kind).label,
             "kind_slug": URL_KINDS[kind],
             "preview": preview,
-            "has_products": bool(choices),
+            "has_products": services.has_products(),
+            "has_taxes": len(choices) > 2,  # more than "Usual" and "No tax"
+            "numbered_on_issue": kind in NUMBERED_ON_ISSUE and not (document and document.number),
         },
     )
 
 
-def _as_initial(line):
+def _totals(form, lines, kind, document):
+    """The totals of lines not saved yet, with taxes split as they will be."""
+    contact = form.cleaned_data.get("contact")
+    unsaved = Document(
+        kind=kind,
+        contact=contact or (document.contact if document else None),
+        source=document.source if document else None,
+    )
+    return services.compute_totals(lines, form.selected_taxes(), unsaved)
+
+
+@saves_nothing
+@permission_required(MANAGE, raise_exception=True)
+@require_POST
+def preview(request, kind):
+    """The totals while the lines are being typed (HTMX): the lines that make
+    sense so far, added up. Saves nothing."""
+    kind = _kind(kind)
+    document = None
+    if request.GET.get("document"):
+        document = get_object_or_404(
+            Document, pk=services.as_uuid(request.GET["document"]), kind=kind
+        )
+    form = DocumentForm(request.POST, instance=document, kind=kind)
+    form.is_valid()  # what's filled in so far is in cleaned_data either way
+    choices = line_taxes.line_choices(form.rates, document)
+    formset = LineFormSet(request.POST, prefix="lines", tax_choices=choices)
+    formset.is_valid()
+    lines = []
+    for line in formset.forms:
+        if not line.is_valid() or line.is_blank or line.cleaned_data.get("DELETE"):
+            continue
+        line = line.as_line()
+        try:
+            has_price = line["unit_price"] is not None
+            lines.append(line if has_price else services.fill_from_product(line, kind))
+        except services.OrderError:
+            continue
+    totals = _totals(form, lines, kind, document) if lines else None
+    return render(request, "orders/_totals.html", {"preview": totals})
+
+
+@permission_required(MANAGE, raise_exception=True)
+@require_safe
+def products(request):
+    """Products matching what's typed on a line, as JSON."""
+    kind = _kind(request.GET.get("kind", ""))
+    found = services.search_products(request.GET.get("q", ""), kind)
+    return JsonResponse({"products": found})
+
+
+def _as_initial(line, labels):
+    product = str(line["product_id"]) if line.get("product_id") else ""
     return {
-        "product": str(line["product_id"]) if line.get("product_id") else "",
+        "product": product,
+        "product_text": labels.get(product, ""),
+        "from_line": line.get("from_line"),
         "description": line["description"],
         "quantity": line["quantity"],
         "unit_price": line.get("unit_price"),
         "discount_percent": line.get("discount_percent") or None,
+        "tax": line.get("tax"),
     }
 
 
 def _save(request, form, kind, lines, document):
     fields = {
         name: form.cleaned_data[name]
-        for name in ("issue_date", "due_date", "reference", "terms", "notes")
+        for name in ("issue_date", "due_date", "reference", "terms", "notes", "restock")
+        if name in form.cleaned_data
     }
+    taxes, contact = form.selected_taxes(), form.cleaned_data.get("contact")
     try:
         if document is None:
             document = services.create_document(
-                kind,
-                contact=form.cleaned_data["contact"],
-                lines=lines,
-                taxes=form.selected_taxes(),
-                user=request.user,
-                **fields,
+                kind, contact=contact, lines=lines, taxes=taxes, user=request.user, **fields
             )
-            messages.success(request, f"Saved {document}.")
         else:
-            services.update_document(
-                document,
-                contact=form.cleaned_data["contact"],
-                lines=lines,
-                taxes=form.selected_taxes(),
-                **fields,
+            document = services.update_document(
+                document, contact=contact, lines=lines, taxes=taxes, **fields
             )
-            messages.success(request, f"Saved {document}.")
+        messages.success(request, f"Saved {_named(document)}.")
     except services.OrderError as error:
         messages.error(request, str(error))
         return redirect(document) if document else redirect("orders:list", kind=URL_KINDS[kind])
     return redirect(document)
 
 
+def _named(document) -> str:
+    """The document in a sentence: "Invoice INV-0001", or "the draft invoice"."""
+    if document.number:
+        return str(document)
+    return f"the draft {document.get_kind_display().lower()}"
+
+
 @permission_required(MANAGE, raise_exception=True)
 @require_http_methods(["GET", "POST"])
 def create(request, kind):
-    return _editor(request, _kind(kind))
+    kind = _kind(kind)
+    if kind == Kind.CREDIT_NOTE:
+        messages.info(request, "Open the invoice to credit, and choose Make credit note.")
+        return redirect("orders:list", kind=URL_KINDS[Kind.INVOICE])
+    return _editor(request, kind)
 
 
 @permission_required(MANAGE, raise_exception=True)
@@ -351,7 +434,12 @@ def convert(request, pk, kind):
     except services.OrderError as error:
         messages.error(request, str(error))
         return redirect(document)
-    messages.success(request, f"Made {made} from {document}.")
+    if made.kind == Kind.CREDIT_NOTE:
+        messages.success(
+            request, f"Keep the lines of {document} to credit and remove the rest, then issue it."
+        )
+        return redirect("orders:edit", pk=made.pk)
+    messages.success(request, f"Made {_named(made)} from {document}.")
     return redirect(made)
 
 
@@ -365,7 +453,7 @@ def delete(request, pk):
         except services.OrderError as error:
             messages.error(request, str(error))
             return redirect(document)
-        messages.success(request, f"Deleted {document}.")
+        messages.success(request, f"Deleted {_named(document)}.")
         return redirect("orders:list", kind=URL_KINDS[document.kind])
     return render(
         request,
@@ -419,7 +507,8 @@ def payment_create(request, pk):
         except services.OrderError as error:
             form.add_error("amount", str(error))
         else:
-            messages.success(request, f"Payment recorded for {document}.")
+            what = "Refund" if document.is_credit else "Payment"
+            messages.success(request, f"{what} recorded for {document}.")
             return redirect(document)
     return render(request, "orders/payment_form.html", {"form": form, "document": document})
 
@@ -434,7 +523,8 @@ def payment_delete(request, pk):
     except services.OrderError as error:
         messages.error(request, str(error))
     else:
-        messages.success(request, f"Payment removed from {document}.")
+        what = "Refund" if document.is_credit else "Payment"
+        messages.success(request, f"{what} removed from {document}.")
     return redirect(document)
 
 
@@ -479,7 +569,7 @@ def document_pdf(request, pk):
     document = get_object_or_404(Document, pk=pk)
     response = HttpResponse(pdf.render(document), content_type="application/pdf")
     disposition = "attachment" if request.GET.get("download") else "inline"
-    response["Content-Disposition"] = f'{disposition}; filename="{document.number}.pdf"'
+    response["Content-Disposition"] = f'{disposition}; filename="{document.file_name}"'
     return response
 
 

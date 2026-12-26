@@ -7,7 +7,7 @@
 <a class="stat" href="{% url 'reports:index' %}">
   <span class="stat-label">{% icon "shopping-cart" "icon-sm" %}Costs this month</span>
   <span class="stat-value">{% money now.costs compact=True %}</span>
-  <span class="stat-note">{% if ov.has_orders and ov.has_expenses %}{% money now.bought compact=True %} bills, {% money now.spent compact=True %} expenses{% else %}{% money before.costs compact=True %} last month{% endif %}</span>
+  <span class="stat-note">{% if ov.has_orders and ov.has_expenses %}{% money now.goods compact=True %} goods sold, {% money now.bought compact=True %} bills, {% money now.spent compact=True %} expenses{% else %}{% money before.costs compact=True %} last month{% endif %}</span>
 </a>
 {% if ov.has_orders %}<a class="stat" href="{% url 'reports:index' %}">
   <span class="stat-label">{% icon "circle-dollar-sign" "icon-sm" %}Profit this month</span>

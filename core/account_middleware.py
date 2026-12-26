@@ -28,6 +28,13 @@ ALWAYS = frozenset(
 WHILE_READ_ONLY = ALWAYS | {"password_change", "unlock"}
 
 
+def saves_nothing(view):
+    """Mark a view that takes a POST but only works something out (a live total),
+    so it's still allowed while read-only."""
+    view.saves_nothing = True
+    return view
+
+
 def _name(request) -> str | None:
     match = getattr(request, "resolver_match", None)
     return match.view_name if match else None
@@ -67,7 +74,12 @@ class AccountMiddleware:
             if name in ALWAYS or name == "password_change":
                 return None
             return redirect("account_member")
-        if state.read_only and request.method not in SAFE_METHODS and name not in WHILE_READ_ONLY:
+        if (
+            state.read_only
+            and request.method not in SAFE_METHODS
+            and name not in WHILE_READ_ONLY
+            and not getattr(view_func, "saves_nothing", False)
+        ):
             return read_only_refusal(request, state)
         return None
 

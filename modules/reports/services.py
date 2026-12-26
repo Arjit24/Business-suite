@@ -35,13 +35,18 @@ def build(first: date, after: date) -> dict:
         data["hours"] = projects.hours_report(first, after)
     if "sales" in data or "expenses" in data:
         income = data["sales"]["subtotal"] if "sales" in data else ZERO
-        bought = data["purchases"]["subtotal"] if "purchases" in data else ZERO
+        goods = bought = ZERO
+        if "sales" in data:
+            totals = orders.month_totals(first, after)
+            goods = sum(totals["goods"].values(), ZERO)
+            bought = sum(totals["bill"].values(), ZERO)
         spent = data["expenses"]["total"] - data["expenses"]["tax"] if "expenses" in data else ZERO
         data["profit"] = {
             "income": income,
-            "bought": bought,
+            "goods": goods,  # what the goods sold cost
+            "bought": bought,  # bills for anything not kept in stock
             "spent": spent,
-            "profit": income - bought - spent,
+            "profit": income - goods - bought - spent,
         }
     return data
 
@@ -82,21 +87,21 @@ def csv_rows(section: str, data: dict) -> tuple[list[str], list[list]]:
 
 
 def overview(months: int = 6, today=None) -> dict:
-    """The dashboard's view of the business: sales, costs (supplier bills and
-    expenses) and the profit between them, all before tax, for each of the
-    last `months` months, this month, last month and this year so far. A query
-    per module, whatever the number of months."""
+    """The dashboard's view of the business: sales, costs (what the goods sold
+    cost, other bills and expenses) and the profit between them, all before tax,
+    for each of the last `months` months, this month, last month and this year so
+    far. A few queries per module, whatever the number of months."""
     today = today or timezone.localdate()
     this_month = today.replace(day=1)
     year_start = this_month.replace(month=1)
     first = min(add_months(this_month, 1 - months), year_start)
     after = add_months(this_month, 1)
-    sales = bought = spent = {}
+    sales = goods = bought = spent = {}
     if modules.is_enabled("orders"):
         from modules.orders import services as orders
 
         totals = orders.month_totals(first, after)
-        sales, bought = totals["invoice"], totals["bill"]
+        sales, goods, bought = totals["invoice"], totals["goods"], totals["bill"]
     if modules.is_enabled("expenses"):
         from modules.expenses import services as expenses
 
@@ -105,10 +110,11 @@ def overview(months: int = 6, today=None) -> dict:
     def figures(month_starts):
         row = {
             "sales": sum((sales.get(m, ZERO) for m in month_starts), ZERO),
+            "goods": sum((goods.get(m, ZERO) for m in month_starts), ZERO),
             "bought": sum((bought.get(m, ZERO) for m in month_starts), ZERO),
             "spent": sum((spent.get(m, ZERO) for m in month_starts), ZERO),
         }
-        row["costs"] = row["bought"] + row["spent"]
+        row["costs"] = row["goods"] + row["bought"] + row["spent"]
         row["profit"] = row["sales"] - row["costs"]
         row["margin"] = round(100 * row["profit"] / row["sales"]) if row["sales"] else None
         return row
@@ -128,7 +134,7 @@ def overview(months: int = 6, today=None) -> dict:
     base = max(year["sales"], year["costs"])
     year["split"] = {
         key: round(100 * max(year[key], ZERO) / base, 1) if base else 0
-        for key in ("bought", "spent", "profit")
+        for key in ("goods", "bought", "spent", "profit")
     }
     return {
         "months": shown,
