@@ -2,7 +2,7 @@
 
 Open-source tools to run a small business (CRM, orders, inventory, projects and more) in one installable app. Your data stays where you choose: your computer, your server, your cloud.
 
-**Status:** 0.5.0: Contacts, CRM, Orders, Inventory, Projects, Expenses, Appointments, People, Leave and Reports work, plus email and recurring invoices, plugins (the first: India GST), two-step sign-in, encrypted cloud backups, team mode (several computers sharing one business through its own Postgres database), and Orvel accounts (a business number and a number for each person, no personal data on our server) for new businesses. A dashboard in sections with a sales funnel, a dark theme, and the business's own logo on its invoices. Runs as a desktop app (macOS, Windows), on a server with Docker, or from source. See [`docs/BUSINESS_SUITE_PLAN.md`](docs/BUSINESS_SUITE_PLAN.md).
+**Status:** 0.5.1: Contacts, CRM, Orders, Inventory, Projects, Expenses, Appointments, People, Leave and Reports work, plus email and recurring invoices, plugins (the first: India GST), two-step sign-in, encrypted cloud backups, team mode (several computers sharing one business through its own Postgres database), and Orvel accounts (a business number and a number for each person, no personal data on our server) for new businesses. A dashboard in sections with a sales funnel, a dark theme, and the business's own logo on its invoices. Runs as a desktop app (macOS, Windows), on a server with Docker, or from source. See [`docs/BUSINESS_SUITE_PLAN.md`](docs/BUSINESS_SUITE_PLAN.md).
 
 ![The dashboard](website/img/dashboard.jpg)
 

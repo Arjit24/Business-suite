@@ -35,10 +35,9 @@ Plan written and built 2026-12-26. Each part has tests. Migrations run on SQLite
 
 ## Left for the owner
 
-- Publish the website and the accounts server so the Django update and `version.json` go live.
+- Deploy the accounts server so it gets the Django update (`docs/ACCOUNTS_SERVER.md`).
 - Decide whether the repository becomes public.
-- Release the version: `suite.__version__` still says 0.5.0, and the packaged Mac and Windows apps haven't been built with these changes.
 - Take new website screenshots: the editor, reports and sample data look different.
-- Pillow 13.0.0 has a known vulnerability (CVE-2026-137940) with no fixed release listed yet.
+- Pillow 13.0.0 has a known vulnerability (CVE-2026-137940) with no fixed release yet, so CI's audit fails. It's in `ImageMath`, which Orvel doesn't use. Update Pillow when a fix is out.
 - Ask an accountant to check the GST rates and the credit note wording before a real shop relies on them.
 - Linking an existing install to an Orvel account later (Phase 8 step 6) is still not built.
