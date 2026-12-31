@@ -13,26 +13,71 @@ tag v0.3.0 ──► Desktop workflow ──► draft GitHub release (installers
 
 ## One-time setup on Cloudflare
 
-You need a Cloudflare account with your domain on it (its DNS managed by
-Cloudflare). Below, `example.com` stands for your domain; pick the names you like.
+Below, `example.com` stands for your domain, and `downloads.example.com` and
+`orvel.example.com` for the two subdomains; pick the names you like. Each
+subdomain is created by connecting it in the Cloudflare dashboard, which adds
+its DNS record and HTTPS certificate for you: you don't add DNS records by hand.
 
-1. **Storage for the installers.** In the Cloudflare dashboard: *R2 Object
-   Storage → Create bucket*, named e.g. `orvel-downloads`.
-   Then the bucket's *Settings → Custom Domains → Connect Domain*:
-   `downloads.example.com`. Files are then public at
-   `https://downloads.example.com/v0.2.0/Orvel-Setup-0.2.0-windows.exe`.
-   (R2 has no charge for downloads, and the first 10 GB stored are free.)
-2. **A key to upload with.** *R2 → Manage API tokens → Create API token*:
-   permission *Object Read & Write*, limited to that bucket. Keep the
-   *Access Key ID* and *Secret Access Key* it shows.
-3. **The website.** *Workers & Pages → Create → Pages → Upload assets*,
-   project name e.g. `orvel` (upload any file once to create it).
-   Then the project's *Custom domains → Set up a custom domain*: e.g.
-   `suite.example.com`.
-4. **A token to deploy the website.** *My Profile → API Tokens → Create
-   Token → Custom token*, permission *Account → Cloudflare Pages → Edit*.
-5. **Your account ID**: on the right of the dashboard's *Workers & Pages*
-   overview (or in the address bar after `dash.cloudflare.com/`).
+### A. Put the domain on Cloudflare (skip if it already shows *Active*)
+
+R2's custom domains need the domain's DNS to be managed by Cloudflare.
+
+1. At dash.cloudflare.com: *Add a domain* → `example.com` → the *Free* plan.
+2. Cloudflare copies the domain's existing DNS records. Check them against
+   your current DNS provider (above all your website and email `MX` records),
+   so nothing stops working.
+3. Cloudflare shows two nameservers (like `anna.ns.cloudflare.com`). At the
+   registrar where you bought the domain, replace its nameservers with these two.
+4. Wait until the domain shows *Active* (minutes to a few hours; Cloudflare
+   emails you).
+
+### B. The downloads subdomain (installers, in R2)
+
+1. *R2 Object Storage → Create bucket*: name `orvel-downloads`, default
+   location. (R2 may ask for a payment method; there's no charge for
+   downloads, and the first 10 GB stored are free.)
+2. Open the bucket: *Settings → Custom Domains → Add*: `downloads.example.com`.
+   Cloudflare creates the subdomain. Wait until it shows *Active*.
+3. Leave the *Public Development URL* (`r2.dev`) switched off.
+
+Files are then public at
+`https://downloads.example.com/v0.3.0/Orvel-Setup-0.3.0-windows.exe`.
+
+### C. A key to upload with
+
+*R2 Object Storage → Manage API tokens → Create API token* (an account
+token): permission *Object Read & Write*, limited to the `orvel-downloads`
+bucket. Keep the *Access Key ID* and *Secret Access Key*: they're shown once.
+
+### D. The website subdomain (Pages)
+
+1. *Workers & Pages → Create → Pages → Upload assets*: project name `orvel`;
+   upload any one file (e.g. a blank `index.html`) to create the project. The
+   Publish workflow replaces it.
+2. The project's *Custom domains → Set up a custom domain*:
+   `orvel.example.com` → *Activate domain*. Cloudflare creates the subdomain
+   and its certificate. Wait until it shows *Active*.
+
+If the domain's DNS stays elsewhere, the website still works: add the
+`CNAME` record Cloudflare shows (name `orvel`, target `orvel.pages.dev`) at
+your DNS provider. The downloads subdomain does need the domain on Cloudflare.
+
+### E. A token to deploy the website
+
+*My Profile → API Tokens → Create Token → Create Custom Token*: name
+`orvel-pages-deploy`, permission *Account → Cloudflare Pages → Edit*,
+account resources: only your account. Keep the token: it's shown once.
+
+### F. Your account ID
+
+On the right of the *Workers & Pages* overview, or in the address bar after
+`dash.cloudflare.com/`.
+
+### Check
+
+- `https://downloads.example.com/` answers with a Cloudflare error page
+  (not "this site can't be reached"): the subdomain exists.
+- `https://orvel.example.com/` shows the file uploaded in D1.
 
 ## One-time setup on GitHub
 
@@ -40,10 +85,10 @@ In the repository: *Settings → Secrets and variables → Actions*.
 
 | Kind | Name | Value |
 |---|---|---|
-| Secret | `R2_ACCESS_KEY_ID` | from step 2 |
-| Secret | `R2_SECRET_ACCESS_KEY` | from step 2 |
-| Secret | `CLOUDFLARE_API_TOKEN` | from step 4 |
-| Variable | `CLOUDFLARE_ACCOUNT_ID` | from step 5 |
+| Secret | `R2_ACCESS_KEY_ID` | from C |
+| Secret | `R2_SECRET_ACCESS_KEY` | from C |
+| Secret | `CLOUDFLARE_API_TOKEN` | from E |
+| Variable | `CLOUDFLARE_ACCOUNT_ID` | from F |
 | Variable | `R2_BUCKET` | e.g. `orvel-downloads` |
 | Variable | `DOWNLOAD_URL` | e.g. `https://downloads.example.com` |
 | Variable | `PAGES_PROJECT` | e.g. `orvel` |
