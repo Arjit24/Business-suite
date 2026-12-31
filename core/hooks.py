@@ -31,8 +31,10 @@ HOOKS = {
         "Anyone who may see the page sees the rows, so add nothing private."
     ),
     "orders.document_taxes": (
-        "pipe(taxes, document=…) → taxes. `taxes` is a list of TaxLine; return "
-        "the list to store on the document (e.g. split GST into CGST and SGST)."
+        "pipe(taxes, document=…) → taxes. `taxes` is a list of TaxLine, one per tax "
+        "on the document's lines, with the amount it applies to (`base`); return the "
+        "list to store on the document (e.g. split GST into CGST and SGST, keeping "
+        "each one's base with dataclasses.replace)."
     ),
     "daily.tasks": (
         "() → list of str. Runs once a day (core.daily): make recurring invoices, "
@@ -62,6 +64,8 @@ class TaxLine:
     name: str
     rate: object  # Decimal percentage
     tax_rate: object = None  # the TaxRate it came from, if any
+    base: object = None  # the amount it applies to (None: the document's subtotal)
+    amount: object = None  # worked out afterwards from base and rate
 
 
 @dataclass

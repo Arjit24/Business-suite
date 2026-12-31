@@ -17,6 +17,7 @@ from decimal import Decimal as D
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 
 from contacts import services as contacts
@@ -221,7 +222,7 @@ class Command(BaseCommand):
                 reorder_level=D(reorder),
             )
             # Enough for months of sales, so the invoices below can issue.
-            stock.receive(product, D(opening) + 200, reference="Opening stock")
+            stock.receive(product, D(opening) + 400, reference="Opening stock")
             self.products.append(product)
 
     # --- sales and purchases -----------------------------------------------------------
@@ -254,7 +255,7 @@ class Command(BaseCommand):
 
         self.tax()
         span = self.months * 30
-        for _ in range(self.months * 7):
+        for _ in range(self.months * 14):
             issued = self.past_weekday(1, span)
             customer = self.rng.choice(self.customers)
             invoice = orders.create_document(
@@ -280,6 +281,22 @@ class Command(BaseCommand):
                 orders.record_payment(
                     invoice, amount=(invoice.total / 2).quantize(D("1")), date=self.today
                 )
+        # One customer sent a box back: a credit note, refunded.
+        returned = orders.documents(Kind.INVOICE).filter(amount_paid=F("total")).first()
+        if returned is not None:
+            note = orders.convert(returned, Kind.CREDIT_NOTE, user=self.owner)
+            line = note.lines.first()
+            back = {name: getattr(line, name) for name in (*orders.LINE_FIELDS, "taxes")}
+            note = orders.update_document(
+                note,
+                lines=[{**back, "quantity": 1, "from_line": line.from_line}],
+                taxes=[],
+                issue_date=self.today,
+                notes="One box arrived damaged.",
+                restock=False,
+            )
+            note = orders.issue(note)
+            orders.record_payment(note, amount=note.balance, date=self.today)
         for status in ["draft", "sent", "sent", "accepted"]:
             quote = orders.create_document(
                 Kind.QUOTE,

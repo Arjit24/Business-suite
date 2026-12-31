@@ -1,0 +1,9 @@
+<tr>
+  {% if has_products %}<td>{{ line.product_text }}{{ line.product }}{{ line.product_text.errors }}{{ line.product.errors }}</td>{% endif %}
+  <td>{{ line.description }}{{ line.description.errors }}{% if not has_products %}{{ line.product }}{% endif %}</td>
+  <td>{{ line.quantity }}{{ line.quantity.errors }}</td>
+  <td>{{ line.unit_price }}{{ line.unit_price.errors }}</td>
+  <td>{{ line.discount_percent }}{{ line.discount_percent.errors }}</td>
+  {% if has_taxes %}<td>{{ line.tax }}{{ line.tax.errors }}</td>{% endif %}
+  <td style="text-align:center">{{ line.DELETE }}{{ line.from_line }}</td>
+</tr>

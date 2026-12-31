@@ -9,11 +9,11 @@
   <tbody>{% for s in schedules %}
     <tr>
       <td>{{ s.template.contact_name }}</td>
-      <td><a href="{{ s.template.get_absolute_url }}" class="mono">{{ s.template.number }}</a> <small class="muted">{% money s.template.total s.template.currency %}</small></td>
+      <td><a href="{{ s.template.get_absolute_url }}" class="mono">{{ s.template.number_label }}</a> <small class="muted">{% money s.template.total s.template.currency %}</small></td>
       <td>{{ s.describe_every }}</td>
       <td>{% if s.is_active %}{{ s.next_on|date:"j M Y" }}{% else %}—{% endif %}{% if s.ends_on %}<br><small class="muted">until {{ s.ends_on|date:"j M Y" }}</small>{% endif %}</td>
       <td>{{ s.get_then_display }}</td>
-      <td class="num">{{ s.made }}{% if s.last_document %}<br><a href="{{ s.last_document.get_absolute_url }}" class="mono"><small>{{ s.last_document.number }}</small></a>{% endif %}</td>
+      <td class="num">{{ s.made }}{% if s.last_document %}<br><a href="{{ s.last_document.get_absolute_url }}" class="mono"><small>{{ s.last_document.number_label }}</small></a>{% endif %}</td>
       <td>{% if s.last_error %}{% badge "Problem" "red" %}<br><small class="muted">{{ s.last_error }}</small>{% elif s.is_active %}{% badge "Running" "green" %}{% else %}{% badge "Paused" "grey" %}{% endif %}</td>
       <td class="num">{% if perms.orders.manage_orders %}<span class="actions inline-actions" style="margin:0">
         <a href="{% url 'orders:recurring_edit' s.pk %}">Edit</a>

@@ -506,7 +506,7 @@ def test_setup_links_the_business(client, server, now, fresh_setup):
     bid = server.add_business()
     number = server.add_member(bid, "owner")
     page = client.get(reverse("setup")).content.decode()
-    assert "Your Orvel account" in page and "https://accounts.test/new" in page
+    assert "Orvel account (optional)" in page and "https://accounts.test/new" in page
     response = client.post(reverse("setup"), setup_data(member_number=number))
     assert response.status_code == 302
     owner = User.objects.get(username="olu")
@@ -524,8 +524,34 @@ def test_setup_needs_an_owners_number(client, server, now, fresh_setup):
     )
     assert b"not an Owner" in response.content
     assert not User.objects.exists()
-    response = client.post(reverse("setup"), setup_data(member_number=""))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("number", ["12345", "M" + "2" * 19])
+def test_setup_refuses_a_bad_number(client, server, now, fresh_setup, number):
+    response = client.post(reverse("setup"), setup_data(member_number=number))
     assert response.status_code == 200 and not User.objects.exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("number", ["", "   "])
+def test_setup_without_a_number_is_local_only(client, server, now, fresh_setup, number):
+    server.down = True  # any call to the server would fail
+    response = client.post(reverse("setup"), setup_data(member_number=number))
+    assert response.status_code == 302
+    owner = User.objects.get(username="olu")
+    assert BusinessProfile.get().orvel_business_id == ""
+    assert orvel_account.status(owner).kind == orvel_account.OFF
+    for name in ("home", "users", "user_add"):
+        assert client.get(reverse(name)).status_code == 200
+    assert "Orvel number" not in client.get(reverse("users")).content.decode()
+    for name in ("orvel_business_number", "orvel_website_password"):
+        assert client.get(reverse(name)).status_code == 404
+    assert client.get(reverse("account_member")).status_code == 302
+    added = client.post(reverse("user_add"), {"username": "sam", "role": "staff"})
+    assert added.status_code == 200
+    assert User.objects.filter(username="sam").exists()
+    assert not orvel_account.folder().joinpath("people").exists()
 
 
 @pytest.mark.django_db
@@ -540,7 +566,7 @@ def test_setup_offline_saves_nothing(client, server, now, fresh_setup):
 @pytest.mark.django_db
 def test_local_only_setup_has_no_account_step(client, fresh_setup):
     page = client.get(reverse("setup")).content.decode()
-    assert "Your Orvel account" not in page
+    assert "Orvel account" not in page
     response = client.post(reverse("setup"), setup_data())
     assert response.status_code == 302
     assert BusinessProfile.get().orvel_business_id == ""

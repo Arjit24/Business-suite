@@ -17,10 +17,21 @@ def test_money_uses_the_business_currency():
     assert render("{% money v 'XYZ' %}", v=1) == "XYZ 1.00"
 
 
+def test_money_groups_rupees_in_lakhs_and_crores():
+    def rupees(value, more=""):
+        return render("{% money v 'INR' " + more + "%}", v=Decimal(value))
+
+    assert rupees("999") == "₹999.00"
+    assert rupees("335087.5") == "₹3,35,087.50"
+    assert rupees("-12345678.9") == "−₹1,23,45,678.90"
+    assert rupees("335087.5", "compact=True ") == "₹3,35,088"
+    assert render("{% money v 'EUR' %}", v=Decimal("335087.5")) == "€335,087.50"
+
+
 def test_money_compact_rounds_to_whole_units():
     assert (
         render("{% money v compact=True %}", v=Decimal("629000.00"), business_currency="INR")
-        == "₹629,000"
+        == "₹6,29,000"
     )
     assert render("{% money v 'EUR' compact=True %}", v=Decimal("1234.5")) == "€1,235"
     assert render("{% money v compact=True %}", v=Decimal("-0.4")) == "0"

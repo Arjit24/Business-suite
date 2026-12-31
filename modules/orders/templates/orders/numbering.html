@@ -3,7 +3,7 @@
 {% block content %}
 <h1>Taxes and numbering</h1>
 <nav class="tabs" aria-label="Order settings"><a href="{% url 'orders:tax_rates' %}"{% if request.resolver_match.url_name == "tax_rates" %} aria-current="page"{% endif %}>Tax rates</a><a href="{% url 'orders:numbering' %}"{% if request.resolver_match.url_name == "numbering" %} aria-current="page"{% endif %}>Numbering</a></nav>
-<p class="muted">Each kind of document is numbered in its own series. Numbers already used are skipped.</p>
+<p class="muted">Each kind of document is numbered in its own series. Invoices and credit notes get theirs when you issue them, the others when you make them. Numbers already used are skipped.</p>
 <form method="post" novalidate>
   {% csrf_token %}
   {{ formset.management_form }}

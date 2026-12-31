@@ -14,12 +14,13 @@ from contacts import services as contacts
 from core import mailer
 from core.models import BusinessProfile
 from modules.orders import pdf
-from modules.orders.models import Document, Kind, Status
+from modules.orders.models import NUMBERED_ON_ISSUE, Document, Kind, Status
 
 KIND_NAMES = {
     Kind.QUOTE: "quote",
     Kind.ORDER: "order confirmation",
     Kind.INVOICE: "invoice",
+    Kind.CREDIT_NOTE: "credit note",
     Kind.PURCHASE_ORDER: "purchase order",
     Kind.BILL: "bill",
 }
@@ -38,8 +39,8 @@ def can_email(document: Document) -> str:
     """ "" if the document can be emailed, else why not."""
     if document.kind == Kind.BILL:
         return "Bills come from suppliers; there's nothing to send."
-    if document.kind == Kind.INVOICE and document.status == Status.DRAFT:
-        return "Issue the invoice first, so its number and amounts are final."
+    if document.kind in NUMBERED_ON_ISSUE and document.status == Status.DRAFT:
+        return f"Issue the {KIND_NAMES[document.kind]} first, so its number and amounts are final."
     if document.status in (Status.VOID, Status.CANCELLED):
         return "It's been cancelled or voided."
     return ""
@@ -65,7 +66,7 @@ def send_document(document: Document, *, to, subject, message, user=None) -> boo
     reason = can_email(document)
     if reason:
         raise EmailError(reason)
-    attachment = (f"{document.number}.pdf", pdf.render(document), "application/pdf")
+    attachment = (document.file_name, pdf.render(document), "application/pdf")
     try:
         sent = mailer.send(
             to=mailer.clean_addresses(to),
@@ -118,7 +119,7 @@ def send_reminders() -> list[str]:
                 to=[address],
                 subject=f"Reminder: invoice {document.number} is overdue",
                 body=render_to_string("orders/email/reminder.txt", context),
-                attachments=[(f"{document.number}.pdf", pdf.render(document), "application/pdf")],
+                attachments=[(document.file_name, pdf.render(document), "application/pdf")],
                 about=document,
             )
         except mailer.MailError as error:

@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% block title %}Payment for {{ document.number }}{% endblock %}
+{% load suite_ui %}
+{% block title %}{% if document.is_credit %}Refund{% else %}Payment{% endif %} for {{ document.number }}{% endblock %}
 {% block content %}
 <article class="narrow wide">
-  <h1>Record payment</h1>
-  <p>{{ document }} · {{ document.contact_name }} · {{ document.balance }} {{ document.currency }} owed</p>
+  <h1>Record {% if document.is_credit %}refund{% else %}payment{% endif %}</h1>
+  <p>{{ document }} · {{ document.contact_name }} · {% money document.balance document.currency %} {% if document.is_credit %}to refund{% else %}owed{% endif %}</p>
   <form method="post" novalidate>
     {% csrf_token %}
     {{ form.as_div }}

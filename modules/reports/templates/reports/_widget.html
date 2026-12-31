@@ -16,11 +16,12 @@
   <header><h3>Where this year's sales went</h3></header>
   {% if y.sales or y.costs %}
   <p class="split-total"><span>{% money y.sales compact=True %}</span> sold since 1 January</p>
-  <div class="split-bar" role="img" aria-label="Purchases {{ y.split.bought }}%, expenses {{ y.split.spent }}%, profit {{ y.split.profit }}%">
-    <span class="seg-bought" style="width: {{ y.split.bought }}%"></span><span class="seg-spent" style="width: {{ y.split.spent }}%"></span><span class="seg-profit" style="width: {{ y.split.profit }}%"></span>
+  <div class="split-bar" role="img" aria-label="Goods sold {{ y.split.goods }}%, other bills {{ y.split.bought }}%, expenses {{ y.split.spent }}%, profit {{ y.split.profit }}%">
+    <span class="seg-goods" style="width: {{ y.split.goods }}%"></span><span class="seg-bought" style="width: {{ y.split.bought }}%"></span><span class="seg-spent" style="width: {{ y.split.spent }}%"></span><span class="seg-profit" style="width: {{ y.split.profit }}%"></span>
   </div>
   <ul class="split-legend">
-    <li><i class="seg-bought"></i><span>Supplier bills</span><strong>{% money y.bought compact=True %}</strong></li>
+    <li><i class="seg-goods"></i><span>Cost of goods sold</span><strong>{% money y.goods compact=True %}</strong></li>
+    <li><i class="seg-bought"></i><span>Other bills</span><strong>{% money y.bought compact=True %}</strong></li>
     {% if ov.has_expenses %}<li><i class="seg-spent"></i><span>Expenses</span><strong>{% money y.spent compact=True %}</strong></li>{% endif %}
     <li><i class="seg-profit"></i><span>{% if y.profit < 0 %}Loss{% else %}Left as profit{% endif %}</span><strong{% if y.profit < 0 %} class="bad"{% endif %}>{% money y.profit compact=True %}{% if y.margin is not None and y.profit >= 0 %} <small>{{ y.margin }}%</small>{% endif %}</strong></li>
   </ul>

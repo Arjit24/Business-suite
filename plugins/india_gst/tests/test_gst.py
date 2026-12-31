@@ -214,8 +214,7 @@ def test_settings_page_adds_the_standard_rates(client):
     client.post("/india_gst/", {"action": "rates"})  # twice: no duplicates
     assert sorted(TaxRate.objects.values_list("name", flat=True)) == [
         "GST 0%",
-        "GST 12%",
         "GST 18%",
-        "GST 28%",
+        "GST 40%",
         "GST 5%",
     ]

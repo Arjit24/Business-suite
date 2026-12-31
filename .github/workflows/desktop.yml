@@ -66,6 +66,7 @@ jobs:
         shell: bash
         env:
           SUITE_DATA_DIR: ${{ runner.temp }}/suite-data
+          SUITE_UPDATE_URL: ""  # the smoke test doesn't ask the live site
         run: |
           APP="dist/Orvel.app/Contents/MacOS/Orvel"
           "$APP" --no-window --port 8765 &
@@ -83,6 +84,7 @@ jobs:
         shell: pwsh
         env:
           SUITE_DATA_DIR: ${{ runner.temp }}\suite-data
+          SUITE_UPDATE_URL: ""
         run: |
           $exe = "dist\Orvel\Orvel.exe"
           $app = Start-Process -FilePath $exe -ArgumentList '--no-window', '--port', '8765' -PassThru

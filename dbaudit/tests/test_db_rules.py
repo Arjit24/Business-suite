@@ -125,14 +125,45 @@ def test_payments_voiding_and_emails_still_work(invoice):
     refused(
         "UPDATE orders_document SET emailed_at = now() WHERE id = %s", [invoice.pk], "emailed_at"
     )
-    with pytest.raises(IntegrityError, match="issued invoice or bill"), transaction.atomic():
+    with (
+        pytest.raises(IntegrityError, match="issued invoice, bill or credit"),
+        transaction.atomic(),
+    ):
         Payment.objects.create(document=voided, amount=D("1"))
 
 
 def test_payment_needs_an_issued_invoice_or_bill(customer):
     draft = orders.create_document(Kind.INVOICE, contact=customer, lines=[LINE])
-    with pytest.raises(IntegrityError, match="issued invoice or bill"), transaction.atomic():
+    with (
+        pytest.raises(IntegrityError, match="issued invoice, bill or credit"),
+        transaction.atomic(),
+    ):
         Payment.objects.create(document=draft, amount=D("1"))
+
+
+def test_issued_credit_note_is_locked_and_the_credit_must_match(invoice):
+    note = orders.issue(orders.convert(invoice, Kind.CREDIT_NOTE))
+    assert reload(invoice).amount_credited == D("24.00")
+    refused("UPDATE orders_document SET total = 1 WHERE id = %s", [note.pk], "Credit Note CN-0001")
+    refused("UPDATE orders_document SET amount_credited = 0 WHERE id = %s", [note.pk], "changed")
+    refused("DELETE FROM orders_documentline WHERE document_id = %s", [note.pk], "lines")
+    refused(
+        "UPDATE orders_document SET amount_credited = 5 WHERE id = %s", [invoice.pk], "credited"
+    )
+    refused(
+        "UPDATE orders_document SET status = 'void' WHERE id = %s", [invoice.pk], "only be voided"
+    )
+    orders.void(note)
+    assert reload(invoice).amount_credited == 0
+    assert orders.void(reload(invoice)).status == "void"
+
+
+def test_refunds_are_payments_on_a_credit_note(invoice):
+    orders.record_payment(invoice, amount="24")
+    note = orders.issue(orders.convert(reload(invoice), Kind.CREDIT_NOTE))
+    orders.record_payment(note, amount="24")
+    assert reload(note).balance == 0
+    refused("UPDATE orders_document SET status = 'void' WHERE id = %s", [note.pk], "nothing paid")
 
 
 def test_drafts_and_other_kinds_stay_editable(customer):

@@ -10,6 +10,7 @@ ALL = (
     *DOCUMENTS,
     "orders.Payment",
     "orders.TaxRate",
+    "orders.ProductTax",
     "orders.NumberSequence",
     "orders.RecurringInvoice",
 )
@@ -40,6 +41,9 @@ grants = [
     write("orders.record_payments", "orders.Payment"),
     grant("orders.record_payments", ["UPDATE"], "orders.Document"),
     write("orders.manage_order_settings", "orders.TaxRate", "orders.NumberSequence"),
+    # A product's usual tax is a field on its page (modules.orders.product_tax).
+    read("inventory.manage_inventory", "orders.TaxRate", "orders.ProductTax"),
+    write("inventory.manage_inventory", "orders.ProductTax"),
     # Emailing a document from another person's computer in team mode: it
     # waits for an Owner's computer to send it (core.mailer).
     grant("orders.manage_orders", ["INSERT"], "core.OutgoingEmail"),

@@ -52,10 +52,10 @@ def _copy(schedule: RecurringInvoice, on: date) -> Document:
         Kind.INVOICE,
         contact=template.contact,
         lines=[
-            {name: getattr(line, name) for name in services.LINE_FIELDS}
+            {name: getattr(line, name) for name in (*services.LINE_FIELDS, "taxes")}
             for line in template.lines.all()
         ],
-        taxes=list(template.taxes.all()),
+        taxes=[],
         issue_date=on,
         due_date=due,
         reference=template.reference,

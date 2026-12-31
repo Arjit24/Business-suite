@@ -1,10 +1,19 @@
 from decimal import Decimal
 
 from django import forms
+from django.utils.functional import cached_property
 
 from contacts import services as contacts
 from modules.orders import services
-from modules.orders.models import Document, NumberSequence, Payment, RecurringInvoice, TaxRate
+from modules.orders import taxes as line_taxes
+from modules.orders.models import (
+    Document,
+    NumberSequence,
+    Payment,
+    RecurringInvoice,
+    TaxRate,
+    rate_label,
+)
 
 DATE = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
 
@@ -16,7 +25,7 @@ class DocumentForm(forms.ModelForm):
 
     class Meta:
         model = Document
-        fields = ["contact", "issue_date", "due_date", "reference", "terms", "notes"]
+        fields = ["contact", "issue_date", "due_date", "reference", "terms", "notes", "restock"]
         widgets = {
             "issue_date": DATE,
             "due_date": DATE,
@@ -39,27 +48,42 @@ class DocumentForm(forms.ModelForm):
             if role
             else "The customer's order number."
         )
+        if kind == services.Kind.CREDIT_NOTE:  # the invoice decides who it's for
+            for name in ("contact", "due_date", "terms"):
+                del self.fields[name]
+            self.fields["notes"].label = "Reason"
+            self.fields["notes"].help_text = "Printed on the credit note."
+        self.fields["restock"].help_text = (
+            "Issuing the credit note puts them back in stock. Untick this if they didn't come "
+            "back, or can't be sold again."
+        )
+        if kind != services.Kind.CREDIT_NOTE or not services.inventory_on():
+            del self.fields["restock"]
         # Tax choices: every active rate, plus taxes already on this document
         # whose rate has since been switched off or deleted.
-        self._choices = {f"rate:{r.pk}": r for r in services.active_tax_rates()}
-        if self.instance.pk:
-            for tax in self.instance.taxes.all():
-                if tax.tax_rate_id and f"rate:{tax.tax_rate_id}" in self._choices:
-                    continue
-                self._choices[f"kept:{tax.pk}"] = tax
-            initial = [
-                f"rate:{t.tax_rate_id}"
-                if f"rate:{t.tax_rate_id}" in self._choices
-                else f"kept:{t.pk}"
-                for t in self.instance.taxes.all()
-            ]
+        self.rates = list(services.active_tax_rates())
+        self._choices = {f"rate:{rate.pk}": rate for rate in self.rates}
+        if not self.instance._state.adding:  # a new document has its id already
+            self.usual = line_taxes.most_common(list(self.instance.lines.all()))
+            initial = []
+            for position, tax in enumerate(self.usual):
+                key = f"rate:{tax['tax_rate']}"
+                if key not in self._choices:
+                    key = f"kept:{position}"
+                    self._choices[key] = tax
+                initial.append(key)
         else:
-            initial = [f"rate:{r.pk}" for r in services.default_tax_rates()]
+            self.usual = line_taxes.snapshot(rate for rate in self.rates if rate.is_default)
+            initial = [f"rate:{rate.pk}" for rate in self.rates if rate.is_default]
         self.fields["taxes"].choices = [
-            (key, f"{rate.name} ({rate.rate.normalize():f}%)")
-            for key, rate in self._choices.items()
+            (key, rate_label(tax["name"], tax["rate"]))
+            for key, choice in self._choices.items()
+            for tax in line_taxes.snapshot([choice])
         ]
         self.fields["taxes"].initial = initial
+        self.fields[
+            "taxes"
+        ].help_text = "For every line, except where the line or its product has its own."
 
     def selected_taxes(self):
         return [self._choices[key] for key in self.cleaned_data.get("taxes", [])]
@@ -73,7 +97,12 @@ class DocumentForm(forms.ModelForm):
 
 
 class LineForm(forms.Form):
-    product = forms.ChoiceField(required=False)
+    """One line. `product` is the id of the product picked; `product_text` is what
+    was typed to find it, which is enough on its own (a SKU or an exact name)."""
+
+    product = forms.UUIDField(required=False, widget=forms.HiddenInput)
+    product_text = forms.CharField(max_length=300, required=False, label="Product")
+    from_line = forms.UUIDField(required=False, widget=forms.HiddenInput)
     description = forms.CharField(max_length=255, required=False)
     quantity = forms.DecimalField(
         required=False, min_value=Decimal("0.001"), max_digits=14, decimal_places=3
@@ -93,19 +122,38 @@ class LineForm(forms.Form):
         decimal_places=2,
         label="Discount %",
     )
+    tax = forms.ChoiceField(required=False)
 
-    def __init__(self, *args, product_choices=(), **kwargs):
+    def __init__(self, *args, tax_choices=None, labels=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["product"].choices = [("", "—")] + list(product_choices)
-        self.fields["product"].widget.attrs["class"] = "line-product"
-        self.fields["description"].widget.attrs["class"] = "line-description"
+        self.tax_choices = tax_choices or line_taxes.line_choices([])
+        self.labels = labels or {}
+        self.fields["tax"].choices = [(k, label) for k, (label, _) in self.tax_choices.items()]
+        self.fields["tax"].widget.attrs.update({"class": "line-tax", "aria-label": "Tax"})
+        self.fields["product"].widget.attrs["data-product-id"] = ""
+        self.fields["product_text"].widget.attrs.update(
+            {
+                "class": "line-product",
+                "data-product-search": "",
+                "placeholder": "Search or scan",
+                "autocomplete": "off",
+                "aria-label": "Product",
+            }
+        )
+        self.fields["description"].widget.attrs.update(
+            {"class": "line-description", "aria-label": "Description"}
+        )
         for name in ("quantity", "unit_price", "discount_percent"):
             self.fields[name].widget.attrs["class"] = "line-number"
 
     @property
     def is_blank(self):
         data = self.cleaned_data
-        return not (data.get("product") or (data.get("description") or "").strip())
+        return not (
+            data.get("product")
+            or (data.get("product_text") or "").strip()
+            or (data.get("description") or "").strip()
+        )
 
     def clean(self):
         data = super().clean()
@@ -113,7 +161,23 @@ class LineForm(forms.Form):
             return data
         if data.get("quantity") is None:
             data["quantity"] = Decimal("1")
+        self._find_product(data)
         return data
+
+    def _find_product(self, data):
+        """Go by what was typed when it isn't the product picked (or nothing was)."""
+        if self.add_prefix("product_text") not in self.data:
+            return
+        typed = (data.get("product_text") or "").strip()
+        picked = data.get("product")
+        if picked and typed and self.labels.get(str(picked)) == typed:
+            return
+        data["product"] = services.find_product(typed) if typed else None
+        if typed and data["product"] is None:
+            self.add_error(
+                "product_text",
+                "No product matches. Pick one from the list, or clear this and describe the line.",
+            )
 
     def as_line(self) -> dict:
         data = self.cleaned_data
@@ -123,16 +187,30 @@ class LineForm(forms.Form):
             "quantity": data.get("quantity") or Decimal("1"),
             "unit_price": data.get("unit_price"),
             "discount_percent": data.get("discount_percent") or Decimal("0"),
+            "taxes": self.tax_choices[data.get("tax") or line_taxes.USUAL][1],
+            "tax": data.get("tax") or line_taxes.USUAL,
+            "from_line": data.get("from_line"),
         }
 
 
 class BaseLineFormSet(forms.BaseFormSet):
-    def __init__(self, *args, product_choices=(), **kwargs):
-        self.product_choices = product_choices
+    def __init__(self, *args, tax_choices=None, **kwargs):
+        self.tax_choices = tax_choices
         super().__init__(*args, **kwargs)
 
+    @cached_property
+    def labels(self) -> dict:
+        """The labels of the products already picked, in one query."""
+        if not self.is_bound:
+            return {}
+        names = (self.add_prefix(i) + "-product" for i in range(self.total_form_count()))
+        return services.product_labels(
+            {pk for name in names if (pk := services.as_uuid(self.data.get(name)))}
+        )
+
     def get_form_kwargs(self, index):
-        return {"product_choices": self.product_choices}
+        labels = self.labels if index is not None else {}
+        return {"tax_choices": self.tax_choices, "labels": labels}
 
     @property
     def empty_form(self):
@@ -141,7 +219,7 @@ class BaseLineFormSet(forms.BaseFormSet):
             prefix=self.add_prefix("__prefix__"),
             empty_permitted=True,
             use_required_attribute=False,
-            product_choices=self.product_choices,
+            **self.get_form_kwargs(None),
         )
         self.add_fields(form, None)
         return form
@@ -163,16 +241,22 @@ class BaseLineFormSet(forms.BaseFormSet):
 LineFormSet = forms.formset_factory(LineForm, formset=BaseLineFormSet, extra=0, can_delete=True)
 
 
-def line_initial(document) -> list[dict]:
+def line_initial(document, choices, document_taxes) -> list[dict]:
+    lines = list(document.lines.all())
+    ids = [line.product_id for line in lines]
+    labels, usual = services.product_labels(ids), line_taxes.usual(ids)
     return [
         {
             "product": str(line.product_id) if line.product_id else "",
+            "product_text": labels.get(str(line.product_id), ""),
+            "from_line": line.from_line,
+            "tax": line_taxes.line_choice(line, choices, document_taxes, usual),
             "description": line.description,
             "quantity": line.quantity.normalize(),
             "unit_price": line.unit_price,
             "discount_percent": line.discount_percent.normalize() or None,
         }
-        for line in document.lines.all()
+        for line in lines
     ]
 
 

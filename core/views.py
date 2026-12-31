@@ -278,7 +278,7 @@ def setup_wizard(request):
         request.POST or None, initial=initial, with_account=with_account, with_orvel=with_orvel
     )
     enrolment = None
-    if request.method == "POST" and form.is_valid() and with_orvel:
+    if request.method == "POST" and form.is_valid() and form.cleaned_data.get("member_number"):
         # The Owner's member number: enrol this computer before saving anything.
         try:
             enrolment = orvel_account.register(form.cleaned_data["member_number"])

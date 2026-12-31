@@ -50,6 +50,7 @@
           <a class="nav-item" href="{% url 'users' %}"{% if name == "users" or name == "user_add" or name == "user_edit" %} aria-current="page"{% endif %}>{% icon "users" %}<span>Users</span></a>
           <a class="nav-item" href="{% url 'backup' %}"{% if name == "backup" %} aria-current="page"{% endif %}>{% icon "archive" %}<span>Backup and export</span></a>
           <a class="nav-item" href="{% url 'email_settings' %}"{% if name == "email_settings" %} aria-current="page"{% endif %}>{% icon "mail" %}<span>Email</span></a>
+          <a class="nav-item" href="{% url 'updates' %}"{% if name == "updates" %} aria-current="page"{% endif %}>{% icon "download" %}<span>Updates</span></a>
           {% if suite_team_available %}<a class="nav-item" href="{% url 'team_setup' %}"{% if name == "team_setup" or name == "team_neon" %} aria-current="page"{% endif %}>{% icon "database" %}<span>Team mode</span></a>{% endif %}
         {% endif %}
         <a class="nav-item" href="{% url 'audit_log' %}"{% if name == "audit_log" %} aria-current="page"{% endif %}>{% icon "scroll-text" %}<span>Audit log</span></a>
@@ -99,6 +100,9 @@
     {% endif %}
     <main class="content{% if not user.is_authenticated %} container{% endif %}" id="main">
       {% include "core/_account_banner.html" %}
+      {% if orvel_update %}
+      <div class="flash-list"><p role="status" class="flash flash-info">{% icon "download" %}<span>Orvel {{ orvel_update.version }} is available. You have {{ suite_version }}. <a href="{{ orvel_update.url }}" target="_blank" rel="noopener">Download it</a>. Your data is backed up before it updates.</span></p></div>
+      {% endif %}
       {% include "core/_messages.html" %}
       {% block content %}{% endblock %}
     </main>

@@ -1,19 +1,21 @@
 """The GST rules: which tax lines a document gets, and what its PDF shows."""
 
 import re
+from dataclasses import replace
 from decimal import Decimal
 
 from django import forms
 from django.core.exceptions import ValidationError
 
-from core.hooks import ExtraField, TaxLine
+from core.hooks import ExtraField
 from plugins.india_gst import gstin, words
 from plugins.india_gst.models import ContactGst, GstBusiness, ProductGst
 from plugins.india_gst.states import CHOICES, UTGST_STATES, label
 
 GST_NAME = re.compile(r"^\s*GST\b", re.IGNORECASE)  # "GST 18%", "gst", not "IGST"
 HSN = re.compile(r"^\d{4}(\d{2}){0,2}$")
-STANDARD_RATES = (Decimal("0"), Decimal("5"), Decimal("12"), Decimal("18"), Decimal("28"))
+# The slabs since 22 September 2025 (12% and 28% ended, apart from a few goods).
+STANDARD_RATES = (Decimal("0"), Decimal("5"), Decimal("18"), Decimal("40"))
 
 
 def contact_gst(contact_id) -> ContactGst | None:
@@ -40,27 +42,29 @@ def is_gst(line) -> bool:
 
 def split_taxes(taxes, document):
     """Hook "orders.document_taxes": each GST rate becomes CGST + SGST (or
-    UTGST) within a state, or IGST between states. Taxes that came from a
-    GST rate before (when a quote becomes an invoice, or the customer
-    changes) are worked out again from that rate."""
+    UTGST) within a state, or IGST between states, on the amount it applies to.
+    A credit note follows its invoice, even if the customer has moved since."""
+    if not any(is_gst(line) for line in taxes):
+        return taxes
     where = supply(document)
-    result, done = [], set()
+    inter_state = where["inter_state"]
+    if document.kind == "credit_note" and document.source_id:
+        charged = set(document.source.taxes.values_list("name", flat=True))
+        if charged & {"IGST", "CGST"}:
+            inter_state = "IGST" in charged
+    result = []
     for line in taxes:
         if not is_gst(line):
             result.append(line)
-            continue
-        source = line.tax_rate if line.tax_rate is not None else None
-        key = source.pk if source is not None else (line.name, line.rate)
-        if key in done:
-            continue
-        done.add(key)
-        rate = Decimal(source.rate if source is not None else line.rate)
-        if where["inter_state"]:
-            result.append(TaxLine("IGST", rate, source))
+        elif inter_state:
+            result.append(replace(line, name="IGST"))
         else:
-            half = rate / 2
+            half = Decimal(line.rate) / 2
             state_tax = "UTGST" if where["place"] in UTGST_STATES else "SGST"
-            result += [TaxLine("CGST", half, source), TaxLine(state_tax, half, source)]
+            result += [
+                replace(line, name="CGST", rate=half),
+                replace(line, name=state_tax, rate=half),
+            ]
     return result
 
 

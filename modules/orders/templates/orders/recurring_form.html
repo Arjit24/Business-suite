@@ -2,7 +2,7 @@
 {% load suite_ui %}
 {% block title %}Repeat {{ template }}{% endblock %}
 {% block content %}
-<nav aria-label="breadcrumb"><ul><li><a href="{% url 'orders:recurring' %}">Recurring invoices</a></li><li>{{ template.number }}</li></ul></nav>
+<nav aria-label="breadcrumb"><ul><li><a href="{% url 'orders:recurring' %}">Recurring invoices</a></li><li>{{ template.number_label }}</li></ul></nav>
 <article class="narrow wide">
   <h1>{% if schedule %}Change the schedule{% else %}Repeat this invoice{% endif %}</h1>
   <p class="muted">Copies of <a href="{{ template.get_absolute_url }}">{{ template }}</a> for {{ template.contact_name }}, {% money template.total template.currency %} each, with the same lines and taxes and today's prices kept as they are on it.</p>

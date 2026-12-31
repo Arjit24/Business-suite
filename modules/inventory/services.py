@@ -174,10 +174,35 @@ def categories() -> list[str]:
     return sorted({name.strip() for name in names}, key=str.lower)
 
 
-def product_choices(active_only: bool = True) -> list[tuple[str, str]]:
-    """(id, "SKU · name") pairs for a select box."""
-    products = Product.objects.filter(is_active=True) if active_only else Product.objects.all()
-    return [(str(p.pk), str(p)) for p in products.only("pk", "sku", "name")]
+def has_products() -> bool:
+    return Product.objects.filter(is_active=True).exists()
+
+
+def find_product(text: str) -> Product | None:
+    """The product someone typed: its SKU, other code, name or "SKU · name"."""
+    text = " ".join(text.split())
+    if not text:
+        return None
+    products = Product.objects.filter(is_active=True)
+    exact = products.filter(Q(sku__iexact=text) | Q(alt_code__iexact=text)).first()
+    if exact is None:
+        named = list(products.filter(name__iexact=text)[:2])
+        exact = named[0] if len(named) == 1 else None
+    if exact is None and " · " in text:
+        exact = products.filter(sku__iexact=text.split(" · ")[0]).first()
+    return exact
+
+
+def product_labels(product_ids) -> dict[str, str]:
+    """{id: "SKU · name"} for the products that still exist."""
+    found = Product.objects.filter(pk__in=[pk for pk in product_ids if pk])
+    return {str(p.pk): str(p) for p in found.only("pk", "sku", "name")}
+
+
+def unit_costs(product_ids) -> dict:
+    """{id: cost price} for the products kept in stock; others are left out."""
+    found = Product.objects.filter(pk__in=list(product_ids), track_stock=True)
+    return dict(found.values_list("pk", "cost_price"))
 
 
 def product_has_history(product: Product) -> bool:
@@ -343,6 +368,15 @@ def movements(*, product=None, location=None, kind="", source_id="") -> QuerySet
     if source_id:
         found = found.filter(source_id=str(source_id))
     return found
+
+
+def moved(source_type, source_ids) -> dict:
+    """{product id: quantity} these documents moved in all: more than zero came
+    in, less than zero went out."""
+    found = StockMovement.objects.filter(
+        source_type=source_type, source_id__in=[str(pk) for pk in source_ids]
+    )
+    return dict(found.values_list("product_id").annotate(net=Sum("quantity")).order_by())
 
 
 def stock_summary() -> dict:

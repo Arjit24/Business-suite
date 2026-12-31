@@ -10,6 +10,7 @@ urlpatterns = [
     path("settings/taxes/new/", views.tax_rate_edit, name="tax_rate_create"),
     path("settings/taxes/<uuid:pk>/", views.tax_rate_edit, name="tax_rate_edit"),
     path("settings/numbering/", views.numbering, name="numbering"),
+    path("products/", views.products, name="products"),
     path("payments/<uuid:pk>/delete/", views.payment_delete, name="payment_delete"),
     path("recurring/", views.recurring_list, name="recurring"),
     path("recurring/<uuid:pk>/", views.recurring_edit, name="recurring_edit"),
@@ -26,5 +27,6 @@ urlpatterns = [
     path("<uuid:pk>/payments/new/", views.payment_create, name="payment_create"),
     path("<str:kind>/", views.document_list, name="list"),
     path("<str:kind>/new/", views.create, name="create"),
+    path("<str:kind>/preview/", views.preview, name="preview"),
     path("<str:kind>/export/", views.export, name="export"),
 ]

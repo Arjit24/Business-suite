@@ -13,7 +13,7 @@
   {% else %}
   <form method="post" novalidate>
     {% csrf_token %}
-    <p class="muted">From {{ sender }}. The {{ document.get_kind_display|lower }} goes as a PDF attachment, <span class="mono">{{ document.number }}.pdf</span>.</p>
+    <p class="muted">From {{ sender }}. The {{ document.get_kind_display|lower }} goes as a PDF attachment, <span class="mono">{{ document.file_name }}</span>.</p>
     <label for="m-to">To</label><input id="m-to" name="to" value="{{ values.to }}" placeholder="name@example.com" required>
     <small class="helptext">Separate several addresses with commas.</small>
     <label for="m-subject">Subject</label><input id="m-subject" name="subject" value="{{ values.subject }}" required>

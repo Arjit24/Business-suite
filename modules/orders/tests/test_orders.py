@@ -69,11 +69,29 @@ def test_numbers_are_sequential_per_kind(customer):
     first = services.create_document(Kind.INVOICE, contact=customer, lines=[line()])
     second = services.create_document(Kind.INVOICE, contact=customer, lines=[line()])
     quote = services.create_document(Kind.QUOTE, contact=customer, lines=[line()])
+    first, second = services.issue(first), services.issue(second)
     assert (first.number, second.number, quote.number) == ("INV-0001", "INV-0002", "Q-0001")
 
 
+def test_invoices_get_their_number_when_issued_so_deleting_a_draft_leaves_no_gap(customer, tea):
+    kept, dropped, last = (
+        services.create_document(Kind.INVOICE, contact=customer, lines=[line()]) for _ in range(3)
+    )
+    assert kept.number == "" and str(kept) == "Draft invoice"
+    services.issue(kept)
+    services.delete_document(dropped)
+    assert services.issue(last).number == "INV-0002"
+    short = services.create_document(
+        Kind.INVOICE, contact=customer, lines=[{"product_id": tea.pk, "quantity": 1}]
+    )
+    with pytest.raises(services.OrderError, match="Not enough stock"):
+        services.issue(short)  # refused: takes no number either
+    stock.receive(tea, 1)
+    assert services.issue(short).number == "INV-0003"
+
+
 def test_numbering_skips_numbers_in_use(customer):
-    services.create_document(Kind.INVOICE, contact=customer, lines=[line()])
+    services.issue(services.create_document(Kind.INVOICE, contact=customer, lines=[line()]))
     seq = NumberSequence.objects.get(kind=Kind.INVOICE)
     seq.prefix, seq.next_number, seq.padding = "INV-", 1, 4
     seq.save()
@@ -214,7 +232,7 @@ def test_without_inventory_no_stock_moves(customer, tea):
     )
     services.issue(invoice)
     assert stock.on_hand(tea) == 0
-    assert services.product_choices() == []
+    assert not services.has_products() and services.search_products("tea", Kind.INVOICE) == []
 
 
 def test_order_cancel_only_before_fulfilment(customer):
@@ -458,8 +476,8 @@ def test_settings_pages(client):
     )
     assert TaxRate.objects.get().rate == D("20")
     response = client.get("/orders/settings/numbering/")
-    assert len(response.context["formset"].forms) == 5
-    data = {"seq-TOTAL_FORMS": "5", "seq-INITIAL_FORMS": "5"}
+    assert len(response.context["formset"].forms) == len(Kind)
+    data = {"seq-TOTAL_FORMS": str(len(Kind)), "seq-INITIAL_FORMS": str(len(Kind))}
     for i, f in enumerate(response.context["formset"].forms):
         data[f"seq-{i}-id"] = f.instance.pk
         data[f"seq-{i}-prefix"] = "F-" if f.instance.kind == "invoice" else f.instance.prefix
@@ -470,10 +488,12 @@ def test_settings_pages(client):
 
 
 def test_export_csv(client, customer):
+    issued = services.create_document(Kind.INVOICE, contact=customer, lines=[line()], taxes=[])
+    services.issue(issued)
     services.create_document(Kind.INVOICE, contact=customer, lines=[line()], taxes=[])
     signed_in(client, Role.STAFF)
     text = client.get("/orders/invoices/export/").content.decode("utf-8-sig")
-    assert "INV-0001,Draft" in text and "Acme Traders" in text
+    assert "INV-0001,Issued" in text and ",Draft" in text and "Acme Traders" in text
 
 
 def test_dashboard_widget(client, customer):
@@ -497,6 +517,8 @@ def test_pdf(client, customer, vat):
             line("Tea & biscuits <script>", quantity="1.5", unit_price="9.99", discount_percent="5")
         ],
     )
+    assert invoice.file_name == "draft-invoice.pdf"
+    services.issue(invoice)
     signed_in(client, Role.STAFF)
     response = client.get(f"/orders/{invoice.pk}/pdf/")
     assert response["Content-Type"] == "application/pdf"
